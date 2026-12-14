@@ -4,6 +4,9 @@
   "description": "Dusk’s headless JavaScript SDK for accounts, payments, history, staking and bridging.",
   "license": "MPL-2.0",
   "type": "module",
+  "workspaces": [
+    "packages/*"
+  ],
   "repository": {
     "type": "git",
     "url": "git+https://github.com/dusk-network/app-core.git"
@@ -103,8 +106,11 @@
   },
   "allowScripts": {},
   "scripts": {
-    "test": "node --test test/*.test.js",
-    "typecheck": "npx --yes --package=typescript@5.9.3 -- tsc -p test-types",
+    "build": "tsc -b",
+    "pretest": "npm run build",
+    "test": "node --test test/*.test.js packages/*/test/*.test.js",
+    "pretypecheck": "npm run build",
+    "typecheck": "tsc -p test-types && tsc -p tsconfig.test-types.json",
     "check:versions": "node scripts/check-versions.js",
     "check:jsr": "npx --yes jsr@0.14.3 publish --dry-run --allow-dirty",
     "generate:confusables": "node scripts/generate-confusables.js",
@@ -124,6 +130,7 @@
   },
   "devDependencies": {
     "@dusk-network/networks": "0.4.0",
+    "typescript": "5.9.3",
     "viem": "2.55.2"
   },
   "sideEffects": false

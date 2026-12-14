@@ -64,8 +64,10 @@ describe("the package", () => {
 
   it("tests both peers at their minimum versions and checks the JSR import map", () => {
     const lock = JSON.parse(source("package-lock.json"));
-    assert.deepEqual(pkg.devDependencies, { "@dusk-network/networks": "0.4.0", viem: "2.55.2" });
-    for (const [peer, version] of Object.entries(pkg.devDependencies)) {
+    const { typescript, ...peers } = pkg.devDependencies;
+    assert.equal(typescript, "5.9.3");
+    assert.deepEqual(peers, { "@dusk-network/networks": "0.4.0", viem: "2.55.2" });
+    for (const [peer, version] of Object.entries(peers)) {
       const installed = lock.packages[`node_modules/${peer}`];
       assert.equal(installed.dev, true);
       assert.equal(installed.version, version);
