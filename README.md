@@ -1,32 +1,30 @@
 # @dusk-network/app-core
 
-Shared logic for the Dusk apps: amounts and what they're worth in a person's currency, text a person must trust, payment links and requests, names that look alike, recovery words suggested and checked, public and shielded history, activity rows, an accountant's export, Sozu positions and growth, bridge arrivals, ledgers and status, DuskEVM withdrawals, and the default gas price.
-
-It has no framework and runs in a browser extension's service worker. Each part is its own entry point, so an app loads only what it uses. Apps pass in their own fetch, batching and storage; the package never chooses storage keys.
-
-Network data (endpoints, contracts, routes) comes from [`@dusk-network/networks`](https://github.com/dusk-network/networks). On a chain there's no network file for, `/bridge` takes a network the app builds from its own settings.
+Dusk’s headless JavaScript SDK provides account validation, chain codecs, payments, history, staking and bridge operations. Every entry point is an ES module with TypeScript declarations. The SDK runs in an extension service worker and ships no WebAssembly. Apps own signing, storage and request batching.
 
 ## Install
 
-From npm:
+Install the SDK and its required [network manifests](https://github.com/dusk-network/networks) together. The npm peer range is `>=0.4.0 <2.0.0`.
 
 ```sh
-npm i @dusk-network/app-core
+npm install @dusk-network/app-core@^1 "@dusk-network/networks@>=0.4.0 <2.0.0"
 ```
 
-From JSR, where it's `@dusk/app-core`:
+Only `/duskevm-withdrawals` needs the optional peer [viem](https://viem.sh). Install it with `npm install viem@^2.55.2` for that entry point. The caller supplies the Portal and dispute game factory data drivers for contract operations. The pinned WASM files used to test this integration stay outside the package.
 
-```sh
-npx jsr add @dusk/app-core
-deno add jsr:@dusk/app-core
-```
+On JSR, use `npx jsr add @dusk/app-core` or `deno add jsr:@dusk/app-core`. The subpaths match npm, for example `@dusk/app-core/history`. JSR’s import map uses `jsr:@dusk/networks@^0.4.0` because its package specifier parser rejects npm’s two-comparator range. This limits JSR resolution to the 0.4 series.
 
-The entry points are the same on both, under each registry's name: `@dusk-network/app-core/history` on npm is `@dusk/app-core/history` on JSR.
+## Migrating to 1.0
+
+Keep manifest and route lookups on the root of `@dusk-network/networks`. Move the former account, format, gas, Sozu and DuskEVM imports to the same subpaths of `@dusk-network/app-core`. Import both rate estimates from `@dusk-network/app-core/sozu`. There is no separate rates entry point. Use `aboutTime` for rounded durations and `provingAfterSending` for proof timing. The old `aboutWords` and `proveNowText` helpers are omitted.
 
 ## Entry points
 
 | Import | What it gives |
 |---|---|
+| `@dusk-network/app-core/account` | `isAccount`, `isAddress`, `identifierKind`, `isEvmAddress`, `accountToRawKey`, `rawKeyToAccount`, `encodeBase58` and `decodeBase58` |
+| `@dusk-network/app-core/format` | Dates and durations (`formatTime`, `aboutTime`, `durationWords`) and identifiers (`shortAccount`, `formatContractId`, `formatEvmAddress`) |
+| `@dusk-network/app-core/duskevm` | Contract IDs, Dusk-to-EVM address mapping, deposit encoding, bridge and withdrawal decoding, claim timing and game eligibility |
 | `@dusk-network/app-core/amounts` | Amounts as the apps write and read them, in the browser's language: `formatDusk`, `formatAmount`, `formatDuskPlain`, `readAmount`, `normalizeAmount`, `unclearAmount`, `parseDusk`, `amountExample`, `decimalSeparator`, `amountLocale`, `amountForField`, `groupDigits`; the amounts a search can mean (`amountsMeant`); and the currency a wallet starts on, by the browser's region (`defaultCurrency`), of those the price source gives (`PRICE_CURRENCIES`) |
 | `@dusk-network/app-core/text` | Text a person must trust, as a memo or a message to sign, with what hides in it made visible (`displayText`) and what its numbers ask a person to check (`numbersNote`); and text as a search compares it, without accents or case (`searchKey`) |
 | `@dusk-network/app-core/payment-links` | Payment links, `dusk:` and https to the web wallet's Send: reading both (`parsePaymentLink`), as Send reads them on the wallet's network (`readPaymentLink`), and as pasted in Send, alone or in a message, read whole, that says no other amount, network, .dusk name or address than it, or says which (`readPastedLink`), with the .dusk names the message gives to look up first (`pastedDuskNames`), and their amount as Send reads it (`linkAmount`), making them only for what Send takes (`makePaymentLink`), a request as both wallets share it (`requestMessage`), and the network they're for (`chainLabel`, `networkMismatch`) |
@@ -34,17 +32,29 @@ The entry points are the same on both, under each registry's name: `@dusk-networ
 | `@dusk-network/app-core/recovery-words` | Recovery words as they're typed: the words of the wallet's own BIP-39 list that start with what's in a box (`wordSuggestions`), and whether a word is one of them (`isRecoveryWord`). Checking the recovery words a person wrote down: whether the words typed are the phrase's at the places asked, yes or no and nothing else (`recoveryWordsMatch`), and what both wallets say of a mismatch, and of showing the words apart from a check (`RECOVERY_WORDS_MISMATCH`, `RECOVERY_WORDS_SHOW`) |
 | `@dusk-network/app-core/requests` | Payment requests: what came in for each request a wallet made (`matchRequests`), a payment that paid one again, sent back (`refundOf`), and the payment a send would make again (`sentAlready`) |
 | `@dusk-network/app-core/prices` | What one DUSK is worth now in a person's currency, from the price source both wallets use, on mainnet alone (`duskPrice`), and what an amount comes to at it, with the time of that price (`inCurrency`) |
-| `@dusk-network/app-core/gas` | The gas price both wallets start every transaction from, by one rule: the network's minimum while what waits in the node's mempool fits in the next block, else its median up to a ceiling, and whether the network is busy (`defaultGasPrice`, `GAS_PRICE_BUSY`, `BLOCK_TRANSACTIONS`, `BLOCK_GAS`) |
-| `@dusk-network/app-core/history` | A public account's history from the Dusk archive, synced by block height into the app's store (`createHistory`), through the archive's GraphQL (`createArchive`, `historyArchiveUrl`); its entries as facts (`parseHistoryEntry`, `historyEntry`); a range of heights (`historyRange`); a transaction's details (`fetchTxDetails`, `fetchTxNonce`); and the heights a history covers (`addCoverage`, `topGap`, `shownDownTo`) |
+| `@dusk-network/app-core/gas` | Operation limits (`TRANSFER_GAS`, `DEPOSIT_GAS`, `WITHDRAWAL_GAS`, `withdrawalGasLimit`, `SOZU_GAS`), mempool pricing and congestion (`defaultGasPrice`, `GAS_PRICE_BUSY`, `BLOCK_TRANSACTIONS`, `BLOCK_GAS`) |
+| `@dusk-network/app-core/history` | Exact node JSON (`parseJsonExact`), binary contract calls (`readContract`) and a public account's history from the Dusk archive, synced by block height into the app's store (`createHistory`), through the archive's GraphQL (`createArchive`, `historyArchiveUrl`); its entries as facts (`parseHistoryEntry`, `historyEntry`); a range of heights (`historyRange`); a transaction's details (`fetchTxDetails`, `fetchTxNonce`); and the heights a history covers (`addCoverage`, `topGap`, `shownDownTo`) |
 | `@dusk-network/app-core/shielded` | A profile's shielded history from the notes its shielded sync keeps, each block asked for among kept decoys (`shieldedHistory`); its entries as facts (`shieldedEntries`); the blocks at the notes' heights (`fetchShieldedBlocks`); the note tree's heights and the decoys drawn from them (`noteTreeHeights`, `readNoteHeights`, `createLeafHeightTap`, `pickHeights`, `leafInfo`) |
 | `@dusk-network/app-core/activity` | An account's activity as rows of facts, one per transaction, newest first, from its public and shielded history and the wallet's own sends (`activityRows`), the sends the chain's rows now say all of (`settleSends`), and a memo that's the sender's own words, from an address that isn't one of the wallet's profiles or contacts (`sendersMemo`, `knownCounterparty`, `MEMO_FROM_UNKNOWN`) |
 | `@dusk-network/app-core/export` | An account's activity as the file an accountant or a tax tool reads, for a quarter or any dates: Koinly's universal CSV (`accountingCsv`, `quarterPeriod`, `datesPeriod`); and staking's rewards by calendar year, as they reached the account and as Sozu's stDUSK grew while held (`rewardsByYear`) |
-| `@dusk-network/app-core/sozu` | A stake with Sozu: put in, taken out, worth now and earned (`sozuPosition`), and what the card calls each, its rewards before deposit fees (`POSITION_WORDS`), what an amount earns in a year (`sozuYear`, `sozuRate`), how stDUSK grew, from the chain (`sozuGrowth`), what native staking paid, from the chain (`nativeRewards`), what the rate is made of (`sozuRateLine`), what each stake and unstake did (`sozuFacts`), and what one stDUSK was worth then (`stDuskWorth`), or at any moment, from the chain (`sozuPointAt`) |
+| `@dusk-network/app-core/sozu` | Sozu contract calls, status and fees (`sozuCall`, `readSozuStatus`, `sozuFee`, `stDuskFor`), estimates (`nativeRateEstimate`, `sozuRateEstimate`), put in, taken out, worth now and earned (`sozuPosition`), and what the card calls each, its rewards before deposit fees (`POSITION_WORDS`), what an amount earns in a year (`sozuYear`, `sozuRate`), how stDUSK grew, from the chain (`sozuGrowth`), what native staking paid, from the chain (`nativeRewards`), what the rate is made of (`sozuRateLine`), what each stake and unstake did (`sozuFacts`), and what one stDUSK was worth then (`stDuskWorth`), or at any moment, from the chain (`sozuPointAt`) |
 | `@dusk-network/app-core/bridge` | The other side of the bridge's routes: where a deposit to DuskEVM arrived (`depositArrivals`), a migration's payout on Dusk (`migrationPayouts`), and where a transfer out to BNB Smart Chain arrived (`serviceArrivals`); the history's entries as those transfers (`depositOf`, `migrationPayoutOf`, `serviceTransferOf`); the arrivals as `/activity` takes them (`arrivalsOf`); a migration's side on its own chain, its gas and the approval it spent (`migrationFacts`, `migrationsOf`), and the gas of every approval and revoke of a migration's contract (`migrationApprovals`), and the EVM addresses a profile bridged to (`bridgedTo`) and who bridged to an EVM address (`bridgeSenders`); a transfer's exact amounts (`transferLedger`); and how a route is doing (`bridgeStatus`) |
 | `@dusk-network/app-core/bridge-explorer` | Where a deposit to DuskEVM arrived, on DuskEVM's explorer alone (`depositArrivalsFromExplorer`): `/bridge`'s explorer path, for an app that reads nothing else, without the RPC path and `/history` |
 | `@dusk-network/app-core/duskevm-withdrawals` | A DuskEVM withdrawal's life, signing aside: its start on DuskEVM (`withdrawalCall`), finding an address's withdrawals (`syncWithdrawals`, `explorerWithdrawals`, `withdrawalsByNonce`), and on Dusk where each is, its proof and its claim, ready for the app's wallet to sign (`createWithdrawals`) |
 
-Every entry point has its `.d.ts`. The one runtime dependency is `@dusk-network/networks`. `/duskevm-withdrawals` also takes [viem](https://viem.sh) (`^2.55.2`), an optional peer: an app installs it to use that entry, and no other entry imports it.
+## Validating recipients
+
+```js
+import { identifierKind, isEvmAddress } from "@dusk-network/app-core/account";
+
+const kind = identifierKind(recipient); // "account", "address" or null
+const evm = isEvmAddress(recipient);
+```
+
+- `isAccount` trims the input, decodes a 96-byte compressed BLS12-381 G2 key and checks that it is a nonidentity member of the prime-order subgroup. `accountToRawKey` and `rawKeyToAccount` convert between base58 and the 193-byte contract representation.
+- `isAddress` requires an unpadded base58 Phoenix address. Both 32-byte JubJub points must have canonical encodings, belong to the prime-order subgroup and differ from the identity. Both validators cache at most 512 results each.
+- `isEvmAddress` requires `0x` followed by 40 hex digits. Lowercase and uppercase digits are accepted. Mixed case must match EIP-55. `formatEvmAddress` computes the checksum for display.
+- `recipientKind` provides a form hint and can identify the shape of an invalid public key. `parsePaymentLink` parses syntax. Use `readPaymentLink` or `readPastedLink` before filling Send. `makePaymentLink` requires a valid Dusk recipient. Tracking a transfer already paid uses the address bytes in the original service memo, even if its letter case fails EIP-55.
 
 ## Amounts
 
@@ -307,6 +317,21 @@ const history = createHistory({
 
 ### Other reads
 
+`parseJsonExact` keeps bare integers outside the safe JavaScript range as decimal strings. Quoted digits stay strings. Fractions and exponents follow `JSON.parse`. The scanner handles large escaped strings without recursion.
+
+`readContract` posts a `Uint8Array` and returns the raw response bytes. It accepts a batching fetch, retries HTTP 429, 502, 503 and 504 twice at most, and preserves contract refusal text. A Sozu status read can use the same transport.
+
+```js
+import { networks } from "@dusk-network/networks";
+import { readContract } from "@dusk-network/app-core/history";
+import { readSozuStatus } from "@dusk-network/app-core/sozu";
+
+const { urls, sozu } = networks.testnet;
+const read = (contractId, fnName, args) =>
+  readContract({ nodeUrl: urls.node, contractId, fnName, args });
+const status = await readSozuStatus({ contracts: sozu, read });
+```
+
 - `historyRange(archive, { account, from, to, direction, pages, page })`: an account's entries between two heights, a page at a time, from `page` on.
 - `fetchTxDetails(archive, hashes, options)` and `fetchTxNonce(archive, hash)`: a transaction's time, outcome, fee and call, and its nonce.
 - `archive.query(text)`: one GraphQL request, its integers past 2^53 kept as text. A request answered 429, 502, 503 or 504 is sent again, twice at most.
@@ -486,7 +511,7 @@ const native = await nativeRewards({ archive, provisioners, tipHeight, network: 
 sozuRateLine({ native, status }); // "15.3 DUSK a block to stakers over the last 30 days, 207.3M DUSK staked now: about 23% a year. Less Sozu's 15%: …"
 ```
 
-- `status` is what `readSozuStatus` of `@dusk-network/networks/sozu` gives, or the same figures as the extension's engine names them, and `rows` are `/activity`'s, all of them; `complete` is `read()`'s, without which `earned` is null. Earned is what's left of worth now and what was taken out, once what was put in, its deposit fees aside, is off: the five add up to the lux. Deposit fees are worked out at today's rate where `facts` doesn't have them (`feesExact`). Both wallets call each figure on the card by `POSITION_WORDS`: earned is "Rewards so far, before deposit fees", beside "Deposit fees" ("Deposit fees, about" where they're worked out), so it and rewards by year's "grown while held, after deposit fees" explain each other.
+- `status` is what `readSozuStatus` of `@dusk-network/app-core/sozu` gives, or the same figures as the extension's engine names them, and `rows` are `/activity`'s, all of them; `complete` is `read()`'s, without which `earned` is null. Earned is what's left of worth now and what was taken out, once what was put in, its deposit fees aside, is off: the five add up to the lux. Deposit fees are worked out at today's rate where `facts` doesn't have them (`feesExact`). Both wallets call each figure on the card by `POSITION_WORDS`: earned is "Rewards so far, before deposit fees", beside "Deposit fees" ("Deposit fees, about" where they're worked out), so it and rewards by year's "grown while held, after deposit fees" explain each other.
 - `sozuFacts` reads the pool's own event in each transaction, and the stDUSK an unstake burned from the token's transfer in it, a request for each 25, without a data driver. With `cache`, a `Map` of text does, each is read once. `stDuskWorth(fact.pool)` is what one stDUSK was worth then, in lux, for a stake's or an unstake's details to say as the export does: "1 stDUSK = 1.840349526 DUSK".
 - `sozuRate` is Sozu's rate as both wallets work it out: from native staking's as it's shown, to the percent. `sozuRateLine` takes the node's provisioners for what a block pays and what's staked, or `nativeRate` alone for the rate.
 - `nativeRewards` measures what native staking paid over the last 30 days (`days`), from the chain: what a block paid stakers, every reward in the stake contract's event but Dusk's own tenth, over six blocks across the period, the most and the least of them aside, at the period's own pace, shared with what's staked now, eligible yet or not: a stake suspended for a fault, or waiting for its first epoch, shares the pay again within days, and counted only while eligible it made the rate jump by points at an epoch's start. The period is fixed to whole days of blocks: it ends on the last day's line (a multiple of 8,640 blocks) an hour or more below the tip, and its six blocks are at fixed heights, so two apps that read it in the same day read the same blocks and say the same rate, and a day on, one of the six is another at most. Its `rate` goes where `nativeRateEstimate`'s did, and `days` says the period it's of; `sozuRateLine` takes it (`native`) to say the same. One or two requests, about 110 kB on mainnet, kept in `cache` (`network` keeps networks apart in one cache): with the app's `tipHeight`, while the tip is in the same day of blocks, else for an hour; null where it can't be read: then the rate is estimated as before. The provisioners' own `reward` grows by Dusk's tenth too: what a block pays stakers is the rest.
@@ -591,7 +616,7 @@ const { call, claim } = await withdrawals.prepareProof(txHash, { submitter: acco
 const claimCall = await withdrawals.claimCall(txHash, { submitter: account }); // once `status` says "ready_to_finalize"
 ```
 
-- Only DUSK withdrawals on the bridge's route count, as Dusk's L1 bridge pays them out (`decodeWithdrawal` of `@dusk-network/networks/duskevm`): to Dusk's messenger, relaying DuskEVM's bridge to Dusk's, paying a Dusk account, or a contract only whole lux at the address DuskEVM gives it, and no one past a u64 of lux. Anything else is refused, for its status, its proof and its claim (`WithdrawalError`, `code: "not-a-withdrawal"`).
+- Only DUSK withdrawals on the bridge's route count, as Dusk's L1 bridge pays them out (`decodeWithdrawal` of `@dusk-network/app-core/duskevm`): to Dusk's messenger, relaying DuskEVM's bridge to Dusk's, paying a Dusk account, or a contract only whole lux at the address DuskEVM gives it, and no one past a u64 of lux. Anything else is refused, for its status, its proof and its claim (`WithdrawalError`, `code: "not-a-withdrawal"`).
 - `stage` is where the withdrawal is for the account whose proof counts (`submitter`, a Dusk account or its Portal address; its recipient's account when none is given): "waiting_for_output", "ready_to_prove", "proven_waiting", "ready_to_finalize" or "finalized". `reason` says why it waits. A claim date is worked out as the Portal checks a claim (`claimFrom`), counted from Dusk's latest block, and is exact once the proof's game has resolved; `readyAt` is absent when the game can't be read now, so the date known so far stands. A claim is ready once the Portal takes it, its game has resolved for the defender, and its date has come: never while the game, the Portal's blacklist or the anchor state registry's word on it can't be read, nor on the Portal's own check alone, which may take just the proof and its game. A proof whose game the Portal refuses (blacklisted, retired, no longer respected, or won by the challenger) can't be claimed, whatever that check says (`proofRejected`, "proof-rejected"). `provenByOther` says another account holds a proof that stands, which this one can't claim with.
 - `proofGame`, the game the last status found the proof against, puts that game's reads in the same query as the Portal's: a check is one query.
 - A proof goes against a game that covers the withdrawal and has already resolved for its proposal, where the anchor state registry calls it proper and respected and it came after the respected game type last changed, so its claim date is exact when it's made; otherwise against the newest game that covers it, among the newest 64 (`gameSearchDepth`), that the Portal takes a proof against: a game the Portal blacklisted, the registry calls improper or not respected, or the challenger won is passed over for an older one, as is one whose standing can't be read. Where none of those is one the Portal takes, a status offers a proof against one that has resolved, as `prepareProof` finds it, to an account that never proved and to one whose proof the Portal refuses. A proof isn't prepared for a claimed withdrawal, nor over a proof of the account's that stands: it would cost its fee for nothing. One the Portal refuses is made again against another game it takes.
