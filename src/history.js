@@ -69,6 +69,8 @@ const MAX_WINDOW = 2 ** 40;
 // Values
 // ---------------------------------------------------------------------------
 
+const COLON = /\s*:/y;
+
 /**
  * Preserve bare unsafe integers as decimal strings. As in Explorer, consume
  * escapes individually. Matching an entire quoted string with a repeated
@@ -90,7 +92,8 @@ export function parseJsonExact(text) {
     if (quoted || token.length < 16 || !/^-?[1-9]\d+$/.test(token) || Number.isSafeInteger(Number(token))) continue;
 
     // Quoting a number must never turn a malformed object key into valid JSON.
-    if (/^\s*:/.test(json.slice(tokens.lastIndex))) throw new SyntaxError("Unquoted JSON key");
+    COLON.lastIndex = tokens.lastIndex;
+    if (COLON.test(json)) throw new SyntaxError("Unquoted JSON key");
     exact += json.slice(start, match.index) + `"${token}"`;
     start = tokens.lastIndex;
   }
@@ -195,9 +198,9 @@ async function retryBusy(request) {
 /**
  * A read-only binary query. Pass a batching fetch to share one call across
  * several reads. Preserve contract refusals and retry only busy nodes.
- * @param {{ nodeUrl: string, contractId: string, fnName: string, args: Uint8Array, fetch?: typeof globalThis.fetch }} options
+ * @param {{ nodeUrl: string, contractId: string, fnName: string, args: Uint8Array, fetch?: typeof globalThis.fetch, signal?: AbortSignal }} options
  */
-export async function readContract({ nodeUrl, contractId, fnName, args, fetch = globalThis.fetch }) {
+export async function readContract({ nodeUrl, contractId, fnName, args, fetch = globalThis.fetch, signal }) {
   const base = nodeUrl.trim().replace(/\/+$/, "");
   const id = contractIdOf(contractId);
   if (!/^https?:\/\/[^/]/i.test(base) || !id || typeof fnName !== "string" || !/^[a-zA-Z_]\w*$/.test(fnName)) {
@@ -208,6 +211,7 @@ export async function readContract({ nodeUrl, contractId, fnName, args, fetch = 
     method: "POST",
     headers: { "Content-Type": "application/octet-stream", Accept: "application/octet-stream" },
     body: /** @type {BodyInit} */ (args),
+    ...(signal ? { signal } : {}),
   }));
   if (response.ok) return new Uint8Array(await response.arrayBuffer());
 

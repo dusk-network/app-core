@@ -8,10 +8,10 @@
  */
 
 import { resolveNetwork } from "./network.js";
-import { contractIdOf as normalizedId } from "./hex.js";
+import { EVM_ADDRESS, contractIdOf as normalizedId } from "./hex.js";
 import { msOf as timeOf, u64 as lux } from "./values.js";
 import { routeForAccount } from "@dusk-network/networks";
-import { isAccount, isEvmAddress } from "./account.js";
+import { isAccount } from "./account.js";
 import { BRIDGE_FUNCTIONS, isBridgeContract } from "./duskevm.js";
 import { SOZU_FN, isSozuCall } from "./sozu.js";
 
@@ -379,7 +379,7 @@ function bridgeOf({ call, direction, fnName, value }) {
     nonce: withdrawal ? textOf(withdrawal.withdrawal) : null,
     recipient: withdrawal ? textOf(withdrawal.recipient) : null,
     step,
-    to: call?.kind === "deposit" && isEvmAddress(call.to) ? call.to : null,
+    to: call?.kind === "deposit" && typeof call.to === "string" && EVM_ADDRESS.test(call.to) ? /** @type {`0x${string}`} */ (call.to) : null,
   };
 }
 

@@ -498,4 +498,5 @@ export declare function readContract(options: {
   fnName: string;
   args: Uint8Array;
   fetch?: typeof fetch;
+  signal?: AbortSignal;
 }): Promise<Uint8Array>;

@@ -324,4 +324,8 @@ it("posts raw bytes under the node path and preserves contract refusals", async 
   }
   const post = ["POST", `/rusk/on/contracts:${"ab".repeat(32)}/balance_of`, "application/octet-stream", "application/octet-stream", "00ff01"];
   assert.deepEqual(calls, [post, post, post]);
+  const controller = new AbortController();
+  controller.abort(new Error("cancelled"));
+  await assert.rejects(readContract({ ...input, signal: controller.signal }), { message: "cancelled" });
+  assert.equal(calls.length, 3);
 });

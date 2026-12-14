@@ -236,6 +236,14 @@ describe("Phoenix public keys", () => {
     assert.equal(hex(accountToRawKey(account)), encoded.slice(2));
     assert.equal(isAddress(recorded), true);
   });
+
+  it("rejects oversized strings before BigInt base58 decoding", () => {
+    const huge = "z".repeat(200_000);
+    const start = performance.now();
+    assert.equal(isAccount(huge), false);
+    assert.equal(isAddress(huge), false);
+    assert.ok(performance.now() - start < 50, "oversized input should fail O(1) length bound");
+  });
 });
 
 it("checks mixed-case EVM input against EIP-55", () => {
