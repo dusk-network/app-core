@@ -1,65 +1,5 @@
 /**
- * The other side of the bridge's routes, as facts, for the Dusk apps:
- * whether a deposit to DuskEVM arrived there, whether a migration from BNB
- * Smart Chain or Ethereum was paid out on Dusk, and whether a transfer out
- * to another chain (Dusk to BNB Smart Chain) arrived there.
- *
- * - Each credit pays one transfer. Equal transfers (the same route,
- *   recipient and payout) are paid in the order they were sent: the oldest
- *   takes the first credit after it. The app passes the transfers it still
- *   waits for, and the credits its others arrived with (`taken`): none of
- *   those pays a waiting one, though an earlier transfer read from the
- *   chain takes its own back, as one given but not looked for does.
- * - A credit counts from 2 minutes before its transfer's block: Dusk's
- *   clock and the other chain's can differ a little. A transfer's time is
- *   its Dusk block's, never the device's clock; one without it yet isn't
- *   looked for.
- * - Where the credits don't say who sent the transfer (DuskEVM's explorer),
- *   or the transfers that could have made them aren't all known, a credit
- *   is a transfer's only when it can't be another's: within 2 minutes
- *   either side of its block, once those minutes are over, and alone there
- *   but for the credits of the other transfers given, a payment that
- *   failed counting too. Otherwise the transfer is unsure.
- * - A migration is paid by a transfer to the account from its route's
- *   payout account, with the migration's transaction hash as the memo, of
- *   exactly its amount. A transfer out arrives with the DUSK token's
- *   `Transfer` from its route's payout address to the address its memo
- *   gives, of what the route's account received less the bridge's fee, as
- *   the transfer's own transaction says. A route without its payout account
- *   or address in the network's file pays out nothing that can be told
- *   apart. Facts that can't be read leave a transfer unsure, never paid.
- * - Results are facts: arrived, with the other side's transaction, its
- *   time, its amount in lux and its block; waiting; or unknown, and why.
- *   The words are the app's.
- * - The app owns all I/O and storage: it passes `fetch`, the URLs (the
- *   network's file's by default), `/history`'s archive for the Dusk side,
- *   and its own caches: the credits it gave other transfers, where the last
- *   search stopped, the chain's block times, and what can't change any
- *   more. Nothing here keeps state outside the calls, so it runs in an
- *   extension's service worker as well as in a page.
- * - A network is a network file, or its chain ID; on a chain there's no
- *   file for, one the app builds from its own settings (`NetworkSettings`),
- *   checked as a file's fields are.
- * - An app that follows deposits on DuskEVM's explorer alone imports
- *   `depositArrivalsFromExplorer` from `/bridge-explorer`, without the RPC
- *   path and `/history`.
- * - `transferLedger` says one transfer's amounts, the same in every app, and
- *   `bridgeStatus` how a route is doing before someone sends.
- *
- * @example
- * ```js
- * import { arrivalsOf, depositArrivals, depositOf } from "@dusk/app-core/bridge";
- *
- * const { arrivals } = await depositArrivals({
- *   network: chainId,
- *   deposits: entries.map((entry) => depositOf(entry, account)).filter(Boolean),
- *   taken: keptArrivals.map((arrival) => arrival.hash), // the DuskEVM transactions other deposits arrived with
- *   fetch,
- * });
- * arrivals.get(hash); // { state: "arrived", hash: "0x029e…", at: 1793080333000, amount: 500000000n, block: 3951755 }
- * arrivalsOf(arrivals); // `/activity`'s `arrivals`: the DuskEVM transaction that paid each deposit, and when
- * ```
- *
+ * Match bridge transfers to credits, track progress and report route status and fees.
  * @module
  */
 
@@ -157,22 +97,9 @@ export type HistoryScan = {
 };
 
 /**
- * Where a search stopped: the block the next one starts at, the time of the
- * transfer it began from, the logs it searched for (`search`), and the
- * credits it found before (`seen`), which the next one counts again. A
- * search for other logs, as for another sender or amount, starts afresh.
- * The block it began at (`start`), and its passes over the blocks it read
- * before (`recheck`): where the one under way is (`from`, null between
- * two), when the next one begins (`at`), how many are done, as each credit
- * seen has the passes done before it was found (`pass`), when the search
- * first reached the head (`since`), in milliseconds (and the width of the
- * windows they were read in, as an earlier version kept it: `size`). The
- * width of the next search's windows (`size`), and the narrowest the RPC
- * refused (`refused`): it stays narrower than that.
- * With the archive, how far the transfer's own history is read
- * (`history`): a history longer than one call reads is read on from there,
- * before any search. Kept by the app with the credits it was made with,
- * and passed back as it is.
+ * Persist this cursor with the credits it was built from and pass it back unchanged. The
+ * search resumes from its next block, accounting for prior credits, rechecks, refused
+ * RPC window sizes and partial archive history. A changed search starts over.
  */
 export type Scan = {
   from?: string;
@@ -318,19 +245,10 @@ export type DepositArrivalOptions = {
 };
 
 /**
- * Where each deposit arrived on DuskEVM, by its Dusk transaction's hash
- * (lower case), in the order given, and the requests it took. Each credit
- * pays one deposit, in the order they were sent.
- *
- * On the explorer, the recipient's incoming calls are read once for all its
- * deposits, newest first, back past the oldest one waited for, at most
- * `maxPages` pages; none is asked while every deposit's window is still
- * open. On the RPC, a group of equal deposits from one sender is searched
- * from about when the first was sent, `maxWindows` windows at most (one more
- * where the search ahead takes them all while its blocks are read again).
- * A network without DuskEVM asks nothing. Throws a TypeError for a deposit
- * that isn't one, for a network that isn't one, and for one without the URL
- * the reads go to where none is given.
+ * Match each credit once in send order, keyed by lowercase Dusk transaction hash. Explorer
+ * reads are bounded by `maxPages` per recipient. RPC searches use `maxWindows` plus a
+ * possible recheck. Networks without DuskEVM make no requests. Invalid deposits, networks
+ * or missing endpoints throw `TypeError`.
  */
 export declare function depositArrivals(options: DepositArrivalOptions): Promise<{ arrivals: Map<string, Arrival>; requests: number }>;
 
@@ -376,21 +294,10 @@ export type ServiceArrivalOptions = {
 };
 
 /**
- * Where each transfer out arrived on its chain, by its Dusk transaction's
- * hash, in the order given, and the requests it took: the DUSK token's
- * `Transfer` from the route's payout address to the address the memo gives,
- * of what the route's account received less the fee. Each transfer is read
- * from the chain, in one request: one the archive doesn't have yet is
- * waiting, and one that pays nothing out is `no-payout`. The transfers the
- * route's account received in the hours before that named the same address,
- * in any case, and pay out the same are paid first: its history lists them,
- * and their own transactions say what each received (one given but not
- * looked for pays out what its own fee leaves). One that can't be read
- * leaves the order unclear: unsure. Each transfer reads its own hours of
- * that history, once the archive lists it there, `HISTORY_PAGES` pages a
- * call: one whose history is read on in the next call waits, with its
- * `scan`. Throws a TypeError without an archive, and for a network that
- * isn't one.
+ * Match each token transfer from the payout address to one Dusk transfer after fees,
+ * oldest first. The archive establishes payment order. Missing history can leave a
+ * transfer waiting or uncertain. Persist scan across calls. An archive and valid network
+ * are required.
  */
 export declare function serviceArrivals(options: ServiceArrivalOptions): Promise<{ arrivals: Map<string, Arrival>; requests: number }>;
 

@@ -8,24 +8,16 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import { networks, routes } from "@dusk-network/networks";
-import { evmAddressOf } from "@dusk-network/networks/duskevm";
+import { evmAddressOf } from "@dusk-network/app-core/duskevm";
 
 import { depositArrivals, serviceArrivals } from "../src/bridge.js";
-import { bridgeFinalized, depositEntry, details, emptying, fakeChain, moonlight, tokenTransfer, transferTx } from "./fixtures/bridge.js";
+import { DUSK, OTHER as SENDER, RECIPIENT, SENDER as DEPOSITOR, TENTH, bridgeFinalized, depositEntry, details, dusk, emptying, evmHash, fakeChain, moonlight, second, tokenTransfer, transferTx } from "./fixtures/bridge.js";
 import { fakeArchive, like } from "./fixtures/helpers.js";
 
-const DUSK = 1_000_000_000n;
-const TENTH = 100_000_000n;
-const SENDER = "26JfWKvhYdVY71bdSPVLNJ51Buy4GjimCT7zcsoxNQtydDbdoH2AwZaH8W7rjcAc9riAu39Vw9Lx1w7yrkBgotSjWmUdkSyQuaTKDZWVCKp9g1GxiEnnksv3W3onToB5NsNi";
 const SEEDS = Array.from({ length: 40 }, (_, i) => i + 1);
 // Fewer for deposits: each call checks their senders' accounts, which takes a while.
 const DEPOSIT_SEEDS = SEEDS.slice(0, 20);
 const TO_BSC = /** @type {any} */ (routes(networks.mainnet).find((route) => route.id === "dusk-to-bsc"));
-
-/** @param {string} byte */
-const dusk = (byte) => byte.repeat(64).slice(0, 64);
-/** @param {string | number} n */
-const evmHash = (n) => `0x${String(n).repeat(64).slice(0, 64)}`;
 
 /**
  * Calls `ask` as an app does while its transfers wait: once a step, the head
@@ -139,18 +131,23 @@ describe("transfers out to BNB Smart Chain, on an RPC whose answers may hold no 
     }
   });
 
-  it("each arrive with its own payout when equal and paid windows apart, first asked about a day later", async () => {
-    // Sent an hour apart, paid ten hours after each: the later payout could be the earlier transfer's while that one's isn't read.
+  /** @param {bigint} gap @param {number} height */
+  function servicePair(gap, height) {
     const pair = [
       { block: H0, byte: "c1", height: 4_000_000 },
-      { block: H0 + 8_000n, byte: "c2", height: 4_000_360 },
+      { block: H0 + gap, byte: "c2", height },
     ];
-    const node = fakeArchive({
+    return fakeArchive({
       accounts: { [TO_BSC.account]: { receiver: pair.map(({ byte, height }) => moonlight({ hash: dusk(byte), height, memo: R1, receiver: TO_BSC.account, sender: SENDER, value: 2n * DUSK })), sender: [] } },
       details: {},
       finalized: 10_000_000,
       transactions: Object.fromEntries(pair.map(({ block, byte, height }) => [dusk(byte), transferTx({ height, memo: R1, receiver: TO_BSC.account, seconds: timeAt(block), sender: SENDER, value: 2n * DUSK })])),
     }).archiveClient();
+  }
+
+  it("each arrive with its own payout when equal and paid windows apart, first asked about a day later", async () => {
+    // Sent an hour apart, paid ten hours after each: the later payout could be the earlier transfer's while that one's isn't read.
+    const node = servicePair(8_000n, 4_000_360);
     const paidOut = [
       [H0 + 80_000n, "0d"],
       [H0 + 88_000n, "0e"],
@@ -216,16 +213,7 @@ describe("transfers out to BNB Smart Chain, on an RPC whose answers may hold no 
 
       it(`each arrive with its own payout with ${how}`, async () => {
         // An equal pair an hour apart, paid windows apart.
-        const pair = [
-          { block: H0, byte: "c1", height: 4_000_000 },
-          { block: H0 + 1_000n, byte: "c2", height: 4_000_045 },
-        ];
-        const node = fakeArchive({
-          accounts: { [TO_BSC.account]: { receiver: pair.map(({ byte, height }) => moonlight({ hash: dusk(byte), height, memo: R1, receiver: TO_BSC.account, sender: SENDER, value: 2n * DUSK })), sender: [] } },
-          details: {},
-          finalized: 10_000_000,
-          transactions: Object.fromEntries(pair.map(({ block, byte, height }) => [dusk(byte), transferTx({ height, memo: R1, receiver: TO_BSC.account, seconds: timeAt(block), sender: SENDER, value: 2n * DUSK })])),
-        }).archiveClient();
+        const node = servicePair(1_000n, 4_000_045);
         const paidOut = () =>
           /** @type {const} */ ([
             [H0 + 2_000n, "0d"],
@@ -269,10 +257,7 @@ describe("transfers out to BNB Smart Chain, on an RPC whose answers may hold no 
 describe("deposits to DuskEVM, on an RPC whose answers may hold no log", () => {
   // Any valid Dusk account works as the sender; DuskEVM makes a block a second
   // here, and the app asks once a minute, as a page in the background does.
-  const DEPOSITOR = networks.mainnet.routes.services[0].account;
   const FROM = evmAddressOf(DEPOSITOR);
-  const RECIPIENT = "0x3E5B8223e638CB414BEF8CF95393460cA1C3a11d";
-  const second = (/** @type {number | bigint} */ n) => (1_792_980_000 + Number(n)) * 1000;
   const H0 = 100_000n;
   /** @param {string} byte @param {bigint} block @param {Record<string, unknown>} [fields] @returns {any} */
   const sent = (byte, block, fields = {}) => ({ amount: TENTH, at: second(block), hash: dusk(byte), height: 5_000, sender: DEPOSITOR, to: RECIPIENT, ...fields });

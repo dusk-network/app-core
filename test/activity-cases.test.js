@@ -131,8 +131,10 @@ describe("the harder cases", () => {
 
   it("a deposit's DuskEVM address is one", () => {
     const deposit = entryOf({ bridge: { amount: "500000000", kind: "deposit", to: "0x12" }, contractId: BRIDGE, fnName: "depositETHToWithValue", kind: "contract_call", value: "500000000" });
+    const legacy = entryOf({ bridge: { amount: "500000000", kind: "deposit", to: "0x3e5B8223e638CB414BEF8CF95393460cA1C3a11d" }, contractId: BRIDGE, fnName: "depositETHToWithValue", kind: "contract_call", value: "500000000" });
 
     assert.equal(rowsOf({ public: [deposit] })[0].bridge?.to, null);
+    assert.equal(rowsOf({ public: [legacy] })[0].bridge?.to, "0x3e5B8223e638CB414BEF8CF95393460cA1C3a11d");
   });
 
   it("a send of a kind there's no name for is under All alone", () => {

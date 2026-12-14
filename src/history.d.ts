@@ -1,48 +1,5 @@
 /**
- * A public account's history from the Dusk archive, synced by block height,
- * for the Dusk apps. The app owns all I/O: it passes `fetch` (or its own
- * GraphQL caller), the archive's URL, and a small store for the sync state
- * and the entries. Nothing here chooses a storage key or touches browser
- * storage, and nothing is kept at module level, so it runs in an
- * extension's service worker as well as in a page.
- *
- * - The archive lists an account's entries oldest first, a page of 50 at a
- *   time, for the heights asked. A sync covers the chain from the top down
- *   in windows, so the newest entries come first: a day under the last
- *   finalized block, then wider windows while they hold few entries,
- *   narrower ones where a page fills. A block with more than a page is
- *   paged through, across runs if need be.
- * - The heights covered are kept. A run makes a bounded number of
- *   requests and the next one carries on; a later refresh asks only for
- *   what is above the kept heights, reading the last blocks under the
- *   finalized one again, as the archive indexes a block once it is final.
- *   An entry read again is the same entry, by its hash.
- * - A node whose GraphQL has no archive is asked nothing for an hour.
- * - Another chain under the same node (a reset devnet) starts the history
- *   over.
- * - Times, outcomes and fees come from one aliased request per 50 entries,
- *   with the arguments of the calls whose facts are read from them: the
- *   DuskEVM bridge's, and those the app reads through its own hook.
- * - Entries are facts: amounts in lux, directions, kinds, the bridge route
- *   a transfer is on, a Sozu call, what a bridge call did. The words are
- *   the app's.
- *
- * @example
- * ```js
- * import { createArchive, createHistory, historyArchiveUrl } from "@dusk/app-core/history";
- *
- * const archive = createArchive({
- *   url: historyArchiveUrl({ nodeUrl, archiveUrl }), // the node, when the archive is another chain's
- *   fetch,
- *   refusals: { get: getRefusal, put: putRefusal }, // the app's storage, by URL
- * });
- * const history = createHistory({ archive, account, network: chainId, store });
- *
- * await history.sync({ onStep: () => redraw() }); // at most 8 history and 2 details requests
- * const { entries, complete } = await history.read({ limit: 50 });
- * entries[0]; // { hash, blockHeight, direction: "out", kind: "transfer", value: 1_000_000_000n, route, … }
- * ```
- *
+ * Exact node responses, contract reads and incremental public history in an app-owned store.
  * @module
  */
 
@@ -131,7 +88,7 @@ export type HistoryEntry = {
 
 /**
  * What a call to DuskEVM's bridge or Portal did, read by
- * `@dusk-network/networks/duskevm`'s `decodeBridgeCall`: a deposit's amount
+ * `./duskevm.js`'s `decodeBridgeCall`: a deposit's amount
  * and the DuskEVM address it pays; a withdrawal's proof or claim, its
  * amount, its hash (which the Portal keys it by), whom it pays on Dusk (an
  * account, or a contract's ID) and its nonce, the same in its proof and its
@@ -531,3 +488,15 @@ export type History = {
 
 /** One account's history, synced from `archive` into the app's `store`. */
 export declare function createHistory(options: HistoryOptions): History;
+
+/** Unsafe integer literals remain decimal strings. */
+export declare function parseJsonExact(text: string): any;
+/** Query a contract with binary arguments. Retries HTTP 429, 502, 503 and 504 twice. */
+export declare function readContract(options: {
+  nodeUrl: string;
+  contractId: string;
+  fnName: string;
+  args: Uint8Array;
+  fetch?: typeof fetch;
+  signal?: AbortSignal;
+}): Promise<Uint8Array>;

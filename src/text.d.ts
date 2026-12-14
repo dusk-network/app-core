@@ -1,26 +1,5 @@
 /**
- * Text a person must trust, such as a memo or a message to sign, made safe to
- * show: nothing in it can reorder or hide what it says. What's hidden is made
- * visible, never left out, so a sign request that reads "I agree to pay 1000
- * DUSK" on screen while its bytes say 0001 shows its controls and its 0001.
- * And text as a search compares it, without accents or case.
- *
- * Show `text` with the app's text binding, never as HTML. It's for display
- * only: sign and send the original.
- *
- * @example
- * ```js
- * import { displayText, numbersNote, searchKey } from "@dusk/app-core/text";
- *
- * displayText("I agree to pay \u202E0001\u202C DUSK");
- * // { text: "I agree to pay \\u202e0001\\u202c DUSK", neutralized: true, flags: ["bidi_control"] }
- * displayText("Factura 33, abril"); // { text: "Factura 33, abril", neutralized: false, flags: [] }
- * numbersNote(displayText("Pay ৪ DUSK").flags); // "A number here uses digits that look like other digits. Check it digit by digit."
- *
- * // A search: a field holds what's typed whatever its accents and case.
- * searchKey("Factura Ilustración").includes(searchKey("ilustracion")); // true
- * ```
- *
+ * Safe text display, number warnings and normalized search keys.
  * @module
  */
 
@@ -66,30 +45,10 @@ export type TextFlag =
   | "truncated";
 
 /**
- * The text as it's safe to show, and whether anything in it was neutralised:
- * `neutralized` says the text shown isn't the text given, and is false for
- * what's only flagged ("non_nfc", "mixed_digits", "rtl_digits", "lookalike_digits",
- * "truncated").
- * Each hidden character shows as its code (a backslash, u and four hex
- * digits), and half a character as the replacement mark. Line breaks show as
- * codes too, unless `lineBreaks` keeps them for text that's written in lines,
- * as a message to sign. An emoji's own selector stays, and a keycap's; one on
- * anything else does nothing to be seen, and shows as its code, as "Alice"
- * with U+FE0F after it does. A joiner between emoji shows, as it can hide
- * anything an emoji can't. `maxChars` cuts it at that
- * many characters of the text given, never through one. Anything that isn't
- * text reads as its text.
- *
- * `isolate`, for a screen: each run of right-to-left letters, and each run of
- * their digits, is set apart in an isolate (U+2068 to U+2069), so what's
- * beside them reads in the order of the bytes, as "Pay א 10 א 1000" does
- * rather than as "Pay א 1000 א 10". Within a run, a word reads as its script
- * writes it. A line with a run set apart is in a left-to-right isolate
- * (U+2066 to U+2069) as well, so it reads that way inside right-to-left text
- * too. A line without one gets nothing added, so an address copied from it
- * stays as it is: show text in an element of its own, isolated left to right
- * (`dir="ltr"`, `unicode-bidi: isolate`), for its digits to keep their order
- * beside right-to-left text around it. Not for a file: it adds characters.
+ * Escape hidden characters and, by default, line breaks. `maxChars` counts input
+ * characters. Flags can occur without a change to the text. For screens, use isolate to
+ * preserve the order of right-to-left runs inside an isolated left-to-right element. Leave
+ * isolate off for files because it inserts control characters.
  */
 export declare function displayText(
   raw: unknown,

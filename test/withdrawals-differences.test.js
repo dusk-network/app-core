@@ -4,30 +4,14 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { encodeAbiParameters, keccak256, toRlp } from "viem";
+import { toRlp } from "viem";
 
-import { WithdrawalError, createWithdrawals, withdrawalCall } from "../src/duskevm-withdrawals.js";
+import { createWithdrawals, withdrawalCall } from "../src/duskevm-withdrawals.js";
 import { like } from "./fixtures/helpers.js";
-import { DRIVERS_MISSING, LOG_1008, LOG_OFF_ROUTE, PAID, TIP, TX, USER2, bytes, fakeChain, hexOf, jsonDriver, pinnedDriver, receiptOf, u256, withdrawalsOn } from "./fixtures/withdrawals.js";
+import { BLOCK, LOG_1008, LOG_OFF_ROUTE, PAID, ROOT, SENT, STORAGE, SUBMITTER, TIP, TX, USER2, fakeChain, hexOf, jsonDriver, portalFixture, receiptOf, refused, u256, withdrawalsOn } from "./fixtures/withdrawals.js";
 
-const SUBMITTER = `0x${"2c".repeat(20)}`;
+const { portal, withDriver } = await portalFixture();
 
-const portal = await pinnedDriver("optimismPortal");
-/** What builds a call needs the Portal's pinned driver. */
-const withDriver = { skip: portal ? false : DRIVERS_MISSING };
-
-/** DuskEVM's block every game's output is of, and its root: the games' root claim. */
-const BLOCK = { hash: `0x${"b1".repeat(32)}`, stateRoot: `0x${"b2".repeat(32)}` };
-const STORAGE = `0x${"b3".repeat(32)}`;
-const ROOT = bytes(
-  keccak256(
-    encodeAbiParameters(
-      [{ type: "bytes32" }, { type: "bytes32" }, { type: "bytes32" }, { type: "bytes32" }],
-      [`0x${"00".repeat(32)}`, /** @type {`0x${string}`} */ (BLOCK.stateRoot), /** @type {`0x${string}`} */ (STORAGE), /** @type {`0x${string}`} */ (BLOCK.hash)]
-    )
-  )
-);
-const SENT = Number(BigInt(LOG_1008.blockNumber));
 const L2 = {
   eth_getBlockByNumber: () => BLOCK,
   eth_getProof: () => ({ storageHash: STORAGE, storageProof: [{ proof: [toRlp(["0x20", "0x01"])] }] }),
@@ -69,18 +53,6 @@ function chainOf({ check = () => undefined, finalized = false, games = false, lo
     tip,
   });
 }
-
-/**
- * @param {Promise<unknown>} promise
- * @param {string} code
- */
-const refused = (promise, code) =>
-  assert.rejects(promise, (error) => {
-    assert.ok(error instanceof WithdrawalError, String(error));
-    assert.equal(error.code, code);
-
-    return true;
-  });
 
 describe("where the apps differed", () => {
   it("1. a withdrawal to anything but Dusk's messenger is refused, for its status, its proof and its claim (the bridge site's rule)", async () => {

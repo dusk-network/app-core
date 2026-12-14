@@ -361,6 +361,7 @@ describe("a name that starts as another", () => {
 });
 
 describe("a profile's name at Save", () => {
+  const his = [{ account: "p1", address: "s1", name: "Profile 1" }, { account: "p2", address: "s2", name: "Profile 2" }];
   // Marek's: his contact Wendy saved from alice.dusk, and his contact Alice; Sofía's: her Profile 1 is sofiadesign.dusk.
   const profiles = [
     { account: "p1", address: "s1", duskName: "sofiadesign.dusk", name: "Profile 1" },
@@ -414,7 +415,6 @@ describe("a profile's name at Save", () => {
   it("asks about any other .dusk name, not only the wallet's: Marek's Profile 2 named sofiadesign.dusk, whom he paid", () => {
     // Not one of his contacts, and no profile of his is verified as it: History then showed his own transfers and
     // his payment to Sofía under the same name.
-    const his = [{ account: "p1", address: "s1", name: "Profile 1" }, { account: "p2", address: "s2", name: "Profile 2" }];
     const asked = (/** @type {string} */ dusk) => ({ dusk: true, entry: null, kind: "dusk", name: dusk, refused: false, words: `${dusk} is a .dusk name. Is it this profile's?` });
     const marek = (/** @type {string} */ name) => profileNameCheck(name, { contacts, profiles: his, self: "p2" });
 
@@ -470,7 +470,6 @@ describe("a profile's name at Save", () => {
 
   it("refuses a .dusk name the name service says is another account's: Marek's Profile 2 named sofiadesign.dusk, Sofía's", () => {
     // As Marek's wallet looks it up: sofiadesign.dusk resolves to Sofía's account, not to his Profile 2.
-    const his = [{ account: "p1", address: "s1", name: "Profile 1" }, { account: "p2", address: "s2", name: "Profile 2" }];
     const sofia = { account: "sofia-account", address: "sofia-address" };
     const owners = new Map([["sofiadesign.dusk", sofia]]);
     const marek = (/** @type {string} */ name, /** @type {any} */ more = {}) => profileNameCheck(name, { contacts, owners, profiles: his, self: "p2", ...more });
@@ -514,7 +513,6 @@ describe("a profile's name at Save", () => {
       "\u{1f162}\u{1f15e}\u{1f155}\u{1f158}\u{1f150}\u{1f153}\u{1f154}\u{1f162}\u{1f158}\u{1f156}\u{1f15d}.dusk",
       "Mi cliente (sofiadesign.\u1d05\u1d1c\ua731\u1d0b)",
     ];
-    const his = [{ account: "p1", address: "s1", name: "Profile 1" }, { account: "p2", address: "s2", name: "Profile 2" }];
 
     for (const name of styled) {
       // Looked up as it reads in plain letters, and refused as hers.
@@ -536,19 +534,23 @@ describe("a profile's name at Save", () => {
     }
   });
 
+  /** @param {string} name */
+  function checkLookAlike(name) {
+    const owners = new Map([["sofiadesign.dusk", { account: "sofia" }]]);
+    const taken = { dusk: true, entry: null, kind: "dusk", name: "sofiadesign.dusk", refused: true, words: "That looks like sofiadesign.dusk, which belongs to another account. Choose another name." };
+    assert.deepEqual(nameDuskNames(name), ["sofiadesign.dusk"], name);
+    assert.deepEqual(profileNameCheck(name, { owners, profiles: his, self: "p2" }), taken, name);
+  }
+
   it("reads a .dusk name with a dot-like point as one: Marek's Profile 2 named sofiadesign·dusk, Sofía's, with a middle dot", () => {
     // Saved without a word in the web wallet, and History then filed his own Profile 2's transfers under it, right
     // above Sofía's real sofiadesign.dusk.
-    const his = [{ account: "p1", address: "s1", name: "Profile 1" }, { account: "p2", address: "s2", name: "Profile 2" }];
-    const owners = new Map([["sofiadesign.dusk", { account: "sofia" }]]);
-    const taken = { dusk: true, entry: null, kind: "dusk", name: "sofiadesign.dusk", refused: true, words: "That looks like sofiadesign.dusk, which belongs to another account. Choose another name." };
 
     // A middle dot, a bullet, a fullwidth, ideographic or halfwidth full stop, a hyphenation point, a bullet
     // operator, a dot operator, a katakana middle dot, a raised dot and an Arabic full stop.
     for (const dot of ["·", "•", "．", "。", "｡", "‧", "∙", "⋅", "・", "･", "⸳", "۔", "·", "⸱"]) {
       for (const name of [`sofiadesign${dot}dusk`, `SofiaDesign${dot}DUSK`, `Mi cliente (sofiadesign${dot}dusk)`, `sofiadesign${dot}dusk${dot}`]) {
-        assert.deepEqual(nameDuskNames(name), ["sofiadesign.dusk"], name);
-        assert.deepEqual(profileNameCheck(name, { owners, profiles: his, self: "p2" }), taken, name);
+        checkLookAlike(name);
         // Not looked up: asked about, as any .dusk name is.
         like(profileNameCheck(name, { profiles: his, self: "p2" }), { dusk: true, kind: "dusk", refused: false }, name);
       }
@@ -563,9 +565,6 @@ describe("a profile's name at Save", () => {
 
   it("reads a .dusk name with a dot above, a Braille dot or a point set apart by spaces as one: Marek's sofiadesign\u02d9dusk, sofiadesign\u2804dusk and sofiadesign\u00b7 dusk", () => {
     // Each saved without a word in round 37, as the other points no longer were.
-    const his = [{ account: "p1", address: "s1", name: "Profile 1" }, { account: "p2", address: "s2", name: "Profile 2" }];
-    const owners = new Map([["sofiadesign.dusk", { account: "sofia" }]]);
-    const taken = { dusk: true, entry: null, kind: "dusk", name: "sofiadesign.dusk", refused: true, words: "That looks like sofiadesign.dusk, which belongs to another account. Choose another name." };
 
     // A dot above, a Devanagari high dot, each one-dot Braille pattern, a Tibetan tsheg, a Z notation spot, Arabic
     // and Canadian raised and baseline dots, a sesame dot, and the punctuation dots of other scripts.
@@ -573,15 +572,13 @@ describe("a profile's name at Save", () => {
 
     for (const dot of dots) {
       for (const name of [`sofiadesign${dot}dusk`, `SofiaDesign${dot}DUSK`, `Mi cliente (sofiadesign${dot}dusk)`]) {
-        assert.deepEqual(nameDuskNames(name), ["sofiadesign.dusk"], name);
-        assert.deepEqual(profileNameCheck(name, { owners, profiles: his, self: "p2" }), taken, name);
+        checkLookAlike(name);
       }
     }
 
     // A space, or several, either side of a dot-like point, and before a full stop.
     for (const name of ["sofiadesign\u00b7 dusk", "sofiadesign \u00b7dusk", "sofiadesign \u00b7 dusk", "sofiadesign\u00a0\u00b7\u2009dusk", "sofiadesign\u02d9 dusk", "sofiadesign  \u2022  dusk", "sofiadesign .dusk", "sofiadesign\u3000.dusk", "sofiadesign \uff0e dusk"]) {
-      assert.deepEqual(nameDuskNames(name), ["sofiadesign.dusk"], name);
-      assert.deepEqual(profileNameCheck(name, { owners, profiles: his, self: "p2" }), taken, name);
+      checkLookAlike(name);
       like(profileNameCheck(name, { profiles: his, self: "p2" }), { dusk: true, kind: "dusk", refused: false }, name);
     }
 
@@ -591,9 +588,6 @@ describe("a profile's name at Save", () => {
 
   it("reads a .dusk name with a ring point, a two dot leader, a black circle, a point in brackets or a dot under its last letter as one: Marek's sofiadesign\u2e30dusk, sofiadesign[.]dusk and sofiadesign\u0323dusk", () => {
     // Each passed in a pasted request's line in round 39, in both wallets; and each a profile's name he could save.
-    const his = [{ account: "p1", address: "s1", name: "Profile 1" }, { account: "p2", address: "s2", name: "Profile 2" }];
-    const owners = new Map([["sofiadesign.dusk", { account: "sofia" }]]);
-    const taken = { dusk: true, entry: null, kind: "dusk", name: "sofiadesign.dusk", refused: true, words: "That looks like sofiadesign.dusk, which belongs to another account. Choose another name." };
 
     for (const name of [
       "sofiadesign\u2e30dusk",
@@ -614,8 +608,7 @@ describe("a profile's name at Save", () => {
       "SofiaDesign\u0323DUSK",
       "Mi cliente (sofiadesign\u2e30dusk)",
     ]) {
-      assert.deepEqual(nameDuskNames(name), ["sofiadesign.dusk"], name);
-      assert.deepEqual(profileNameCheck(name, { owners, profiles: his, self: "p2" }), taken, name);
+      checkLookAlike(name);
     }
 
     // A mark over a letter elsewhere is that letter, as before, and makes no point; nor does one with a point after it.

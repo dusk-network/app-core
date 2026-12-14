@@ -7,10 +7,11 @@
  */
 
 import { networks, routes } from "@dusk-network/networks";
-import { formatEvmAddress } from "@dusk-network/networks/format";
+import { formatEvmAddress } from "./format.js";
 
+import { memoText } from "./hex.js";
 import { memoTextOf } from "./moved.js";
-import { EVM_HASH, RANGE_REFUSED, TIMEOUT_MS, TRANSFER_TOPIC, WEI_PER_LUX, addressOf, messageOf, networkOf, reader, urlOf } from "./bridge-common.js";
+import { EVM_HASH, RANGE_REFUSED, TIMEOUT_MS, TRANSFER_TOPIC, WEI_PER_LUX, addressOf, hex, topicOf, messageOf, networkOf, reader, urlOf } from "./bridge-common.js";
 
 /** @typedef {import("./activity.js").ActivityRow} ActivityRow */
 /** @typedef {import("./bridge.js").BridgeNetwork} BridgeNetwork */
@@ -40,9 +41,6 @@ const FINAL_BLOCKS = 1_000;
 const LOGS_GONE = /pruned|archive requests/i;
 /** Windows an owner's approvals are read in, back from the head, each twice the last the RPC answers whole. */
 const OWNER_WINDOWS = 8;
-
-/** @param {string} address */
-const topicOf = (address) => `0x${address.slice(2).toLowerCase().padStart(64, "0")}`;
 
 /** @param {unknown} value */
 const bigOf = (value) => {
@@ -128,26 +126,6 @@ export function bridgedTo(rows) {
 /** The transfer contract, whose moonlight event a public transfer writes. */
 const TRANSFER_CONTRACT = networks.mainnet.contracts.transfer;
 
-const utf8 = new TextDecoder("utf-8", { fatal: true });
-
-/**
- * A memo's bytes, given as hex, as UTF-8 text: "" for none, and for bytes
- * that aren't UTF-8.
- *
- * @param {unknown} hex
- */
-function memoText(hex) {
-  const text = String(hex ?? "").replace(/^0x/i, "");
-
-  if (!/^(?:[0-9a-fA-F]{2})+$/.test(text)) return "";
-
-  try {
-    return utf8.decode(Uint8Array.from(text.match(/../g) ?? [], (byte) => parseInt(byte, 16)));
-  } catch {
-    return "";
-  }
-}
-
 /**
  * @param {{ archive: Pick<Archive, "query">, network: BridgeNetwork, addresses: Iterable<string> }} options
  * @returns {Promise<Map<string, { sender: string, block: number, hash: string }[]>>}
@@ -214,6 +192,36 @@ function readKept(text) {
 }
 
 /**
+ * Search backwards, shrinking a refused range without spending a window.
+ * A pruned range stops the search and preserves the partial result.
+ * @param {Reader} read @param {string} url
+ * @param {{ token: string, owner: string, contract: string, head: number, windows: number }} query
+ */
+async function* approvalPages(read, url, { token, owner, contract, head, windows }) {
+  const topics = [[APPROVAL_TOPIC, TRANSFER_TOPIC], topicOf(owner), topicOf(contract)];
+  let width = APPROVAL_WINDOW;
+  for (let to = head; to >= 0 && windows > 0;) {
+    const from = Math.max(0, to - width + 1);
+    let answer;
+    try {
+      answer = await read.rpc(url, "eth_getLogs", [{ address: token, fromBlock: hex(from), toBlock: hex(to), topics }]);
+    } catch (error) {
+      if (LOGS_GONE.test(messageOf(error))) {
+        yield null;
+        return;
+      }
+      if (!RANGE_REFUSED.test(messageOf(error)) || width <= MIN_WINDOW) throw error;
+      width = Math.max(MIN_WINDOW, Math.floor(width / 2));
+      continue;
+    }
+    yield { from, logs: Array.isArray(answer) ? answer : [] };
+    to = from - 1;
+    width = Math.min(MAX_WINDOW, width * 2);
+    windows--;
+  }
+}
+
+/**
  * The approval a migration spent, among its owner's approvals of its route's
  * contract on its token, read back from the migration's block a window at a
  * time: the latest before it, that isn't itself a migration's (the token
@@ -236,30 +244,10 @@ async function approvalSpent(read, rpcUrl, { announces, block, contract, hash, m
   const at = own.map(placeOf).reduce((first, place) => (before(place, first) ? place : first), [block, Number.MAX_SAFE_INTEGER]);
   /** @type {any[]} */
   const logs = [];
-  let to = block;
-  let width = APPROVAL_WINDOW;
-
-  for (let windows = 0; windows < APPROVAL_WINDOWS && to >= 0; ) {
-    const from = Math.max(0, to - width + 1);
-    /** @type {any[]} */
-    let answer;
-
-    try {
-      answer = await read.rpc(rpcUrl, "eth_getLogs", [{ address: token, fromBlock: `0x${from.toString(16)}`, toBlock: `0x${to.toString(16)}`, topics: [[APPROVAL_TOPIC, TRANSFER_TOPIC], topicOf(owner), topicOf(contract)] }]);
-    } catch (error) {
-      // As BSC's gives none: the logs that far back can't be read.
-      if (LOGS_GONE.test(messageOf(error))) return { state: "unread" };
-      if (!RANGE_REFUSED.test(messageOf(error)) || width <= MIN_WINDOW) throw error;
-
-      width = Math.max(MIN_WINDOW, Math.floor(width / 2));
-      continue;
-    }
-
-    // An RPC that no longer gives these blocks' logs gives none: the migration's own say so.
-    if (windows === 0 && own.length && !(Array.isArray(answer) ? answer : []).some((log) => String(log?.transactionHash ?? "").toLowerCase() === hash)) return { state: "unread" };
-
-    logs.push(...(Array.isArray(answer) ? answer : []));
-    windows += 1;
+  for await (const page of approvalPages(read, rpcUrl, { contract, head: block, owner, token, windows: APPROVAL_WINDOWS })) {
+    // An RPC silently missing the migration's own logs cannot prove an approval.
+    if (!page || (!logs.length && own.length && !page.logs.some((log) => String(log?.transactionHash ?? "").toLowerCase() === hash))) return { state: "unread" };
+    logs.push(...page.logs);
 
     const spends = new Set(logs.filter((log) => log?.topics?.[0] === TRANSFER_TOPIC).map((log) => String(log.transactionHash).toLowerCase()));
     const approvals = logs.filter((log) => log?.topics?.[0] === APPROVAL_TOPIC && !spends.has(String(log.transactionHash).toLowerCase()) && before(placeOf(log), at));
@@ -275,9 +263,6 @@ async function approvalSpent(read, rpcUrl, { announces, block, contract, hash, m
 
       return { hash: txOf(approval), state };
     }
-
-    to = from - 1;
-    width = Math.min(MAX_WINDOW, width * 2);
   }
 
   return { state: "beyond" };
@@ -440,33 +425,13 @@ export async function migrationFacts({ cache, fetch: fetchFn, migrations, networ
 async function ownerLogs(read, rpcUrl, { contract, head, owner, token }) {
   /** @type {any[]} */
   const logs = [];
-  let to = head;
-  let width = APPROVAL_WINDOW;
-
-  for (let windows = 0; windows < OWNER_WINDOWS; ) {
-    if (to < 0) return { from: 0, logs, state: "read" };
-
-    const from = Math.max(0, to - width + 1);
-    /** @type {any[]} */
-    let answer;
-
-    try {
-      answer = await read.rpc(rpcUrl, "eth_getLogs", [{ address: token, fromBlock: `0x${from.toString(16)}`, toBlock: `0x${to.toString(16)}`, topics: [[APPROVAL_TOPIC, TRANSFER_TOPIC], topicOf(owner), topicOf(contract)] }]);
-    } catch (error) {
-      if (LOGS_GONE.test(messageOf(error))) return { from: to + 1, logs, state: "unread" };
-      if (!RANGE_REFUSED.test(messageOf(error)) || width <= MIN_WINDOW) throw error;
-
-      width = Math.max(MIN_WINDOW, Math.floor(width / 2));
-      continue;
-    }
-
-    logs.push(...(Array.isArray(answer) ? answer : []));
-    windows += 1;
-    to = from - 1;
-    width = Math.min(MAX_WINDOW, width * 2);
+  let from = head + 1;
+  for await (const page of approvalPages(read, rpcUrl, { contract, head, owner, token, windows: OWNER_WINDOWS })) {
+    if (!page) return { from, logs, state: "unread" };
+    logs.push(...page.logs);
+    from = page.from;
   }
-
-  return to < 0 ? { from: 0, logs, state: "read" } : { from: to + 1, logs, state: "beyond" };
+  return from <= 0 ? { from: 0, logs, state: "read" } : { from, logs, state: "beyond" };
 }
 
 /**

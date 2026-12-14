@@ -11,7 +11,7 @@ import { networks } from "@dusk-network/networks";
 import { fakeArchive, readFixture } from "./fixtures/helpers.js";
 import { TRANSFER_CONTRACT } from "../src/history.js";
 import { chainArchive, figures, newYear } from "./fixtures/sozu.js";
-import { stDuskFor } from "@dusk-network/networks/sozu";
+import { stDuskFor } from "@dusk-network/app-core/sozu";
 
 /** @typedef {import("../src/export.js").ExportOptions} ExportOptions */
 
@@ -656,8 +656,7 @@ describe("the bridge", () => {
     assert.match(record.Description, /^From BNB Smart Chain · 0xea3e4e/);
   });
 
-  it("puts a migration's fees on its own chain in the period of their own time, not their payout's", async () => {
-    // Codex's: a fee of 30 September went in Q4 with its payout of 1 October, and out of Q3.
+  async function bscMigrations() {
     const bsc = readFixture("bridge-migration-bsc.json");
     const receiver = bsc.payouts.entries[0].events[0].data.receiver;
     const rows = activityRows({ account: receiver, network: 1, public: bsc.payouts.entries.map((/** @type {any} */ raw) => entryFrom(receiver, raw, bsc.payouts.details[raw.origin], {}, { network: 1 })) });
@@ -668,6 +667,12 @@ describe("the bridge", () => {
       timeAt: (n) => Number(BigInt(bsc.blocks[hex(n)]?.timestamp ?? "0x0")),
     });
     const evm = await migrationFacts({ fetch: chain.fetch, migrations: migrationsOf(rows), network: 1 });
+    return { bsc, evm, receiver, rows };
+  }
+
+  it("puts a migration's fees on its own chain in the period of their own time, not their payout's", async () => {
+    // Codex's: a fee of 30 September went in Q4 with its payout of 1 October, and out of Q3.
+    const { evm, receiver, rows } = await bscMigrations();
     // Both migrations and their approvals before it, both payouts after it.
     const boundary = 1_793_892_000_000;
     const coinsOf = async (period) => recordsOf((await accountingCsv({ evm, period, profile: { account: receiver, name: "Lena" }, rows })).csv).map((record) => record["Sent Currency"] || record["Received Currency"]);
@@ -678,17 +683,8 @@ describe("the bridge", () => {
 
   it("writes what a migration paid on its own chain, its approval and itself, each at its own time and hash, with its payout", async () => {
     // Recorded on BNB Smart Chain and Dusk: a migration after its own approval, and its payout.
-    const bsc = readFixture("bridge-migration-bsc.json");
+    const { bsc, evm, receiver, rows } = await bscMigrations();
     const [approval, migration] = Object.keys(bsc.receipts);
-    const receiver = bsc.payouts.entries[0].events[0].data.receiver;
-    const rows = activityRows({ account: receiver, network: 1, public: bsc.payouts.entries.map((/** @type {any} */ raw) => entryFrom(receiver, raw, bsc.payouts.details[raw.origin], {}, { network: 1 })) });
-    const chain = fakeChain({
-      head: BigInt(bsc.head),
-      logs: bsc.logs.map((/** @type {any} */ log) => ({ address: log.address, block: BigInt(log.blockNumber), data: log.data, hash: log.transactionHash, index: Number(BigInt(log.logIndex)), topics: log.topics })),
-      receipts: bsc.receipts,
-      timeAt: (n) => Number(BigInt(bsc.blocks[hex(n)]?.timestamp ?? "0x0")),
-    });
-    const evm = await migrationFacts({ fetch: chain.fetch, migrations: migrationsOf(rows), network: 1 });
     const { count, csv } = await accountingCsv({ evm, profile: { account: receiver, name: "Lena" }, rows });
     const [first, second, payout] = recordsOf(csv).filter((record) => [approval, migration].includes(record.TxHash) || record.Memo === migration);
     /** @param {string} hash */
@@ -716,16 +712,7 @@ describe("the bridge", () => {
 
   it("writes the gas of a migration only from the EVM addresses an app gives as the person's own, where it gives them", async () => {
     // Nandini's: a customer's migration to her shop's account would be her cost.
-    const bsc = readFixture("bridge-migration-bsc.json");
-    const receiver = bsc.payouts.entries[0].events[0].data.receiver;
-    const rows = activityRows({ account: receiver, network: 1, public: bsc.payouts.entries.map((/** @type {any} */ raw) => entryFrom(receiver, raw, bsc.payouts.details[raw.origin], {}, { network: 1 })) });
-    const chain = fakeChain({
-      head: BigInt(bsc.head),
-      logs: bsc.logs.map((/** @type {any} */ log) => ({ address: log.address, block: BigInt(log.blockNumber), data: log.data, hash: log.transactionHash, index: Number(BigInt(log.logIndex)), topics: log.topics })),
-      receipts: bsc.receipts,
-      timeAt: (n) => Number(BigInt(bsc.blocks[hex(n)]?.timestamp ?? "0x0")),
-    });
-    const evm = await migrationFacts({ fetch: chain.fetch, migrations: migrationsOf(rows), network: 1 });
+    const { bsc, evm, receiver, rows } = await bscMigrations();
 
     const stranger = "0x6d6a000000000000000000000000000000005b28";
 
@@ -1101,9 +1088,7 @@ describe("staking rewards by calendar year", () => {
     assert.deepEqual(year, { claimed: { lux: claimedThird, unpriced: 1, worth: "0.00000000" }, reading: 0, sozu: { lux: 0n, unpriced: 0, worth: "0.00000000" }, sozuGrown: { lux: 0n, unpriced: 0, worth: "0.00000000" }, year: 2026 });
   });
 
-  it("says Lena's 2026 as her stake with Sozu grew while held, as Sozu's 'Rewards so far' says it, beside what her unstakes took out", async () => {
-    // Her 55 stakes and unstakes in November 2026, at the rates her export says, and her position read at her
-    // third run's start and end, before and after its last three.
+  function recordedSozuYear() {
     const lena = readFixture("sozu-lena-testnet.json");
     /** @param {any[]} moves */
     const rowsOf = (moves) =>
@@ -1117,6 +1102,13 @@ describe("staking rewards by calendar year", () => {
     const facts = new Map(
       lena.moves.map((/** @type {any[]} */ [, kind, dusk, stDusk, fee, rate, id]) => [id, { amount: BigInt(dusk), fee: BigInt(fee), kind, pool: { stake: BigInt(rate), supply: DUSK }, stDusk: BigInt(stDusk) }])
     );
+    return { facts, lena, rowsOf };
+  }
+
+  it("says Lena's 2026 as her stake with Sozu grew while held, as Sozu's 'Rewards so far' says it, beside what her unstakes took out", async () => {
+    // Her 55 stakes and unstakes in November 2026, at the rates her export says, and her position read at her
+    // third run's start and end, before and after its last three.
+    const { facts, lena, rowsOf } = recordedSozuYear();
     /** @param {any[]} moves @param {{ stDusk: string, balance: string }} read @param {number} now */
     const yearOf = async (moves, read, now) => {
       const rows = rowsOf(moves);
@@ -1147,18 +1139,7 @@ describe("staking rewards by calendar year", () => {
   it("keeps what Lena's year said while her unstake's facts are being read, and says they are, rather than that it couldn't be read", async () => {
     // Lena's: Stake opened 10 s after an unstake said 'couldn't be read' for both lines, as the archive didn't list
     // its event yet; two minutes on, 0.0358 and 0.0129.
-    const lena = readFixture("sozu-lena-testnet.json");
-    const rowsOf = (/** @type {any[]} */ moves) =>
-      activityRows({
-        account: B,
-        network: 2,
-        public: moves.map(([date, kind, dusk, , , , id], i) =>
-          entryOf({ blockHeight: 4_800_000 + i, contractId: lena.pool, direction: kind === "stake" ? "out" : "in", fnName: `sozu_${kind}`, hash: id, kind: "contract_call", timestamp: Date.parse(`${date.replace(" ", "T")}Z`), value: dusk })
-        ),
-      });
-    const allFacts = new Map(
-      lena.moves.map((/** @type {any[]} */ [, kind, dusk, stDusk, fee, rate, id]) => [id, { amount: BigInt(dusk), fee: BigInt(fee), kind, pool: { stake: BigInt(rate), supply: DUSK }, stDusk: BigInt(stDusk) }])
-    );
+    const { facts: allFacts, lena, rowsOf } = recordedSozuYear();
     const unstake = lena.moves.at(-1);
     const unstakeAt = Date.parse(`${unstake[0].replace(" ", "T")}Z`);
     const facts = new Map([...allFacts].filter(([id]) => id !== unstake[6]));

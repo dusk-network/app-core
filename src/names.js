@@ -8,7 +8,7 @@
  * @module
  */
 
-import { shortAccount } from "@dusk-network/networks/format";
+import { shortAccount } from "./format.js";
 
 import { ownerOf } from "./owners.js";
 import { lettersOf, nameSkeleton, plainChar } from "./plain.js";
@@ -243,14 +243,7 @@ export function profileNameClash(name, { contacts = [], profiles = [], self } = 
  * @param {string} text
  * @returns {string[]}
  */
-const wordsOf = (text) =>
-  text
-    .normalize("NFD")
-    .replace(UNSEEN, "")
-    .replace(/\p{M}/gu, "")
-    .toLowerCase()
-    .split(/[^\p{L}\p{N}]+/u)
-    .filter(Boolean);
+const wordsOf = (text) => plainShape(text).split(/[^\p{L}\p{N}]+/u).filter(Boolean);
 
 /**
  * A name's words as a person reads them, and by what they look like, as
@@ -685,15 +678,7 @@ export function duskNameLookAlike(text) {
  *
  * @param {unknown} text
  */
-const typedAs = (text) =>
-  String(text ?? "")
-    .normalize("NFD")
-    .replace(UNSEEN, "")
-    .replace(/\p{M}/gu, "")
-    .toLowerCase()
-    .replace(/\s+/gu, " ")
-    .replace(/[\s\p{P}]+$/u, "")
-    .trim();
+const typedAs = (text) => plainShape(String(text ?? "")).replace(/\s+/gu, " ").replace(/[\s\p{P}]+$/u, "").trim();
 
 /**
  * Whether text typed can mean a name: the name starts with it, whole, without

@@ -1,6 +1,6 @@
 {
   "name": "@dusk/app-core",
-  "version": "0.20.0",
+  "version": "0.21.0",
   "license": "MPL-2.0",
   "exports": {
     "./amounts": "./src/amounts.js",
@@ -18,12 +18,21 @@
     "./sozu": "./src/sozu.js",
     "./bridge": "./src/bridge.js",
     "./bridge-explorer": "./src/bridge-explorer.js",
-    "./duskevm-withdrawals": "./src/duskevm-withdrawals.js"
+    "./duskevm-withdrawals": "./src/duskevm-withdrawals.js",
+    "./account": "./src/account.js",
+    "./format": "./src/format.js",
+    "./duskevm": "./src/duskevm.js"
   },
   "imports": {
+    "@dusk-network/networks": "jsr:@dusk/networks@^0.5.0",
     "viem": "npm:viem@^2.55.2"
   },
   "publish": {
-    "include": ["CHANGELOG.md", "LICENSE", "README.md", "src"]
+    "include": [
+      "CHANGELOG.md",
+      "LICENSE",
+      "README.md",
+      "src"
+    ]
   }
 }

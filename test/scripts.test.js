@@ -87,7 +87,7 @@ describe("the data drivers the withdrawal tests run", () => {
   };
 
   it("come from a commit, the files the network's file names", () => {
-    assert.match(DRIVERS_URL, /^https:\/\/raw\.githubusercontent\.com\/dusk-network\/web-wallet\/[0-9a-f]{40}\/static\/drivers$/);
+    assert.match(DRIVERS_URL, /^https:\/\/raw\.githubusercontent\.com\/dusk-network\/bridge-frontend\/[0-9a-f]{40}\/public\/drivers$/);
     assert.deepEqual([first.file, second.file].sort(), ["dispute_game_factory_dd_opt.wasm", "optimism_portal_dd_opt.wasm"]);
   });
 

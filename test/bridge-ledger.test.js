@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import { networks, routes } from "@dusk-network/networks";
-import { duskEvmContracts } from "@dusk-network/networks/duskevm";
+import { duskEvmContracts } from "@dusk-network/app-core/duskevm";
 
 import { activityRows } from "../src/activity.js";
 import { formatAmount } from "../src/amounts.js";

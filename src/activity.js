@@ -7,10 +7,13 @@
  * @module
  */
 
-import { networkFor, routeForAccount } from "@dusk-network/networks";
-import { isAccount } from "@dusk-network/networks/account";
-import { BRIDGE_FUNCTIONS, isBridgeContract } from "@dusk-network/networks/duskevm";
-import { SOZU_FN, isSozuCall } from "@dusk-network/networks/sozu";
+import { resolveNetwork } from "./network.js";
+import { EVM_ADDRESS, contractIdOf as normalizedId } from "./hex.js";
+import { msOf as timeOf, u64 as lux } from "./values.js";
+import { routeForAccount } from "@dusk-network/networks";
+import { isAccount } from "./account.js";
+import { BRIDGE_FUNCTIONS, isBridgeContract } from "./duskevm.js";
+import { SOZU_FN, isSozuCall } from "./sozu.js";
 
 import { ENTRY_KIND, TRANSFER_CONTRACT } from "./history.js";
 
@@ -28,14 +31,12 @@ import { ENTRY_KIND, TRANSFER_CONTRACT } from "./history.js";
 /** @typedef {import("./history.js").EntryKind} EntryKind */
 /** @typedef {import("./history.js").ReadEntry} ReadEntry */
 /** @typedef {import("@dusk-network/networks").Network} Network */
-/** @typedef {import("@dusk-network/networks").NetworkRef} NetworkRef */
 /** @typedef {import("@dusk-network/networks").Route} Route */
 
 export const PENDING_MS = 15 * 60_000;
 
 /** Blocks come about every 10 seconds. */
 const BLOCK_MS = 10_000;
-const MAX_U64 = (1n << 64n) - 1n;
 /** @type {ReadonlySet<string>} */
 const KINDS = new Set(Object.values(ENTRY_KIND));
 /** @type {ReadonlySet<string>} */
@@ -50,30 +51,11 @@ const GENERIC = new Set([ENTRY_KIND.TRANSFER, ENTRY_KIND.CONTRACT_CALL]);
 const COMING_BACK = new Set([ENTRY_KIND.UNSHIELD, ENTRY_KIND.UNSTAKE, ENTRY_KIND.WITHDRAW_REWARD]);
 /** @type {ReadonlySet<string>} */
 const CLAIMS = new Set([BRIDGE_FUNCTIONS.claim, BRIDGE_FUNCTIONS.claimWithProofOf]);
-const EVM_ADDRESS = /^0x[0-9a-fA-F]{40}$/;
 const EVM_HASH = /^0x[0-9a-fA-F]{64}$/;
 
 // ---------------------------------------------------------------------------
 // Values
 // ---------------------------------------------------------------------------
-
-/**
- * Lux from a bigint or its decimal text: 0n for anything else.
- *
- * @param {unknown} value
- * @returns {bigint}
- */
-function lux(value) {
-  if (typeof value === "bigint") return value >= 0n && value <= MAX_U64 ? value : 0n;
-
-  const text = String(value ?? "").trim();
-
-  if (!/^\d+$/.test(text)) return 0n;
-
-  const n = BigInt(text);
-
-  return n <= MAX_U64 ? n : 0n;
-}
 
 /**
  * @param {unknown} value
@@ -89,14 +71,6 @@ const textOf = (value) => (typeof value === "string" && value.trim() ? value : n
 
 /** @param {unknown} hash */
 const lower = (hash) => String(hash ?? "").trim().toLowerCase();
-
-/**
- * A time in milliseconds, or null.
- *
- * @param {unknown} value
- * @returns {number | null}
- */
-const timeOf = (value) => (typeof value === "number" && Number.isFinite(value) && value > 0 ? value : null);
 
 /**
  * A block height from a number or its text, or null.
@@ -119,9 +93,7 @@ function heightOf(value) {
  */
 function contractIdOf(id) {
   const text = textOf(id)?.trim() ?? null;
-  const hex = text?.toLowerCase().replace(/^0x/, "") ?? "";
-
-  return /^[0-9a-f]{64}$/.test(hex) ? hex : text;
+  return normalizedId(text) ?? text;
 }
 
 /**
@@ -135,19 +107,6 @@ const kindOf = (kind) => (typeof kind === "string" && KINDS.has(kind) ? /** @typ
  * @returns {Direction}
  */
 const directionOf = (direction) => (typeof direction === "string" && DIRECTIONS.has(direction) ? /** @type {Direction} */ (direction) : "out");
-
-/**
- * The network a reference names, or null.
- *
- * @param {NetworkRef | null | undefined} network
- * @returns {Network | null}
- */
-function networkOf(network) {
-  if (network === null || network === undefined) return null;
-  if (typeof network === "object") return network;
-
-  return networkFor(network);
-}
 
 /**
  * Decoded facts of a bridge call, or null for anything else.
@@ -420,7 +379,7 @@ function bridgeOf({ call, direction, fnName, value }) {
     nonce: withdrawal ? textOf(withdrawal.withdrawal) : null,
     recipient: withdrawal ? textOf(withdrawal.recipient) : null,
     step,
-    to: call?.kind === "deposit" && EVM_ADDRESS.test(String(call.to ?? "")) ? call.to : null,
+    to: call?.kind === "deposit" && typeof call.to === "string" && EVM_ADDRESS.test(call.to) ? /** @type {`0x${string}`} */ (call.to) : null,
   };
 }
 
@@ -479,7 +438,7 @@ export function activityRows({
   state = null,
   now = Date.now(),
 } = {}) {
-  const net = networkOf(network);
+  const net = resolveNetwork(network);
   const poolList = pools === undefined || pools === null ? [] : Array.from(pools);
   /** @type {ReadonlySet<string>} */
   const own = new Set([account, address].flatMap((id) => (typeof id === "string" && id !== "" ? [id] : [])));

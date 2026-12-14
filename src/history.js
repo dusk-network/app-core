@@ -7,10 +7,13 @@
  * @module
  */
 
-import { networkFor, networks, routeForAccount } from "@dusk-network/networks";
-import { isAccount } from "@dusk-network/networks/account";
-import { decodeBridgeCall, isBridgeContract } from "@dusk-network/networks/duskevm";
-import { isSozuCall } from "@dusk-network/networks/sozu";
+import { HEX_32 as HASH, contractIdOf, decodeUtf8 } from "./hex.js";
+import { resolveNetwork } from "./network.js";
+import { WEI_PER_LUX, errorText, messageOf, u64 } from "./values.js";
+import { networks, routeForAccount } from "@dusk-network/networks";
+import { isAccount } from "./account.js";
+import { decodeBridgeCall, isBridgeContract } from "./duskevm.js";
+import { isSozuCall } from "./sozu.js";
 
 /** @typedef {import("./history.js").Archive} Archive */
 /** @typedef {import("./history.js").ArchiveOptions} ArchiveOptions */
@@ -61,59 +64,40 @@ const RETRY_MS = 250;
 // What a node without the archive answers: its GraphQL has no history fields.
 const NO_ARCHIVE = /Unknown field\W+(?:moonlightHistory|contractEvents)\b/i;
 const MAX_WINDOW = 2 ** 40;
-const MAX_U64 = (1n << 64n) - 1n;
-const HASH = /^[0-9a-f]{64}$/;
-const LUX_IN_WEI = 1_000_000_000n;
 
 // ---------------------------------------------------------------------------
 // Values
 // ---------------------------------------------------------------------------
 
-/**
- * A u64 from a number or its text: 0n for anything else.
- *
- * @param {unknown} value
- * @returns {bigint}
- */
-function u64(value) {
-  const text = String(value ?? "").trim();
-
-  if (!/^\d+$/.test(text)) return 0n;
-
-  const n = BigInt(text);
-
-  return n <= MAX_U64 ? n : 0n;
-}
-
-// A JSON string, or a whole JSON number: outside strings, only numbers have digits.
-const TOKEN = /("(?:[^"\\]|\\.)*")|(-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)/g;
+const COLON = /\s*:/y;
 
 /**
- * JSON.parse, with the integers past 2^53 kept exact, as their text: the
- * node writes u64 amounts as bare numbers.
- *
+ * Preserve bare unsafe integers as decimal strings. As in Explorer, consume
+ * escapes individually. Matching an entire quoted string with a repeated
+ * alternation can exhaust the regex stack on a large escaped response.
  * @param {string} text
  * @returns {any}
  */
-function parseJsonExact(text) {
-  return JSON.parse(
-    String(text).replace(TOKEN, (match, string) =>
-      string ?? (/^-?\d+$/.test(match) && !Number.isSafeInteger(Number(match)) ? `"${match}"` : match)
-    )
-  );
-}
+export function parseJsonExact(text) {
+  const json = String(text);
+  if (!/\d{16}/.test(json)) return JSON.parse(json);
 
-/**
- * The network a reference names, or null for none, or one there's no file for.
- *
- * @param {NetworkRef | null | undefined} network
- * @returns {Network | null}
- */
-function networkOf(network) {
-  if (network === null || network === undefined) return null;
-  if (typeof network === "object") return network;
+  const tokens = /\\.|"|-?\d[\d.eE+-]*/g;
+  let quoted = false;
+  let start = 0;
+  let exact = "";
+  for (let match; (match = tokens.exec(json));) {
+    const token = match[0];
+    if (token === '"') quoted = !quoted;
+    if (quoted || token.length < 16 || !/^-?[1-9]\d+$/.test(token) || Number.isSafeInteger(Number(token))) continue;
 
-  return networkFor(network);
+    // Quoting a number must never turn a malformed object key into valid JSON.
+    COLON.lastIndex = tokens.lastIndex;
+    if (COLON.test(json)) throw new SyntaxError("Unquoted JSON key");
+    exact += json.slice(start, match.index) + `"${token}"`;
+    start = tokens.lastIndex;
+  }
+  return JSON.parse(exact + json.slice(start));
 }
 
 /**
@@ -197,10 +181,43 @@ export function historyArchiveUrl({ nodeUrl, archiveUrl, chainIdOf = listedChain
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /**
- * @param {unknown} error
- * @returns {string}
+ * Retry only explicit transient HTTP responses. The exchange retains its own
+ * timeout and response decoding, including GraphQL errors on HTTP failures.
+ * @template {{ ok: boolean, status: number }} T
+ * @param {() => Promise<T>} request
  */
-const messageOf = (error) => String(/** @type {any} */ (error)?.message ?? error ?? "");
+async function retryBusy(request) {
+  let answer = await request();
+  for (let attempt = 1; attempt < ATTEMPTS && !answer.ok && RETRY_STATUSES.has(answer.status); attempt++) {
+    await sleep(RETRY_MS * 2 ** (attempt - 1));
+    answer = await request();
+  }
+  return answer;
+}
+
+/**
+ * A read-only binary query. Pass a batching fetch to share one call across
+ * several reads. Preserve contract refusals and retry only busy nodes.
+ * @param {{ nodeUrl: string, contractId: string, fnName: string, args: Uint8Array, fetch?: typeof globalThis.fetch, signal?: AbortSignal }} options
+ */
+export async function readContract({ nodeUrl, contractId, fnName, args, fetch = globalThis.fetch, signal }) {
+  const base = nodeUrl.trim().replace(/\/+$/, "");
+  const id = contractIdOf(contractId);
+  if (!/^https?:\/\/[^/]/i.test(base) || !id || typeof fnName !== "string" || !/^[a-zA-Z_]\w*$/.test(fnName)) {
+    throw new TypeError("Invalid contract read endpoint");
+  }
+
+  const response = await retryBusy(() => fetch(`${base}/on/contracts:${id}/${fnName}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/octet-stream", Accept: "application/octet-stream" },
+    body: /** @type {BodyInit} */ (args),
+    ...(signal ? { signal } : {}),
+  }));
+  if (response.ok) return new Uint8Array(await response.arrayBuffer());
+
+  const refusal = await response.text().catch(() => "");
+  throw new Error(refusal || `The ${fnName} read failed with HTTP ${response.status}`);
+}
 
 /**
  * @param {ArchiveOptions} options
@@ -262,12 +279,7 @@ export function createArchive({ url, fetch: fetchFn, query: caller, refusals, ti
    * @returns {Promise<any>}
    */
   async function post(text, ms) {
-    let answer = await exchange(text, ms);
-
-    for (let attempt = 1; attempt < ATTEMPTS && !answer.ok && RETRY_STATUSES.has(answer.status); attempt += 1) {
-      await sleep(RETRY_MS * 2 ** (attempt - 1));
-      answer = await exchange(text, ms);
-    }
+    const answer = await retryBusy(() => exchange(text, ms));
 
     /** @type {any} */
     let body;
@@ -392,8 +404,6 @@ function readHead(data) {
 // Entries
 // ---------------------------------------------------------------------------
 
-const utf8 = new TextDecoder("utf-8", { fatal: true });
-
 /**
  * A memo as text when it is UTF-8 without control characters, else as 0x hex
  * (`binary`).
@@ -406,10 +416,8 @@ function memoOf(hex) {
 
   if (!h || h.length % 2 || !/^[0-9a-f]+$/i.test(h)) return { binary: false, memo: "" };
 
-  const bytes = Uint8Array.from(h.match(/../g) ?? [], (b) => parseInt(b, 16));
-
   try {
-    const text = utf8.decode(bytes);
+    const text = decodeUtf8(h);
 
     // eslint-disable-next-line no-control-regex
     if (!/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(text)) return { binary: false, memo: text };
@@ -597,7 +605,7 @@ export function parseHistoryEntry(account, raw) {
  * @returns {ReadEntry}
  */
 export function historyEntry(row, { network = null, pools } = {}) {
-  const net = networkOf(network);
+  const net = resolveNetwork(network);
   const counterparty = typeof row.counterparty === "string" && row.counterparty ? row.counterparty : null;
   const { direction } = row;
   const route =
@@ -862,13 +870,6 @@ export async function historyRange(archive, { account, from = 0, to, direction =
 // ---------------------------------------------------------------------------
 
 /**
- * A transaction's error as text: "" for none.
- *
- * @param {unknown} err
- */
-const errorText = (err) => (err === null || err === undefined ? "" : typeof err === "string" ? err : JSON.stringify(err));
-
-/**
  * What a call to the bridge's contracts did, as an entry keeps it; null for
  * a call that doesn't decode as one of the bridge's.
  *
@@ -884,7 +885,7 @@ function bridgeFactsOf(net, { contractId, fnName, data }) {
   if (call.kind === "deposit") return { amount: String(call.amountLux), kind: "deposit", to: call.recipient };
 
   return {
-    amount: String(call.amountWei / LUX_IN_WEI),
+    amount: String(call.amountWei / WEI_PER_LUX),
     hash: call.hash,
     kind: call.kind,
     recipient: call.recipient.kind === "account" ? call.recipient.account : call.recipient.contractId,
@@ -911,7 +912,7 @@ const detailsQuery = (hashes, args) =>
  * @returns {Promise<Map<string, EntryDetails & Record<string, unknown>>>}
  */
 export async function fetchTxDetails(archive, hashes, { network = null, account = "", args = new Set(), callFacts, now = Date.now } = {}) {
-  const net = networkOf(network);
+  const net = resolveNetwork(network);
   const list = [...new Set(hashes.filter((h) => typeof h === "string" && HASH.test(h)))].slice(0, DETAILS_BATCH);
   /** @type {Map<string, EntryDetails & Record<string, unknown>>} */
   const out = new Map();
@@ -1010,7 +1011,7 @@ export function createHistory({ archive, account, store, network = null, callFac
   if (!isAccount(account)) throw new TypeError("Not a Dusk public account");
   if (!store) throw new TypeError("A store is required");
 
-  const net = networkOf(network);
+  const net = resolveNetwork(network);
 
   /**
    * Whether an entry's call goes to DuskEVM's bridge or Portal, by its
@@ -1053,6 +1054,28 @@ export function createHistory({ archive, account, store, network = null, callFac
    */
   const staleFor = (kept, chain) =>
     kept === null || kept === undefined ? chain.kept : Boolean(chain.genesis && kept.genesis && kept.genesis !== chain.genesis);
+
+  /**
+   * Check inside the store's transaction. Some stores swallow a callback's
+   * exception or replace it with an abort. Surface the stale history either way.
+   * @template T
+   * @param {{ genesis: string, kept: boolean }} chain
+   * @param {(check: import("./history.js").StoreCheck) => T | Promise<T>} write
+   */
+  async function guardedWrite(chain, write) {
+    /** @type {StaleHistoryError | null} */
+    let refused = null;
+    let result;
+    try {
+      result = await write((kept) => {
+        if (staleFor(kept, chain)) throw (refused = new StaleHistoryError());
+      });
+    } catch (error) {
+      throw refused ?? error;
+    }
+    if (refused) throw refused;
+    return result;
+  }
 
   /** @param {KeptEntry | ReadEntry} entry */
   const needsDetails = (entry) => !entry?.detailsAt || needsBridge(entry) || wanted(entry);
@@ -1121,19 +1144,7 @@ export function createHistory({ archive, account, store, network = null, callFac
       if (details.size) {
         if (staleFor(await store.getState(), chain)) throw new StaleHistoryError();
 
-        /** @type {StaleHistoryError | null} */
-        let refused = null;
-
-        try {
-          // Checked again in the write's own transaction, by a store that can.
-          await store.patch(details, (kept) => {
-            if (staleFor(kept, chain)) throw (refused = new StaleHistoryError());
-          });
-        } catch (error) {
-          throw refused ?? error;
-        }
-
-        if (refused) throw refused;
+        await guardedWrite(chain, (check) => store.patch(details, check));
       }
 
       onStep?.();
@@ -1215,16 +1226,9 @@ export function createHistory({ archive, account, store, network = null, callFac
       const entries = uniqueByHash(found);
       /** @type {HistoryState | undefined} */
       let made;
-      /** @type {StaleHistoryError | null} */
-      let refused = null;
-      /** @type {HistoryState | void} */
-      let kept;
-
-      try {
-        kept = await store.commit(entries.map(toKept), (before) => {
-          // Another run started this history over, or it was cleared, since
-          // this one began: nothing more of this run is kept.
-          if (staleFor(before, chain)) throw (refused = new StaleHistoryError());
+      const kept = await guardedWrite(chain, (check) =>
+        store.commit(entries.map(toKept), (before) => {
+          check(before);
 
           // Two pages syncing at once: what the other one covered stays covered.
           let covered = Array.isArray(before?.covered) ? before.covered : [];
@@ -1234,13 +1238,8 @@ export function createHistory({ archive, account, store, network = null, callFac
           made = /** @type {HistoryState} */ ({ ...(before ?? {}), ...patch.set, account, covered, updatedAt: now() });
 
           return made;
-        });
-      } catch (error) {
-        // The store's own error for the step it refused, as IndexedDB's abort.
-        throw refused ?? error;
-      }
-
-      if (refused) throw refused;
+        })
+      );
 
       chain.kept = true;
       state = kept ?? made ?? state;

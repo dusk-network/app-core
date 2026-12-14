@@ -15,8 +15,8 @@ import { pathToFileURL } from "node:url";
 
 import { networks } from "@dusk-network/networks";
 
-/** Where the drivers are published: the web wallet's, at the commit that added them. */
-export const DRIVERS_URL = "https://raw.githubusercontent.com/dusk-network/web-wallet/1d861c69821b0c7b86146e067ec86ec3d91a5d8a/static/drivers";
+/** Where the drivers are published: the bridge frontend, pinned to a public commit. */
+export const DRIVERS_URL = "https://raw.githubusercontent.com/dusk-network/bridge-frontend/eed6193a42b53f9663748f3f5f4b748e60daf058/public/drivers";
 
 /** Where they're kept. */
 export const DRIVERS_DIR = new URL("../test/fixtures/drivers/", import.meta.url);

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { evmAddressOf } from "@dusk-network/networks/duskevm";
+import { evmAddressOf } from "@dusk-network/app-core/duskevm";
 
 import { WithdrawalError, createWithdrawals, parseWithdrawalReceipt } from "../src/duskevm-withdrawals.js";
 import { like } from "./fixtures/helpers.js";
@@ -12,15 +12,16 @@ import {
   LOG_OFF_ROUTE,
   PAID,
   ROUTE,
+  SUBMITTER,
   TESTNET,
   TX,
   USER,
   USER2,
   WITHDRAWER,
   fakeChain,
+  passedLog,
   paysAccount,
   paysContract,
-  passedLog,
   receiptOf,
   tokenMessage,
   u256,
@@ -193,7 +194,6 @@ describe("a DuskEVM receipt's withdrawal", () => {
 });
 
 describe("a withdrawal's receipt, kept once its DuskEVM block is final", () => {
-  const SUBMITTER = `0x${"2c".repeat(20)}`;
   const OTHER_TX = LOG_CONTRACT_CREDIT.transactionHash;
 
   /**

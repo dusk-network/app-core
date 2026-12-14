@@ -9,7 +9,8 @@
  */
 
 import { blockedReason, networkFor, networks } from "@dusk-network/networks";
-import { decodeBase58, isAccount } from "@dusk-network/networks/account";
+import { U64_MAX } from "./values.js";
+import { decodeBase58, identifierKind, isEvmAddress } from "./account.js";
 
 import { amountForField, decimalSeparator, formatDuskPlain, parseDusk, readAmount, unclearAmount } from "./amounts.js";
 import { looksAlike, nameDuskNames, sameName } from "./names.js";
@@ -31,12 +32,8 @@ export const MAX_MEMO_BYTES = 512;
 const SEND_PATH = "/dashboard/send";
 // A chain's number as it's written once: "dusk:02" isn't chain 2's.
 const CHAIN_ID = /^dusk:(0|[1-9]\d{0,31})$/i;
-const EVM_ADDRESS = /^0x[0-9a-fA-F]{40}$/;
 // A .dusk name as it can be written: its labels' letters, digits and hyphens, which Send resolves or says more of.
 const DUSK_NAME = /^[a-z0-9-]+(?:\.[a-z0-9-]+)*\.dusk$/i;
-const ACCOUNT_BYTES = 96;
-const SHIELDED_BYTES = 64;
-const MAX_U64 = (1n << 64n) - 1n;
 
 /** What a link may say, each once: the recipient, what's asked, and the network. */
 const SAID_ONCE = Object.freeze(["to", "amount", "amountLux", "memo", "label", "network"]);
@@ -146,9 +143,22 @@ export function networkMismatch(linkChain, walletChain) {
  * @returns {"public" | "shielded" | "unknown"}
  */
 export function recipientKind(recipient) {
-  const length = decodeBase58(textOf(recipient))?.length;
+  const to = textOf(recipient);
+  const kind = identifierKind(to);
+  if (kind) return kind === "account" ? "public" : "shielded";
 
-  return length === ACCOUNT_BYTES ? "public" : length === SHIELDED_BYTES ? "shielded" : "unknown";
+  return addressHint(to) === "public" ? "public" : "unknown";
+}
+
+/**
+ * A mistyped key still contradicts a payment link. Recognize it in prose
+ * and owner records without treating it as payable.
+ * @param {string} text
+ */
+function addressHint(text) {
+  if (text.length < 64 || text.length > 132) return "unknown";
+  const length = decodeBase58(text)?.length;
+  return length === 96 ? "public" : length === 64 ? "shielded" : "unknown";
 }
 
 /**
@@ -200,9 +210,7 @@ function namesHide(params) {
  * @param {string} to
  */
 function payable(to) {
-  const kind = recipientKind(to);
-
-  return kind === "public" ? isAccount(to) : kind === "shielded" || DUSK_NAME.test(to) || EVM_ADDRESS.test(to);
+  return identifierKind(to) !== null || DUSK_NAME.test(to) || isEvmAddress(to);
 }
 
 /**
@@ -540,15 +548,6 @@ function withinSpaces(text) {
 }
 
 /**
- * A link read from what was pasted, with the link as it's written there.
- *
- * @param {LinkRead | null} read
- * @param {string} text
- * @returns {PastedLinkRead | null}
- */
-const readFrom = (read, text) => read && { ...read, text };
-
-/**
  * What pasted text refused for `problem` fills in: nothing, from no link.
  *
  * @param {string} problem
@@ -556,30 +555,6 @@ const readFrom = (read, text) => read && { ...read, text };
  * @returns {PastedLinkRead}
  */
 const pasteRefused = (problem, reason) => ({ chainId: "", link: null, network: "", problem, reason, text: "" });
-
-/**
- * Pasted text's one payment link, its last word, as it's written there, and
- * the words before it; why it's refused, with two links or more, or with
- * words after its one, which a space or a line break of any kind parts from
- * it, as a chat parts them; null for none.
- *
- * @param {unknown} input
- * @param {{ walletUrl?: string }} options
- * @returns {{ before: string, link: string } | { refused: PastedLinkRead } | null}
- */
-function pastedParts(input, { walletUrl }) {
-  const pasted = textOf(input);
-  const words = pasted.split(SPACES).filter(Boolean);
-  const links = words.filter((word) => !NO_LINK.test(word) && readPaymentLink(word, { walletUrl }));
-
-  // Two links, wherever they are: read whole, one would carry the other in its memo.
-  if (links.length > 1) return { refused: pasteRefused(LINK_SEVERAL, "several-links") };
-  if (!links.length) return null;
-  // A link ends at a space: what's after it may be part of it, or words that aren't, never its memo's or its network's.
-  if (words[words.length - 1] !== links[0]) return { refused: pasteRefused(LINK_UNCLEAR, "words-after") };
-
-  return { before: pasted.slice(0, pasted.lastIndexOf(links[0])), link: links[0] };
-}
 
 /**
  * Text without "Pay here:" at its end, as a shared request has it before its
@@ -980,7 +955,7 @@ const ADDRESS_CHARS = 80;
  * without the marks over it, as "ṁ" is an m, and in its plain form, as a
  * fullwidth one, then as the letter of base58's it looks like, as a
  * Cyrillic а for an a, and parted at anything else; a public account or a
- * shielded address, as long as one is once decoded (`recipientKind`).
+ * shielded address, as long as one is once decoded (`addressHint`).
  *
  * @param {string} word
  * @returns {{ address: string, start: number, end: number }[]}
@@ -1013,7 +988,7 @@ function addressesIn(word) {
   const found = [];
 
   for (const { 0: run, index } of plain.matchAll(BASE58_RUN)) {
-    if (run.length >= ADDRESS_CHARS && recipientKind(run) !== "unknown") found.push({ address: run, end: to[index + run.length - 1], start: from[index] });
+    if (run.length >= ADDRESS_CHARS && addressHint(run) !== "unknown") found.push({ address: run, end: to[index + run.length - 1], start: from[index] });
   }
 
   return found;
@@ -1783,7 +1758,7 @@ function nameAgrees(dusk, link, owners) {
 
   const kind = recipientKind(link.to);
   // What it resolves to of the link's recipient's kind: a shielded address for a shielded one.
-  const same = [...owner].filter((id) => recipientKind(id) === kind);
+  const same = [...owner].filter((id) => addressHint(id) === kind);
 
   return same.length === 0 || same.includes(link.to);
 }
@@ -1848,48 +1823,41 @@ function namesDiffer(said, link, owners) {
   return null;
 }
 
-/**
- * The link pasted text's words are checked against: the one it fills in, or
- * one for another network, which the wallet of that network would; null for
- * one the link alone refuses.
- *
- * @param {LinkRead | null} read
- * @param {string} text The link
- * @param {string | undefined} walletUrl
- */
-const linkSaid = (read, text, walletUrl) => read?.link ?? (read?.reason === "other-network" ? parsePaymentLink(text, { walletUrl }) : null);
-
 // How long the words before a link may be: far longer than any message the wallets write, a memo's 512 bytes
 // shown as their codes among it. Longer words aren't read, and agree with no link.
 const MAX_MESSAGE = 8192;
 
 /**
- * What pasted text's words before its link say, as `messageSays` reads them
- * against the link they're checked against (`linkSaid`), or why they don't
- * agree with it: words longer than any message the wallets write
- * (`MAX_MESSAGE`) agree with no link; undefined for text with no link to
- * check, or no words before it.
- *
- * @param {{ before: string, link: string }} parts
- * @param {LinkRead | null} read
+ * Read each candidate once. Ignore a bare "DUSK:" after an amount, and
+ * reject a second link before checking whether words follow the first.
+ * @param {unknown} input
  * @param {{ network?: unknown, walletUrl?: string }} options
- * @returns {({ link: PaymentLink } & ({ said: Said } | { why: Why })) | undefined}
+ * @returns {{ read: PastedLinkRead | null, link?: PaymentLink, said?: Said }}
  */
-function pastedSays(parts, read, { network, walletUrl }) {
-  const link = linkSaid(read, parts.link, walletUrl);
+function pastedSays(input, { network, walletUrl }) {
+  const pasted = textOf(input);
+  const words = pasted.split(SPACES).filter(Boolean);
+  let read = null;
+  for (const text of words) {
+    if (NO_LINK.test(text)) continue;
+    const candidate = readPaymentLink(text, { network, walletUrl });
+    if (!candidate) continue;
+    if (read) return { read: pasteRefused(LINK_SEVERAL, "several-links") };
+    read = { ...candidate, text };
+  }
+  if (!read) return { read };
+  if (words.at(-1) !== read.text) return { read: pasteRefused(LINK_UNCLEAR, "words-after") };
 
-  if (!link || !parts.before) return undefined;
-
-  return { link, ...(parts.before.length > MAX_MESSAGE ? { why: OTHER } : messageSays(parts.before, link, link.chainId || chainIdOf(network))) };
+  // Even a link for a different network must agree with the surrounding
+  // words. Other refusals stand on their own.
+  const link = read.link ?? (read.reason === "other-network" ? parsePaymentLink(read.text, { walletUrl }) : null);
+  const before = pasted.slice(0, pasted.lastIndexOf(read.text));
+  if (!link || !before) return { read };
+  const says = before.length > MAX_MESSAGE ? { why: OTHER } : messageSays(before, link, link.chainId || chainIdOf(network));
+  return "why" in says ? { read: refusedFor(says.why) } : { read, link, said: says.said };
 }
 
-/**
- * What pasted text refused as a message whose words say what its link
- * doesn't fills in: nothing, from no link, saying what (`Why`).
- *
- * @param {Why} why
- * @returns {PastedLinkRead}
- */
+/** @param {Why} why @returns {PastedLinkRead} */
 const refusedFor = ({ words, ...disagrees }) => ({ ...pasteRefused(words, "disagrees"), disagrees });
 
 /**
@@ -1898,18 +1866,9 @@ const refusedFor = ({ words, ...disagrees }) => ({ ...pasteRefused(words, "disag
  * @returns {PastedLinkRead | null}
  */
 export function readPastedLink(input, { network, owners, walletUrl } = {}) {
-  const parts = pastedParts(input, { walletUrl });
-
-  if (!parts || "refused" in parts) return parts?.refused ?? null;
-
-  const read = readPaymentLink(parts.link, { network, walletUrl });
-  // What the link alone refuses, it refuses as the link alone says it; one that can be paid, here or on its own
-  // network's wallet, only where the words before it state no other amount, network, .dusk name or address, and a
-  // request's line among them is the wallet's own for it.
-  const says = pastedSays(parts, read, { network, walletUrl });
-  const why = !says ? null : "why" in says ? says.why : namesDiffer(says.said, says.link, owners);
-
-  return why ? refusedFor(why) : readFrom(read, parts.link);
+  const { read, link, said } = pastedSays(input, { network, walletUrl });
+  const why = link && said && namesDiffer(said, link, owners);
+  return why ? refusedFor(why) : read;
 }
 
 /**
@@ -1918,17 +1877,12 @@ export function readPastedLink(input, { network, owners, walletUrl } = {}) {
  * @returns {string[]}
  */
 export function pastedDuskNames(input, { network, walletUrl } = {}) {
-  const parts = pastedParts(input, { walletUrl });
+  const { link, said } = pastedSays(input, { network, walletUrl });
+  if (!link || !said) return [];
 
-  if (!parts || "refused" in parts) return [];
-
-  const says = pastedSays(parts, readPaymentLink(parts.link, { network, walletUrl }), { network, walletUrl });
-
-  if (!says || "why" in says) return [];
-
-  const readings = says.said.flat();
+  const readings = said.flat();
   // And the .dusk name the link pays, where they give an address: whose the name is says whether that's its.
-  const paid = DUSK_NAME.test(says.link.to) && readings.some(({ addresses }) => addresses.length > 0) ? [says.link.to.toLowerCase()] : [];
+  const paid = DUSK_NAME.test(link.to) && readings.some(({ addresses }) => addresses.length > 0) ? [link.to.toLowerCase()] : [];
 
   return [...new Set([...readings.flatMap(({ dusk }) => dusk), ...paid])];
 }
@@ -1963,7 +1917,7 @@ function readLux(amount) {
 
   if (lux === null || lux === 0n) return { lux: null, problem: "Enter an amount greater than 0." };
 
-  return lux > MAX_U64 ? { lux: null, problem: "That amount is too large." } : { lux, problem: null };
+  return lux > U64_MAX ? { lux: null, problem: "That amount is too large." } : { lux, problem: null };
 }
 
 /**
@@ -1974,13 +1928,13 @@ function readLux(amount) {
  * @returns {string | null}
  */
 function recipientProblem(to, net) {
-  if (EVM_ADDRESS.test(to)) return "That's an EVM address, not a Dusk account.";
+  if (isEvmAddress(to)) return "That's an EVM address, not a Dusk account.";
 
-  const kind = recipientKind(to);
+  const kind = identifierKind(to);
 
-  if (kind === "unknown" || (kind === "public" && !isAccount(to))) return "Not a valid address. Check it and try again.";
+  if (!kind) return "Not a valid address. Check it and try again.";
 
-  const blocked = kind === "public" ? (net ? [net] : Object.values(networks)).map((each) => blockedReason(each, to)).find(Boolean) : null;
+  const blocked = kind === "account" ? (net ? [net] : Object.values(networks)).map((each) => blockedReason(each, to)).find(Boolean) : null;
 
   return blocked ? BLOCKED[blocked] : null;
 }

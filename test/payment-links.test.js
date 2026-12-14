@@ -3,6 +3,7 @@ import { describe, it } from "node:test";
 
 import { networks } from "@dusk-network/networks";
 
+import { decodeBase58, encodeBase58 } from "../src/account.js";
 import { activityRows } from "../src/activity.js";
 import { amountForField, parseDusk, normalizeAmount, decimalSeparator, readAmount } from "../src/amounts.js";
 import { LINK_BAD_ADDRESS, LINK_BAD_AMOUNT, LINK_DISAGREES, LINK_SEVERAL, LINK_TWO_AMOUNTS, LINK_UNCLEAR, LINK_UNREADABLE, MAX_MEMO_BYTES, chainLabel, linkAmount, makePaymentLink, networkMismatch, parsePaymentLink, pastedDuskNames, readPastedLink, readPaymentLink, recipientKind, requestMessage } from "../src/payment-links.js";
@@ -1048,6 +1049,7 @@ describe("what's pasted in Send's To", () => {
     like(hers({ account: A, address: SHIELDED })?.link, { to: SHIELDED });
     like(hers({ account: A })?.link, { to: SHIELDED });
     disagrees(hers({ account: A, address: OTHER }));
+    disagrees(hers({ account: A, address: "4QpZhL54DtNrCpXRK54BhfF8WYsgvPbfVTfeNf2ePSRPTCnuZYMk988Es2NMbwCXMPTKGTLfYunZ4mbFc7i743QE" }));
 
     // Every .dusk name it states must be the link's recipient's: one of two that's another's refuses it.
     const both = `${line("sofiadesign.dusk alice.dusk")}${httpsLink}`;
@@ -1687,4 +1689,17 @@ describe("what's pasted in Send's To", () => {
     assert.equal(LINK_UNCLEAR, "The words after that link may be part of it. Paste the link alone.");
     assert.equal(LINK_DISAGREES, "The message and its link don't agree.");
   });
+});
+
+it("refuses an off-curve Phoenix recipient with a valid first point, and a bad EIP-55 checksum", () => {
+  const bytes = decodeBase58(SHIELDED);
+  bytes.fill(0, 32);
+  bytes[32] = 2; // Nonsquare u².
+  const to = encodeBase58(bytes);
+  assert.equal(recipientKind(to), "unknown");
+  assert.equal(makePaymentLink({ to, network: 2 }).ok, false);
+  like(readPaymentLink(`dusk:${to}`), { link: null, reason: "unreadable" });
+  for (const input of [`dusk:shielded-${to}`, `${networks.testnet.apps.wallet}/dashboard/send?to=${to}`, "dusk:public-0x3e5B8223e638CB414BEF8CF95393460cA1C3a11d"]) {
+    like(readPaymentLink(input), { link: null, problem: LINK_BAD_ADDRESS, reason: "unreadable" });
+  }
 });

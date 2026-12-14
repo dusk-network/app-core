@@ -7,7 +7,9 @@
  */
 
 import { networkFor } from "@dusk-network/networks";
-import { isAccount } from "@dusk-network/networks/account";
+import { EVM_ADDRESS, HEX_32 } from "./hex.js";
+import { luxOf, msOf } from "./values.js";
+import { isAccount, isEvmAddress } from "./account.js";
 
 /** @typedef {import("./bridge.js").Arrival} Arrival */
 /** @typedef {import("./bridge.js").BridgeNetwork} BridgeNetwork */
@@ -39,6 +41,16 @@ import { isAccount } from "@dusk-network/networks/account";
  * @typedef {"arrived" | "waiting" | "unsure" | "late"} Verdict
  */
 
+/**
+ * An address as an indexed log topic: 32 bytes, lower case.
+ *
+ * @param {string} address
+ */
+export const topicOf = (address) => `0x${address.slice(2).toLowerCase().padStart(64, "0")}`;
+
+/** @param {bigint | number} n */
+export const hex = (n) => `0x${n.toString(16)}`;
+
 export const CREDIT_WINDOW_MS = 120_000;
 export const WAIT_MS = 7 * 24 * 60 * 60_000;
 export const EXPLORER_PAGES = 5;
@@ -48,39 +60,17 @@ export const ETH_BRIDGE_FINALIZED_TOPIC = "0x31b2166ff604fc5672ea5df08a78081d2bc
 // What an RPC says when it won't search that many blocks at once.
 export const RANGE_REFUSED = /limit|range|too many|exceed/i;
 
-export const WEI_PER_LUX = 1_000_000_000n;
-const MAX_U64 = (1n << 64n) - 1n;
+export { luxOf, msOf };
+export { WEI_PER_LUX, messageOf } from "./values.js";
 export const TIMEOUT_MS = 8_000;
-const DUSK_HASH = /^[0-9a-f]{64}$/;
 export const EVM_HASH = /^0x[0-9a-f]{64}$/;
-export const EVM_ADDRESS = /^0x[0-9a-fA-F]{40}$/;
 // As a network file's schema has them: http(s), without a trailing slash,
 // and a contract ID's 64 lower-case hex digits.
 const URL_TEXT = /^https?:\/\/[^\s]*[^/\s]$/;
-const CONTRACT_ID = /^[0-9a-f]{64}$/;
 
 // ---------------------------------------------------------------------------
 // Values
 // ---------------------------------------------------------------------------
-
-/**
- * Lux from a bigint, a safe integer or its decimal text: null for anything
- * else, and past a u64.
- *
- * @param {unknown} value
- * @returns {bigint | null}
- */
-export function luxOf(value) {
-  /** @type {bigint} */
-  let n;
-
-  if (typeof value === "bigint") n = value;
-  else if (typeof value === "number" && Number.isSafeInteger(value)) n = BigInt(value);
-  else if (typeof value === "string" && /^\d+$/.test(value.trim())) n = BigInt(value.trim());
-  else return null;
-
-  return n >= 0n && n <= MAX_U64 ? n : null;
-}
 
 /**
  * A block number or a time as JSON-RPC writes it (hex), or as decimal: null
@@ -109,7 +99,7 @@ export const duskHashOf = (value) => {
     .toLowerCase()
     .replace(/^0x/, "");
 
-  return DUSK_HASH.test(hash) ? hash : "";
+  return HEX_32.test(hash) ? hash : "";
 };
 
 /**
@@ -126,24 +116,11 @@ export const evmHashOf = (value) => {
 };
 
 /**
- * An EVM address, lower case; "" for anything else.
+ * Recorded RPC values and service memos are paid regardless of checksum.
  *
  * @param {unknown} value
  */
 export const addressOf = (value) => (typeof value === "string" && EVM_ADDRESS.test(value) ? value.toLowerCase() : "");
-
-/**
- * @param {unknown} error
- * @returns {string}
- */
-export const messageOf = (error) => String(/** @type {any} */ (error)?.message ?? error ?? "");
-
-/**
- * A time in milliseconds, or null.
- *
- * @param {unknown} value
- */
-export const msOf = (value) => (typeof value === "number" && Number.isFinite(value) && value > 0 ? value : null);
 
 /**
  * A height, or null.
@@ -165,7 +142,9 @@ export function groupBy(items, keyOf) {
   for (const item of items) {
     const key = keyOf(item);
 
-    out.set(key, [...(out.get(key) ?? []), item]);
+    const group = out.get(key);
+    if (group) group.push(item);
+    else out.set(key, [item]);
   }
 
   return out;
@@ -231,14 +210,14 @@ export function networkOf(network) {
 
   if (evm !== undefined && evm !== null) {
     check(typeof evm === "object", "A network's duskEvm is an object, or null");
-    check(typeof evm.predeploys?.l2StandardBridge === "string" && EVM_ADDRESS.test(evm.predeploys.l2StandardBridge), "A network's DuskEVM bridge (duskEvm.predeploys.l2StandardBridge) is 0x and 40 hex digits");
+    check(isEvmAddress(evm.predeploys?.l2StandardBridge), "A network's DuskEVM bridge (duskEvm.predeploys.l2StandardBridge) is 0x and 40 hex digits");
 
     for (const key of ["rpcUrl", "blockscoutApiUrl"]) {
       check(evm[key] === undefined || (typeof evm[key] === "string" && URL_TEXT.test(evm[key])), `A network's duskEvm.${key} is an http(s) URL, without a trailing slash`);
     }
 
     check(
-      evm.contracts === undefined || (evm.contracts !== null && typeof evm.contracts === "object" && Object.values(evm.contracts).every((each) => typeof each?.contractId === "string" && CONTRACT_ID.test(each.contractId))),
+      evm.contracts === undefined || (evm.contracts !== null && typeof evm.contracts === "object" && Object.values(evm.contracts).every((each) => typeof each?.contractId === "string" && HEX_32.test(each.contractId))),
       "A network's DuskEVM contracts (duskEvm.contracts) each have a contractId: 64 lower-case hex digits"
     );
   }
@@ -558,6 +537,7 @@ export function withPast(given, past, windowMs) {
 function depositIn(deposit, scanOf) {
   const hash = duskHashOf(deposit?.hash);
   const amount = luxOf(deposit?.amount);
+  // These bytes were already paid. Older deposits can have arbitrary casing.
   const to = addressOf(deposit?.to);
   const sender = deposit?.sender ?? null;
 

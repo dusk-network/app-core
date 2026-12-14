@@ -7,29 +7,19 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import { networks } from "@dusk-network/networks";
-import { evmAddressOf } from "@dusk-network/networks/duskevm";
+import { evmAddressOf } from "@dusk-network/app-core/duskevm";
 
 import { depositArrivals, migrationPayoutOf, migrationPayouts, serviceArrivals, serviceTransferOf } from "../src/bridge.js";
-import { L2_BRIDGE, bridgeFinalized, call, depositEntry, details, fakeChain, fakeExplorer } from "./fixtures/bridge.js";
+import { L2_BRIDGE, SENDER, TENTH, TO, bridgeFinalized, call, depositEntry, details, dusk, evmHash as l2, fakeChain, fakeExplorer, second } from "./fixtures/bridge.js";
 import { fakeArchive, like } from "./fixtures/helpers.js";
 
 const RPC = "http://127.0.0.1:8545";
 const API = "http://127.0.0.1:4000/api/v2";
 /** A local chain's settings, as an app keeps them. */
 const SETTINGS = { chainId: 0, duskEvm: { blockscoutApiUrl: API, predeploys: { l2StandardBridge: L2_BRIDGE }, rpcUrl: RPC } };
-// Any valid Dusk account works as the sender.
-const SENDER = networks.mainnet.routes.services[0].account;
 const FROM = evmAddressOf(SENDER);
-const TO = "0xab84edffd745af9420ac74fec73121fbee9fc86f";
-const TENTH = 100_000_000n;
 const WEI = TENTH * 1_000_000_000n;
 
-/** @param {string} byte @returns {string} A Dusk transaction's hash. */
-const dusk = (byte) => byte.repeat(64).slice(0, 64);
-/** @param {string | number} n @returns {string} A DuskEVM transaction's hash. */
-const l2 = (n) => `0x${String(n).repeat(64).slice(0, 64)}`;
-/** Block n of the chain's, made at second 1_792_980_000 + n. */
-const second = (/** @type {number} */ n) => (1_792_980_000 + n) * 1000;
 /** @param {string} byte @param {number} at @param {Record<string, unknown>} [fields] @returns {any} */
 const sent = (byte, at, fields = {}) => ({ amount: TENTH, at, hash: dusk(byte), height: 5_000, sender: SENDER, to: TO, ...fields });
 /** @param {string | number} n @param {number} block */
@@ -109,6 +99,7 @@ describe("a deposit on a chain without a network file, with a network built from
       { chainId: 0, duskEvm: "yes" },
       { chainId: 0, duskEvm: { ...evm, predeploys: {} } },
       { chainId: 0, duskEvm: { ...evm, predeploys: { l2StandardBridge: "0x4200" } } },
+      { chainId: 0, duskEvm: { ...evm, predeploys: { l2StandardBridge: "0x3e5B8223e638CB414BEF8CF95393460cA1C3a11d" } } },
       { chainId: 0, duskEvm: { ...evm, rpcUrl: "127.0.0.1:8545" } },
       { chainId: 0, duskEvm: { ...evm, rpcUrl: `${RPC}/` } },
       { chainId: 0, duskEvm: { ...evm, blockscoutApiUrl: "file:///api" } },

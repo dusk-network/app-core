@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
+import { createServer } from "node:http";
+import { once } from "node:events";
 import { describe, it } from "node:test";
 
-import { NO_ARCHIVE_RETRY_MS, NoArchiveError, createArchive, historyArchiveUrl, historyRange } from "../src/history.js";
+import { NO_ARCHIVE_RETRY_MS, NoArchiveError, createArchive, parseJsonExact, readContract, historyArchiveUrl, historyRange } from "../src/history.js";
 import { fakeArchive, fixture } from "./fixtures/helpers.js";
 
 const TESTNET = "https://testnet.nodes.dusk.network";
@@ -280,4 +282,50 @@ describe("historyRange", () => {
   it("takes in, out or both", async () => {
     await assert.rejects(historyRange(fakeArchive().archiveClient(), { account: B, direction: /** @type {any} */ ("self") }), RangeError);
   });
+});
+
+describe("exact node JSON", () => {
+  it("reads five million escapes alongside an unquoted u64 without exhausting the regex stack", () => {
+    const text = "x\n".repeat(5_000_000);
+    const [memo, value] = parseJsonExact(`[${JSON.stringify(text)},18446744073709551615]`);
+    assert.equal(memo, text);
+    assert.equal(value, "18446744073709551615");
+  });
+
+  it("leaves quoted digits, escaped quotes, safe integers, decimals and exponents alone", () => {
+    const quoted = 'a\\"18446744073709551615"';
+    assert.deepEqual(parseJsonExact(`[${JSON.stringify(quoted)},-9007199254740991,-9007199254740992,9007199254740992.5,9007199254740992e-2]`),
+      [quoted, -9007199254740991, "-9007199254740992", 9007199254740992.5, 9007199254740992e-2]);
+    for (const json of ["{9007199254740992:0}", "[09007199254740992]", "[9007199254740992e]", '"unclosed']) {
+      assert.throws(() => parseJsonExact(json), SyntaxError);
+    }
+  });
+});
+
+it("posts raw bytes under the node path and preserves contract refusals", async (t) => {
+  const calls = [];
+  const server = createServer(async (request, response) => {
+    const chunks = [];
+    for await (const chunk of request) chunks.push(chunk);
+    calls.push([request.method, request.url, request.headers["content-type"], request.headers.accept, Buffer.concat(chunks).toString("hex")]);
+    if (calls.length === 1) response.writeHead(503).end("Busy");
+    else if (calls.length === 2) response.end(Uint8Array.of(255, 0, 128));
+    else response.writeHead(400).end("Pool paused");
+  });
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  t.after(() => server.close());
+  const nodeUrl = `http://127.0.0.1:${server.address().port}/rusk/`;
+  const input = { nodeUrl, contractId: "0x" + "AB".repeat(32), fnName: "balance_of", args: Uint8Array.of(0, 255, 1) };
+  assert.deepEqual(await readContract(input), Uint8Array.of(255, 0, 128));
+  await assert.rejects(readContract(input), { message: "Pool paused" });
+  for (const bad of [{ fnName: "../another" }, { fnName: null }, { contractId: "ab" }, { nodeUrl: "file:///node" }]) {
+    await assert.rejects(readContract({ ...input, ...bad }), TypeError);
+  }
+  const post = ["POST", `/rusk/on/contracts:${"ab".repeat(32)}/balance_of`, "application/octet-stream", "application/octet-stream", "00ff01"];
+  assert.deepEqual(calls, [post, post, post]);
+  const controller = new AbortController();
+  controller.abort(new Error("cancelled"));
+  await assert.rejects(readContract({ ...input, signal: controller.signal }), { message: "cancelled" });
+  assert.equal(calls.length, 3);
 });

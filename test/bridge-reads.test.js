@@ -5,23 +5,16 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import { networks } from "@dusk-network/networks";
-import { evmAddressOf } from "@dusk-network/networks/duskevm";
+import { evmAddressOf } from "@dusk-network/app-core/duskevm";
 
 import { depositArrivals, serviceArrivals } from "../src/bridge.js";
-import { bridgeFinalized, depositEntry, details, fakeChain, moonlight, tokenTransfer, transferTx, withRoutes } from "./fixtures/bridge.js";
+import { DUSK, OTHER, RECIPIENT, SENDER, TENTH, bridgeFinalized, depositEntry, details, dusk, evmHash, fakeChain, moonlight, second, tokenTransfer, transferTx, withRoutes } from "./fixtures/bridge.js";
 import { fakeArchive, like } from "./fixtures/helpers.js";
 
-const DUSK = 1_000_000_000n;
-const TENTH = 100_000_000n;
-// Any valid Dusk account works as the sender.
-const SENDER = networks.mainnet.routes.services[0].account;
 const FROM = evmAddressOf(SENDER);
-const RECIPIENT = "0x3E5B8223e638CB414BEF8CF95393460cA1C3a11d";
 
-/** @param {string} byte */
-const dusk = (byte) => byte.repeat(64).slice(0, 64);
-/** @param {string | number} n */
-const evmHash = (n) => `0x${String(n).repeat(64).slice(0, 64)}`;
+/** @param {string} byte @param {number} at @param {Record<string, unknown>} [fields] @returns {any} */
+const sent = (byte, at, fields = {}) => ({ amount: TENTH, at, hash: dusk(byte), height: 10, sender: SENDER, to: RECIPIENT, ...fields });
 /** @param {string | number} n @param {number | bigint} block @param {string} [to] */
 const credit = (n, block, to = RECIPIENT) => bridgeFinalized({ block, from: FROM, hash: evmHash(n), to, wei: TENTH * DUSK });
 
@@ -38,8 +31,6 @@ const listing = (...deposits) =>
   }).archiveClient();
 
 describe("where an RPC search starts", () => {
-  /** @param {string} byte @param {number} at @param {Record<string, unknown>} [fields] @returns {any} */
-  const sent = (byte, at, fields = {}) => ({ amount: TENTH, at, hash: dusk(byte), height: 10, sender: SENDER, to: RECIPIENT, ...fields });
 
   it("is a block from before the transfer, its time read, however much faster the chain was before (#22)", async () => {
     // Blocks came 100 times as often before block 900,000: the pace of the last 100,000 says far too few blocks back.
@@ -75,10 +66,6 @@ describe("where an RPC search starts", () => {
 });
 
 describe("how wide an RPC search's windows are", () => {
-  /** @param {string} byte @param {number} at @param {Record<string, unknown>} [fields] @returns {any} */
-  const sent = (byte, at, fields = {}) => ({ amount: TENTH, at, hash: dusk(byte), height: 10, sender: SENDER, to: RECIPIENT, ...fields });
-  /** Block n of the chain's, made at second 1_792_980_000 + n. */
-  const second = (/** @type {number | bigint} */ n) => (1_792_980_000 + Number(n)) * 1000;
 
   /**
    * Follows a deposit as an app does, `step` blocks on each call, with the
@@ -136,7 +123,6 @@ describe("how wide an RPC search's windows are", () => {
 
   it("are kept in the scan of a deposit waiting for its sender's history, and of one whose search failed", async () => {
     // The sender's history: 201 other transfers before the deposit, more than one call reads; and an RPC that doesn't answer.
-    const OTHER = "26JfWKvhYdVY71bdSPVLNJ51Buy4GjimCT7zcsoxNQtydDbdoH2AwZaH8W7rjcAc9riAu39Vw9Lx1w7yrkBgotSjWmUdkSyQuaTKDZWVCKp9g1GxiEnnksv3W3onToB5NsNi";
     const busy = Array.from({ length: 201 }, (_, i) => moonlight({ hash: (0xb0000 + i).toString(16).padStart(64, "0"), height: 9_000 + i, receiver: OTHER, sender: SENDER, value: 1 }));
     const archive = fakeArchive({
       accounts: { [SENDER]: { receiver: [], sender: [...busy, depositEntry({ hash: dusk("ab"), height: 10_000, sender: SENDER, value: TENTH })] } },
@@ -189,9 +175,6 @@ describe("how wide an RPC search's windows are", () => {
 });
 
 describe("what an RPC search reads on each call", () => {
-  /** @param {string} byte @param {number} at @param {Record<string, unknown>} [fields] @returns {any} */
-  const sent = (byte, at, fields = {}) => ({ amount: TENTH, at, hash: dusk(byte), height: 10, sender: SENDER, to: RECIPIENT, ...fields });
-  const second = (/** @type {number | bigint} */ n) => (1_792_980_000 + Number(n)) * 1000;
 
   it("is nothing past a window that closed and was read, for a deposit without its sender's history, until its blocks are read again", async () => {
     // Its window closed long ago, without a credit: the first call reads as far as past it.
@@ -220,7 +203,6 @@ describe("a chain's block times, as the app keeps them", () => {
   const { bsc, ethereum } = net.routes.chains;
   const SENT = 1_793_000_000;
   // Who sent both, and the address both pay.
-  const ACCOUNT = "26JfWKvhYdVY71bdSPVLNJ51Buy4GjimCT7zcsoxNQtydDbdoH2AwZaH8W7rjcAc9riAu39Vw9Lx1w7yrkBgotSjWmUdkSyQuaTKDZWVCKp9g1GxiEnnksv3W3onToB5NsNi";
   const R = "0x1111111111111111111111111111111111111111";
   // Each chain's payout at its block 1,010,000: an hour after it was sent on BNB Smart Chain, five on Ethereum.
   const N = 1_010_000n;
@@ -228,8 +210,8 @@ describe("a chain's block times, as the app keeps them", () => {
   const ethereumAt = (/** @type {bigint} */ n) => SENT + 5 * 3_600 - Number(N - n) * 12;
   const paid = (/** @type {any} */ route, /** @type {any} */ chain, /** @type {string} */ n) => tokenTransfer({ block: N, from: route.payoutAddress, hash: `0x${n.repeat(32)}`, to: R, token: chain.token, wei: DUSK * DUSK });
   const sentTo = (/** @type {any} */ route, /** @type {string} */ byte, /** @type {number} */ height) => ({
-    listed: moonlight({ hash: dusk(byte), height, memo: R, receiver: route.account, sender: ACCOUNT, value: 2n * DUSK }),
-    tx: transferTx({ height, memo: R, receiver: route.account, seconds: SENT, sender: ACCOUNT, value: 2n * DUSK }),
+    listed: moonlight({ hash: dusk(byte), height, memo: R, receiver: route.account, sender: OTHER, value: 2n * DUSK }),
+    tx: transferTx({ height, memo: R, receiver: route.account, seconds: SENT, sender: OTHER, value: 2n * DUSK }),
   });
   const [a, b] = [sentTo(toBsc, "aa", 4_000_000), sentTo(toEthereum, "bb", 4_000_001)];
   const archive = fakeArchive({

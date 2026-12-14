@@ -5,12 +5,15 @@
 // that sends the reads one task starts as one query, as Multicall for Dusk
 // does.
 
+import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 import { networks } from "@dusk-network/networks";
-import { accountToRawKey } from "@dusk-network/networks/account";
+import { accountToRawKey } from "@dusk-network/app-core/account";
 import { encodeAbiParameters, encodeEventTopics, encodeFunctionData, keccak256, parseAbi } from "viem";
 
+import { WithdrawalError } from "../../src/duskevm-withdrawals.js";
+import { like } from "./helpers.js";
 import { DRIVERS_URL, DriverMismatchError, fetchDrivers } from "../../scripts/fetch-drivers.js";
 
 export const TESTNET = networks.testnet;
@@ -83,6 +86,47 @@ export const LOG_1008 = Object.freeze({
   transactionIndex: "0x1",
 });
 export const TX = LOG_1008.transactionHash;
+
+export const SUBMITTER = `0x${"2c".repeat(20)}`;
+export const SENT = Number(BigInt(LOG_1008.blockNumber));
+
+/**
+ * An output's root.
+ *
+ * @param {{ hash: string, stateRoot: string }} block
+ * @param {string} storage
+ * @returns {`0x${string}`}
+ */
+export const outputRoot = (block, storage) =>
+  keccak256(
+    encodeAbiParameters(
+      [{ type: "bytes32" }, { type: "bytes32" }, { type: "bytes32" }, { type: "bytes32" }],
+      [`0x${"00".repeat(32)}`, /** @type {`0x${string}`} */ (block.stateRoot), /** @type {`0x${string}`} */ (storage), /** @type {`0x${string}`} */ (block.hash)]
+    )
+  );
+
+export const BLOCK = { hash: `0x${"b1".repeat(32)}`, stateRoot: `0x${"b2".repeat(32)}` };
+export const STORAGE = `0x${"b3".repeat(32)}`;
+export const ROOT = bytes(outputRoot(BLOCK, STORAGE));
+
+export async function portalFixture() {
+  const portal = await pinnedDriver("optimismPortal");
+  return { portal, withDriver: { skip: portal ? false : DRIVERS_MISSING } };
+}
+
+/**
+ * @param {Promise<unknown>} promise
+ * @param {string} code
+ * @param {Record<string, unknown>} [status]
+ */
+export const refused = (promise, code, status) =>
+  assert.rejects(promise, (error) => {
+    assert.ok(error instanceof WithdrawalError, String(error));
+    assert.equal(error.code, code);
+    if (status) like(error.status, status);
+
+    return true;
+  });
 
 /** Testnet's 10 DUSK withdrawal 0xa6aab6de… (nonce 39), which credits the Dusk contract ed7176a3…. */
 export const LOG_CONTRACT_CREDIT = Object.freeze({

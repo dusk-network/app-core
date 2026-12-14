@@ -1,45 +1,5 @@
 /**
- * An account's activity, for the Dusk wallets: one row per transaction,
- * newest first, from its public history (`/history`), its shielded history
- * (`/shielded`) and the wallet's own records of what it sent. Rows are facts,
- * not text: what a transaction did and for whom, the lux it moved and the fee
- * it paid, where it is, and what the bridge, Sozu and the name service say
- * of it. The app keeps its words, its screens and its storage.
- *
- * - A transaction both the chain and the wallet know is the chain's once its
- *   outcome is: its outcome, amount, time and fee are the chain's, and the
- *   wallet's record adds what the chain doesn't say, as the name typed for
- *   the recipient. Until the chain's histories have it, the wallet's record
- *   shows it: pending for 15 minutes at most, then unknown.
- * - The shielded side of a shield or an unshield is the public row's, with
- *   the fee the shielded side paid.
- * - A call to DuskEVM's bridge or Portal says what it did (`bridge`), a
- *   transfer with one of the bridge's accounts which route it is on
- *   (`route`), a call of Sozu's pool whether it staked or unstaked (`sozu`),
- *   and a call of the name service what it was and the name it is for
- *   (`nameCall`), through the app's own hook.
- * - Nothing here keeps state or does any I/O, so it runs in an extension's
- *   service worker as well as in a page.
- *
- * @example
- * ```js
- * import { activityRows, settleSends } from "@dusk/app-core/activity";
- *
- * const { entries, state } = await history.read({ limit: 50 });
- * const rows = activityRows({
- *   public: entries, // `/history`'s read
- *   shielded, // `/shielded`'s entries
- *   pending: sends, // the wallet's own records of what it sent
- *   account,
- *   network: chainId,
- *   state, // sorts the rows not looked up yet by the time their height gives
- * });
- * rows[0]; // { hash, kind: "transfer", category: "sent", direction: "out", value: 1_000_000_000n, status: "executed", … }
- *
- * // The sends the chain's rows now say all of: forget them, and keep the others marked settled.
- * const { drop, keep } = settleSends({ public: entries, shielded, pending: sends });
- * ```
- *
+ * Wallet activity, pending sends, settlement and memo attribution.
  * @module
  */
 
@@ -389,23 +349,9 @@ export declare function knownCounterparty<P extends { account?: unknown; address
 ): boolean;
 
 /**
- * A row's memo where it's the sender's own words, for both wallets to show
- * as such in Activity, on Home and in a payment's details: muted, in quotes,
- * under `from`, never as a link or bold, as a stranger's "URGENT: wallet
- * suspended - pay now to restore" otherwise reads like the wallet's own
- * words; search finds it as any memo. A payment that came in (`category`
- * "received") with a memo, from an address that isn't one of the wallet's
- * profiles or contacts (`knownCounterparty`): `from` is "From " and its
- * verified .dusk name, "From sofiadesign.dusk", or `MEMO_FROM_UNKNOWN`
- * without one. Null for anything else: no memo, what the account sent or
- * made itself, as its own Sozu unstake, and a payment from one of its
- * profiles or contacts.
- *
- * @example
- * ```js
- * sendersMemo(row, { profiles, contacts });
- * // { memo: "URGENT: wallet suspended - pay now to restore", from: "From an address not in your contacts" }
- * ```
+ * Attribute an incoming memo from an unknown sender to its verified .dusk name or
+ * `MEMO_FROM_UNKNOWN`. Present it as quoted, untrusted text without links. Returns null
+ * for known senders, outgoing rows and empty memos.
  */
 export declare function sendersMemo<P extends { account?: unknown; address?: unknown }, C extends { address?: unknown }>(
   row: ActivityRow | null | undefined,

@@ -10,13 +10,13 @@
  * @module
  */
 
+import { EVM_ADDRESS, memoText } from "./hex.js";
 import { routeForAccount, routes } from "@dusk-network/networks";
-import { isAccount } from "@dusk-network/networks/account";
-import { BRIDGE_FUNCTIONS, decodeBridgeCall, duskEvmContracts, evmAddressOf, isBridgeContract } from "@dusk-network/networks/duskevm";
+import { isAccount } from "./account.js";
+import { BRIDGE_FUNCTIONS, decodeBridgeCall, duskEvmContracts, evmAddressOf, isBridgeContract } from "./duskevm.js";
 import {
   CREDIT_WINDOW_MS,
   ETH_BRIDGE_FINALIZED_TOPIC,
-  EVM_ADDRESS,
   EVM_HASH,
   RANGE_REFUSED,
   TIMEOUT_MS,
@@ -31,6 +31,7 @@ import {
   evmHashOf,
   groupBy,
   heightOf,
+  hex,
   inOrder,
   luxOf,
   messageOf,
@@ -41,6 +42,7 @@ import {
   queued,
   reader,
   settle,
+  topicOf,
   triage,
   uniqueByHash,
   urlOf,
@@ -48,7 +50,7 @@ import {
   withPast,
 } from "./bridge-common.js";
 import { depositArrivalsFromExplorer } from "./bridge-explorer.js";
-import { DETAILS_BATCH, TRANSFER_CONTRACT, fetchTxDetails, historyRange } from "./history.js";
+import { DETAILS_BATCH, TRANSFER_CONTRACT, fetchTxDetails, historyRange, parseJsonExact } from "./history.js";
 
 export { CREDIT_WINDOW_MS, ETH_BRIDGE_FINALIZED_TOPIC, EXPLORER_PAGES, TRANSFER_TOPIC, WAIT_MS } from "./bridge-common.js";
 export { depositArrivalsFromExplorer } from "./bridge-explorer.js";
@@ -119,16 +121,6 @@ const WORDS = /^0x(?:[0-9a-fA-F]{64})+$/;
 // ---------------------------------------------------------------------------
 // Values
 // ---------------------------------------------------------------------------
-
-/**
- * An address as an indexed log topic: 32 bytes, lower case.
- *
- * @param {string} address
- */
-const topicOf = (address) => `0x${address.slice(2).toLowerCase().padStart(64, "0")}`;
-
-/** @param {bigint} n */
-const hex = (n) => `0x${n.toString(16)}`;
 
 /**
  * How far a transfer's history is read, as a result gave it; null for
@@ -891,40 +883,6 @@ async function byMemo(archive, memos, counter) {
   return new Map(list.map((memo, i) => [memo, Array.isArray(data?.[`m${i}`]?.json) ? data[`m${i}`].json : []]));
 }
 
-// A JSON string, or a whole JSON number: outside strings, only numbers have digits.
-const TOKEN = /("(?:[^"\\]|\\.)*")|(-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)/g;
-
-/**
- * JSON.parse, with the integers past 2^53 kept exact, as their text: the
- * node writes a transaction's amounts as bare numbers.
- *
- * @param {string} text
- * @returns {any}
- */
-function exactJson(text) {
-  return JSON.parse(text.replace(TOKEN, (match, string) => string ?? (/^-?\d+$/.test(match) && !Number.isSafeInteger(Number(match)) ? `"${match}"` : match)));
-}
-
-const utf8 = new TextDecoder("utf-8", { fatal: true });
-
-/**
- * A memo's bytes, given as hex, as UTF-8 text; "" for none, and for bytes
- * that aren't UTF-8: an address or a hash is read from text only.
- *
- * @param {unknown} hex
- */
-function memoOf(hex) {
-  const text = String(hex ?? "").replace(/^0x/i, "");
-
-  if (!/^(?:[0-9a-fA-F]{2})+$/.test(text)) return "";
-
-  try {
-    return utf8.decode(Uint8Array.from(text.match(/../g) ?? [], (byte) => parseInt(byte, 16)));
-  } catch {
-    return "";
-  }
-}
-
 /**
  * A transaction as `tx(hash) { blockHeight blockTimestamp err tx { memo
  * json } }` gives it: its block's height and time, whether it failed, its
@@ -942,7 +900,7 @@ function transferFacts(raw) {
   let json = null;
 
   try {
-    json = exactJson(String(raw.tx?.json ?? ""));
+    json = parseJsonExact(raw.tx?.json ?? "");
   } catch {
     json = null;
   }
@@ -954,13 +912,21 @@ function transferFacts(raw) {
     failed: raw.err !== null && raw.err !== undefined,
     height: /^\d+$/.test(String(raw.blockHeight)) ? heightOf(Number(raw.blockHeight)) : null,
     kind: typeof json?.type === "string" ? json.type : null,
-    memo: memoOf(raw.tx?.memo),
+    memo: memoText(raw.tx?.memo),
     receiver: typeof json?.receiver === "string" ? json.receiver : null,
     value: luxOf(json?.value),
   };
 }
 
 /** @typedef {NonNullable<ReturnType<typeof transferFacts>>} TransferFacts */
+
+/** @param {ReadonlyArray<string>} hashes @param {{ requests: number }} counter */
+function* batches(hashes, counter) {
+  for (let i = 0; i < hashes.length; i += DETAILS_BATCH) {
+    counter.requests += 1;
+    yield hashes.slice(i, i + DETAILS_BATCH);
+  }
+}
 
 /**
  * Transactions as `transferFacts` reads them, by hash, a batch per request:
@@ -974,13 +940,8 @@ function transferFacts(raw) {
 async function transfersOf(archive, hashes, counter) {
   /** @type {Map<string, TransferFacts>} */
   const out = new Map();
-  const list = [...new Set(hashes)];
 
-  for (let i = 0; i < list.length; i += DETAILS_BATCH) {
-    const batch = list.slice(i, i + DETAILS_BATCH);
-
-    counter.requests += 1;
-
+  for (const batch of batches([...new Set(hashes)], counter)) {
     const data = await archive.query(`query { ${batch.map((hash, j) => `x${j}: tx(hash: "${hash}") { blockHeight blockTimestamp err tx { memo json } }`).join(" ")} }`);
 
     batch.forEach((hash, j) => {
@@ -1003,13 +964,8 @@ async function transfersOf(archive, hashes, counter) {
 async function detailsOf(archive, hashes, counter) {
   /** @type {Map<string, any>} */
   const out = new Map();
-  const list = [...new Set(hashes)];
 
-  for (let i = 0; i < list.length; i += DETAILS_BATCH) {
-    const batch = list.slice(i, i + DETAILS_BATCH);
-
-    counter.requests += 1;
-
+  for (const batch of batches([...new Set(hashes)], counter)) {
     for (const [hash, found] of await fetchTxDetails(archive, batch)) out.set(hash, found);
   }
 
@@ -1109,11 +1065,7 @@ async function depositCalls(archive, net, hashes, cache, counter) {
     else missing.push(hash);
   }
 
-  for (let i = 0; i < missing.length; i += DETAILS_BATCH) {
-    const batch = missing.slice(i, i + DETAILS_BATCH);
-
-    counter.requests += 1;
-
+  for (const batch of batches(missing, counter)) {
     const data = await archive.query(`query { pair: lastBlockPair { json } ${batch.map((hash, j) => `t${j}: tx(hash: "${hash}") { blockHeight blockTimestamp err tx { callData { contractId fnName data } } }`).join(" ")} }`);
     const finalized = Number(data?.pair?.json?.last_finalized_block?.[0]);
 
@@ -1611,7 +1563,7 @@ async function onRpc(read, live, { archive, blockTimes, bridge, cache, list, max
 
       for (const [hash, arrival] of found) results.set(hash, withHistory(hash, arrival, given, states));
     } catch (error) {
-      for (const item of given) results.set(item.hash, withHistory(item.hash, { error: messageOf(error), reason: "error", state: "unknown" }, given, states));
+      for (const item of given) results.set(item.hash, withHistory(item.hash, failed(error), given, states));
     }
   }
 }
@@ -1879,7 +1831,7 @@ function payoutsIn(raw, account, net) {
   return (Array.isArray(raw?.events) ? raw.events : []).flatMap((/** @type {any} */ event) => {
     const data = event?.data;
     const paying = data && event.reverted !== true && event.topic === "moonlight" && String(event.target ?? "").toLowerCase() === TRANSFER_CONTRACT && data.receiver === account && typeof data.sender === "string" ? paidOutBy(net, data.sender) : [];
-    const memo = memoOf(data?.memo).trim().toLowerCase();
+    const memo = memoText(data?.memo).trim().toLowerCase();
     const amount = luxOf(data?.value);
 
     return paying.length && EVM_HASH.test(memo) && amount !== null
@@ -1939,7 +1891,7 @@ export async function migrationPayouts({ network, migrations, entries, archive, 
         return known?.success === false ? [] : [{ ...payout, at: msOf(known?.timestamp) }];
       });
     } catch (error) {
-      for (const item of asked) results.set(item.hash, { error: messageOf(error), reason: "error", state: "unknown" });
+      for (const item of asked) results.set(item.hash, failed(error));
       candidates = [];
     }
   }

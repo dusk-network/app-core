@@ -86,6 +86,12 @@ export function matchRequests(list, rows) {
   const incoming = rows.filter(({ category, status }) => category === "received" && status === "executed").sort((a, b) => (a.time ?? 0) - (b.time ?? 0));
   const oldestFirst = [...list].sort((a, b) => a.at - b.at);
 
+  /** @param {ActivityRow} row @param {Matched} matched */
+  const take = (row, matched) => {
+    taken.add(row.hash);
+    return { at: row.time ?? undefined, hash: row.hash, lux: movedBy(row), matched, memo: memoOf(row.memo) };
+  };
+
   /**
    * @param {KeptRequest} request
    * @param {"amount-memo" | "guess"} wanted
@@ -95,17 +101,7 @@ export function matchRequests(list, rows) {
       const matched = taken.has(row.hash) ? null : matchOf(request, row, memos);
 
       if (matched && (wanted === "guess") === (matched !== "amount-memo")) {
-        taken.add(row.hash);
-        matches.set(request.id, {
-          ...chosen(request),
-          at: row.time ?? undefined,
-          hash: row.hash,
-          lux: movedBy(row),
-          matched,
-          memo: memoOf(row.memo),
-          state: matched === "amount-memo" ? "paid" : "check",
-        });
-
+        matches.set(request.id, { ...chosen(request), ...take(row, matched), state: matched === "amount-memo" ? "paid" : "check" });
         return;
       }
     }
@@ -142,8 +138,9 @@ export function matchRequests(list, rows) {
         const matched = taken.has(row.hash) ? null : matchOf(request, row, memos);
 
         if (matched && (matched === "amount-memo") === exact) {
-          taken.add(row.hash);
-          extra.set(request.id, [...(extra.get(request.id) ?? []), { at: row.time ?? undefined, hash: row.hash, lux: movedBy(row), matched, memo: memoOf(row.memo) }]);
+          const payments = extra.get(request.id) ?? [];
+          payments.push(take(row, matched));
+          extra.set(request.id, payments);
         }
       }
     }

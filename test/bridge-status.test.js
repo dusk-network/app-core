@@ -4,7 +4,7 @@ import { describe, it } from "node:test";
 import { networks, routes } from "@dusk-network/networks";
 
 import { STATUS_MAX_AGE_MS, bridgeStatus } from "../src/bridge.js";
-import { hex, fakeChain } from "./fixtures/bridge.js";
+import { SEPOLIA, fakeChain, hex } from "./fixtures/bridge.js";
 import { fakeArchive, readFixture } from "./fixtures/helpers.js";
 
 // Recorded on 2026-11-05: BSC's route on mainnet, and DuskEVM's on testnet.
@@ -297,7 +297,7 @@ describe("how DuskEVM's routes are doing", () => {
 
 describe("a read of a route's status", () => {
   it("asks nothing of a route that isn't running", async () => {
-    const status = await bridgeStatus({ fetch: /** @type {any} */ (() => assert.fail("nothing to ask")), network: 2, route: "dusk-to-ethereum" });
+    const status = await bridgeStatus({ fetch: /** @type {any} */ (() => assert.fail("nothing to ask")), network: SEPOLIA, route: "dusk-to-ethereum" });
 
     assert.equal(status.paying, "stopped");
     assert.equal(status.running, false);

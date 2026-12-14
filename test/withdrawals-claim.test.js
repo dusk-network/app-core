@@ -1,17 +1,13 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { bridgeEnvelopeOk } from "@dusk-network/networks/duskevm";
+import { bridgeEnvelopeOk } from "@dusk-network/app-core/duskevm";
 
-import { WithdrawalError, createWithdrawals } from "../src/duskevm-withdrawals.js";
+import { createWithdrawals } from "../src/duskevm-withdrawals.js";
 import { like } from "./fixtures/helpers.js";
-import { DRIVERS_MISSING, LOG_1008, PAID, TX, WITHDRAWER, fakeChain, hexOf, jsonDriver, passedLog, pinnedDriver, receiptOf, u256, withdrawalsOn } from "./fixtures/withdrawals.js";
+import { LOG_1008, PAID, SUBMITTER, TX, WITHDRAWER, fakeChain, hexOf, jsonDriver, passedLog, portalFixture, receiptOf, refused, u256, withdrawalsOn } from "./fixtures/withdrawals.js";
 
-const SUBMITTER = `0x${"2c".repeat(20)}`;
-
-const portal = await pinnedDriver("optimismPortal");
-/** What builds a call needs the Portal's pinned driver. */
-const withDriver = { skip: portal ? false : DRIVERS_MISSING };
+const { portal, withDriver } = await portalFixture();
 
 /**
  * The fixture's withdrawal, proved by the account (0x2c…) against game
@@ -55,20 +51,6 @@ function setup({
 
   return { chain, withdrawals: createWithdrawals(withdrawalsOn(chain)) };
 }
-
-/**
- * @param {Promise<unknown>} promise
- * @param {string} code
- * @param {Record<string, unknown>} [status]
- */
-const refused = (promise, code, status) =>
-  assert.rejects(promise, (error) => {
-    assert.ok(error instanceof WithdrawalError, String(error));
-    assert.equal(error.code, code);
-    if (status) like(error.status, status);
-
-    return true;
-  });
 
 describe("a claim's call", () => {
   it("is refused for a withdrawal claimed already", async () => {

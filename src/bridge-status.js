@@ -6,9 +6,10 @@
  * @module
  */
 
+import { EVM_ADDRESS, fromHex } from "./hex.js";
 import { routes } from "@dusk-network/networks";
 
-import { ETH_BRIDGE_FINALIZED_TOPIC, EVM_ADDRESS, EVM_HASH, RANGE_REFUSED, TIMEOUT_MS, TRANSFER_TOPIC, WEI_PER_LUX, messageOf, networkOf, quantityOf, reader, urlOf } from "./bridge-common.js";
+import { ETH_BRIDGE_FINALIZED_TOPIC, EVM_HASH, RANGE_REFUSED, TIMEOUT_MS, TRANSFER_TOPIC, WEI_PER_LUX, hex, topicOf, messageOf, networkOf, quantityOf, reader, urlOf } from "./bridge-common.js";
 import { createArchive, fetchTxDetails, parseHistoryEntry } from "./history.js";
 
 /** @typedef {import("./bridge.js").BridgeNetwork} BridgeNetwork */
@@ -40,12 +41,6 @@ const MIN_LOG_SIZE = 50n;
 /** How long after its usual time a transfer in is overdue, without one: a day. */
 const NO_USUAL_MS = 86_400_000;
 const WEEK_MS = 7 * 86_400_000;
-
-/** @param {bigint} n */
-const hex = (n) => `0x${n.toString(16)}`;
-
-/** @param {string} address */
-const topicOf = (address) => `0x${address.slice(2).toLowerCase().padStart(64, "0")}`;
 
 /**
  * @typedef {{ at: number | null, hash: string, amount: bigint, block: number | null }} Payout
@@ -178,7 +173,7 @@ async function accountBalance(read, nodeUrl, account) {
  * @returns {Promise<bigint>}
  */
 async function contractBalance(read, nodeUrl, transfer, contractId) {
-  const reply = await read.postBytes(`${nodeUrl}/on/contracts:${transfer}/contract_balance`, Uint8Array.from(contractId.match(/../g) ?? [], (byte) => Number.parseInt(byte, 16)).buffer);
+  const reply = await read.postBytes(`${nodeUrl}/on/contracts:${transfer}/contract_balance`, fromHex(contractId).buffer);
 
   if (reply.length !== 8) throw new Error("A contract's balance is 8 bytes");
 

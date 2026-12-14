@@ -302,6 +302,8 @@ describe("a profile's shielded history", () => {
   });
 });
 
+const walletWithDecoys = () => wallet({ leaves: treeLeaves({ distinct: true }), notes: sentNotes });
+
 // The decoys are kept, and read back, before any block is asked for: a read
 // that stops anywhere asks among the same heights next time, and one whose
 // store can't keep them asks nothing.
@@ -312,7 +314,7 @@ describe("the decoys of a shielded history", () => {
 
   it("are asked among again after a block request failed", async () => {
     // Hundreds of heights to draw decoys from: two draws all but never match.
-    const w = wallet({ leaves: treeLeaves({ distinct: true }), notes: sentNotes });
+    const w = walletWithDecoys();
     let fail = true;
 
     w.node.before = () => {
@@ -336,7 +338,7 @@ describe("the decoys of a shielded history", () => {
   });
 
   it("are asked among again after the history couldn't be kept", async () => {
-    const w = wallet({ leaves: treeLeaves({ distinct: true }), notes: sentNotes });
+    const w = walletWithDecoys();
     const { put } = w.store;
 
     // The decoys are kept; the history after the lookups isn't, and the
@@ -358,7 +360,7 @@ describe("the decoys of a shielded history", () => {
   });
 
   it("are never drawn again while the kept ones can't be read: nothing is asked then", async () => {
-    const w = wallet({ leaves: treeLeaves({ distinct: true }), notes: sentNotes });
+    const w = walletWithDecoys();
     let fail = true;
 
     // Decoys kept, then a block request fails: the history isn't kept yet.
@@ -387,7 +389,7 @@ describe("the decoys of a shielded history", () => {
   });
 
   it("are kept before any block is asked for, or nothing is asked", async () => {
-    const w = wallet({ leaves: treeLeaves({ distinct: true }), notes: sentNotes });
+    const w = walletWithDecoys();
 
     w.store.put = async () => {
       throw new Error("The store is full");
@@ -397,7 +399,7 @@ describe("the decoys of a shielded history", () => {
   });
 
   it("are read back before any block is asked for: a store that drops them asks nothing", async () => {
-    const w = wallet({ leaves: treeLeaves({ distinct: true }), notes: sentNotes });
+    const w = walletWithDecoys();
 
     // A store that says it kept what it didn't.
     w.store.put = async () => {};
@@ -406,7 +408,7 @@ describe("the decoys of a shielded history", () => {
   });
 
   it("are the same for two reads at once, drawn and kept in one transaction by a store that can", async () => {
-    const w = wallet({ leaves: treeLeaves({ distinct: true }), notes: sentNotes });
+    const w = walletWithDecoys();
     // Two pages of one profile over one record, as IndexedDB keeps it: each
     // reads it before either keeps decoys, and the second writes only once
     // the first asked for its blocks.
@@ -578,7 +580,7 @@ describe("a shielded history the wallet changed under", () => {
 
   it("asks for no more blocks once the wallet changed during a blocks request", async () => {
     // Four heights of the profile's among 16 decoys: two requests.
-    const w = wallet({ leaves: treeLeaves({ distinct: true }), notes: sentNotes });
+    const w = walletWithDecoys();
     let current = true;
 
     w.node.before = () => {
