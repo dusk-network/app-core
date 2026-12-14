@@ -1,18 +1,5 @@
 /**
- * How the Dusk apps write times, durations and IDs, with Intl only. The locale
- * and the time zone default to the browser's. Amounts are in
- * `@dusk/app-core/amounts`.
- *
- * @example
- * ```js
- * import { aboutTime, durationWords, formatContractId, formatTime } from "@dusk/app-core/format";
- *
- * formatTime(Date.now(), { locale: "nl-NL", timeZone: "Europe/Amsterdam" }); // "Today, 14:05 CET"
- * formatContractId("0x93DE…", { short: true }); // "93de28…6ce1d4"
- * aboutTime(36_000); // "~10 hours": a route's usual time
- * durationWords(302_400); // "3 days 12 hours"
- * ```
- *
+ * Locale-aware dates, durations, shortened identifiers and EIP-55 checksums.
  * @module
  */
 

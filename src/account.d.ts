@@ -1,20 +1,5 @@
 /**
- * Dusk's public accounts: the base58 of a BLS12-381 public key, compressed,
- * and the raw form a contract takes that key in, as `PublicKey::to_raw_bytes`
- * gives it. Each is checked to be a key as Dusk checks one: a point of the
- * curve's prime-order subgroup, not the identity. DUSK sent to anything else
- * could never be spent.
- *
- * @example
- * ```js
- * import { accountToRawKey, isAccount, rawKeyToAccount } from "@dusk/app-core/account";
- *
- * isAccount(input); // false for a typo: the key is checked, not just the length
- * const raw = accountToRawKey(account); // 193 bytes, or null
- * Uint8Array.of(1, ...raw); // `Account::External` as Sozu's stDUSK `balance_of` takes it
- * rawKeyToAccount(raw) === account; // true
- * ```
- *
+ * Base58, BLS12-381 public keys, Phoenix addresses and EIP-55 validation.
  * @module
  */
 
@@ -24,7 +9,7 @@ export declare function encodeBase58(bytes: Uint8Array | ArrayLike<number>): str
 /** The bytes a base58 string stands for, trimmed first; null when it's empty or not base58. */
 export declare function decodeBase58(text: string): Uint8Array | null;
 
-/** Whether `account` is a Dusk public account: base58 of a compressed key, 96 bytes, that is a key. */
+/** Trim the input and validate a nonidentity, prime-order BLS12-381 G2 key. */
 export declare function isAccount(account: unknown): boolean;
 
 /**
@@ -37,7 +22,7 @@ export declare function accountToRawKey(account: string): Uint8Array | null;
 /** The account a raw key is, in base58; null when the bytes aren't a key's raw form. */
 export declare function rawKeyToAccount(raw: Uint8Array): string | null;
 
-/** A canonical Phoenix address containing two non-identity prime-order JubJub points. */
+/** Require two canonical, nonidentity prime-order JubJub points and reject surrounding whitespace. */
 export declare function isAddress(value: unknown): boolean;
 export declare function identifierKind(value: unknown): "account" | "address" | null;
 /** A 20-byte 0x address. Mixed case requires the EIP-55 checksum. */

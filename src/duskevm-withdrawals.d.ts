@@ -1,58 +1,5 @@
 /**
- * A DuskEVM → Dusk withdrawal's whole life, for the Dusk apps, signing
- * aside: the call that starts it on DuskEVM, finding an account's
- * withdrawals again, where each one is (waiting for a dispute game,
- * provable, proved, claimable from a date, claimed), the game a proof goes
- * against and the proof itself, and the proof's and the claim's calls on
- * Dusk, ready for the app's wallet to sign.
- *
- * - Only DUSK withdrawals on the bridge's route count, as Dusk's L1 bridge
- *   pays them out (`decodeWithdrawal` of `./duskevm.js`):
- *   from DuskEVM's messenger to Dusk's, relaying DuskEVM's bridge to
- *   Dusk's, paying a Dusk account, or a contract only whole lux at the
- *   address DuskEVM gives it, and no one past a u64 of lux. Any other
- *   message is refused, for its status, its proof and its claim.
- * - A proof goes against a game that covers the withdrawal and has already
- *   resolved for its proposal, where the Portal would take it (the anchor
- *   state registry calls it proper and respected), so its claim date is
- *   exact when it's made; otherwise against the newest game that covers
- *   it and that the Portal takes a proof against. A claim date is worked
- *   out as the Portal checks a claim (`claimFrom`), and a claim is ready
- *   once the Portal takes it, its game has resolved for the defender, and
- *   its date has come: all of it read, never on the Portal's check alone.
- * - A proof or a claim is encoded by the Portal's own data driver, which
- *   the app loads, and read back before it's handed over: its arguments
- *   must say exactly the withdrawal, the game, the output root proof and
- *   the proof's nodes they were built from, as Dusk Wallet reads them, or
- *   nothing is given to sign. It sends no DUSK along, and its gas limit is
- *   50M and the withdrawal's own gas, at least 1M (`withdrawalGasLimit`),
- *   refused over the app's bound.
- * - The app owns all I/O, storage, wallets and words: it passes its own
- *   clients (DuskEVM's RPC as a viem client or a URL and `fetch`, the Dusk
- *   node's URL with its `fetch`, its Multicall for Dusk batcher), the data
- *   drivers it loaded, and its caches. Results are facts; the words are
- *   the app's.
- *
- * @example
- * ```js
- * import { createWithdrawals } from "@dusk/app-core/duskevm-withdrawals";
- *
- * const withdrawals = createWithdrawals({
- *   network: chainId,
- *   nodeUrl,
- *   fetch: createMulticallFetch({ nodeUrl, multicallId }), // the reads one task starts, in one query
- *   drivers: { optimismPortal: () => loadDriver(portalUrl), disputeGameFactory: () => loadDriver(factoryUrl) },
- *   duskEvm: publicClient, // or { url: rpcUrl, fetch }
- * });
- *
- * const status = await withdrawals.status(txHash, { submitter: account });
- * // { stage: "proven_waiting", reason: "game-in-progress", readyAt: 1793589639n, readyAtExact: false, … }
- * const prepared = await withdrawals.prepareProof(txHash, { submitter: account });
- * prepared.claim; // when it can be claimed if proved now: { at, exact, overdue }
- * prepared.call; // { contractId, fnName: "proveWithdrawalTransaction", fnArgs, deposit: 0n, gasLimit: 51_000_000n, … }
- * const claim = await withdrawals.claimCall(txHash, { submitter: account }); // once it's ready
- * ```
- *
+ * Prepare and track DuskEVM withdrawals with app-provided clients, drivers and caches. Signing stays with the caller.
  * @module
  */
 
@@ -491,27 +438,10 @@ export type WithdrawalScan = {
 };
 
 /**
- * One run over an address's withdrawals, from the bridge's own event
- * (`ETHBridgeInitiated`, by its sender), the newest final blocks first, a
- * window at a time, narrower where the RPC asks for it, within
- * `maxRequests`, the head's requests among them. Only final blocks count as
- * covered: those above can still be reorged away. Each run reads the
- * newest 50,000 final blocks, the new ones first, in as many windows as they
- * take though in half its requests at most (while older blocks are still to
- * be read, only once the final head has moved), and carries on below; under
- * a final head lower than the last run's, what was covered and found above
- * it is dropped, and read again. Where the RPC has no finalized block, the
- * final head is the latest less `UNFINALIZED_MARGIN`, and the blocks a run
- * reads within that margin under it are read again once they're under a
- * later run's (`open`): among the newest blocks a run reads again, or, once
- * all the final blocks are covered, before the passes over them, with the
- * requests a run has left. A deeper reorg there is found, and older blocks
- * are read as they would be without it.
- * Once all the final blocks are
- * covered, they're read again from the newest down, a pass at a time with
- * the requests a run has left: the first an hour later, each after as long
- * again as it has been since. A withdrawal is found once: one read again
- * isn't found again.
+ * Scan `ETHBridgeInitiated` by sender within `maxRequests`, including head reads. Only
+ * final blocks count as covered. Recheck recent blocks, drop coverage above a retreating
+ * head and rescan the open margin when finality is estimated. Older ranges progress
+ * independently. Return a withdrawal once, even across subsequent full rescans.
  */
 export declare function syncWithdrawals(options: {
   /** The DuskEVM address that sent them. */

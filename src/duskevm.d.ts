@@ -1,50 +1,5 @@
 /**
- * DuskEVM's bridge on Dusk, as the apps share it:
- * - what a call to its bridge or its Portal does, read from the call's
- *   arguments as they write them (`decodeBridgeCall`): a deposit's DuskEVM
- *   address and amount; the withdrawal a proof or a claim is for, whom it
- *   pays on Dusk and its hash, on the bridge's own route only. Anything that
- *   doesn't decode exactly reads as null. Synchronous, for an extension's
- *   service worker too;
- * - a deposit's arguments (`encodeDepositArgs`, `depositCall`), and the
- *   check that a call is sent as the bridge's route expects
- *   (`bridgeEnvelopeOk`);
- * - when a withdrawal can be claimed, worked out the way the Portal checks a
- *   claim: from the later of the proof's maturity
- *   (`proofMaturityDelaySeconds` after it was made) and its dispute game's
- *   finality (`disputeGameFinalityDelaySeconds` after the game resolved).
- *   Exact once the game has resolved; before that, the earliest it can be,
- *   from the game's clock (`maxClockDuration`). Pure: each app reads the
- *   game, the Portal and Dusk's latest block itself. And that date in words.
- *
- * Contract IDs and addresses come from the network's file.
- *
- * @example
- * ```js
- * import { bridgeEnvelopeOk, decodeBridgeCall, depositCall } from "@dusk/app-core/duskevm";
- *
- * const call = decodeBridgeCall(net, { contractId, fnName, args }); // null for anything else
- * if (call?.kind === "deposit" && bridgeEnvelopeOk(call, { amount, deposit })) call.recipient; // "0x3E5B…a11d"
- * if (call?.kind === "claim") [call.amountWei, call.recipient, call.hash]; // 10n ** 18n, { kind: "account", account }, "0x8e2d…"
- * depositCall(net, { amountLux: 100_000_000n, to: "0x3E5B8223e638CB414BEF8CF95393460cA1C3a11d" }); // { contractId, deposit, fnArgs, fnName }
- * ```
- *
- * @example
- * ```js
- * import { claimFrom, claimReadiness, claimText } from "@dusk/app-core/duskevm";
- * import { formatTime } from "@dusk/app-core/format";
- *
- * const claim = claimFrom({
- *   provenAt: 46_877_440n, // the Portal's proof time
- *   game: { createdAt: 46_876_050n, resolvedAt: 0n, status: 0, maxClockDuration: 302_400n },
- *   portal: { proofMaturityDelaySeconds: 604_800n, disputeGameFinalityDelaySeconds: 302_400n },
- *   tip: { height: 4_704_959n, timestamp: 1_793_156_989n }, // Dusk's latest block
- * });
- * // { at: Date.UTC(2026, 10, 2, 3, 20, 39), exact: false, overdue: false }: "about Mon 2 Nov, 04:20 CET"
- * claimReadiness({ claim, portalAccepts: false, tip }); // { ready: false, readyAt: 1793589639n, … }
- * claimText(claim, (ms) => formatTime(ms)); // "Claim from about 2 Nov, 04:20 CET"
- * ```
- *
+ * DuskEVM contract and bridge codecs, withdrawal eligibility and claim timing.
  * @module
  */
 
@@ -328,10 +283,13 @@ export declare function bridgeEnvelopeOk(
   envelope?: { amount?: unknown; deposit?: unknown; to?: unknown; own?: ReadonlyArray<string> }
 ): boolean;
 
-/** The gas a deposit leaves its call on DuskEVM: the DuskEVM SDK's default, 200,000. */
+/** Byte offset of the archived proof vector relative to the prove call root. */
 export declare const PROOF_NODES_AT: number;
+/** Byte length of the prove call root. */
 export declare const PROVE_ROOT: number;
+/** Default relay gas for a withdrawal to Dusk. */
 export declare const WITHDRAWAL_MIN_GAS_LIMIT: 200000;
+/** Default relay gas for a deposit to DuskEVM. */
 export declare const DEPOSIT_MIN_GAS_LIMIT: number;
 
 /** A deposit's amount, its DuskEVM recipient, and what it passes along. */

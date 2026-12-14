@@ -1,42 +1,17 @@
 /**
- * A person's stake with Sozu, for the Dusk apps: from their activity and the
- * status the apps read of Sozu (`readSozuStatus` of
- * `./sozu.js`), what they put in, what they took out, what
- * it's worth now and what it earned, what an amount earns in a year at the
- * present rate after Sozu's share and the deposit fee, and a line that says what
- * the rate is made of. Nothing here keeps state.
- *
- * @example
- * ```js
- * import { sozuFacts, sozuPointAt, sozuPosition, sozuRateLine, sozuYear, stDuskWorth } from "@dusk/app-core/sozu";
- *
- * const facts = await sozuFacts({ archive, account, rows, cache }); // optional: each stake's own deposit fee and stDUSK
- * sozuPosition({ rows, status, facts, complete });
- * // { putIn: 1050000000000n, takenOut: 0n, worthNow: 1784753386279n, depositFees: 2625000000n, earned: 737378386279n, … }
- *
- * sozuYear({ amount: 1_000_000_000_000n, nativeRate, status });
- * // { rate: 0.204, depositFee: 2500000000n, worth: 997500000000n, rewards: 203490000000n, earned: 200990000000n }
- *
- * sozuRateLine({ nativeRate, status, provisioners, tipHeight });
- * // "15.5 DUSK a block to stakers, 206.9M DUSK staked now: about 24% a year. Less Sozu's 15%: about 20%, and a little over as it restakes rewards every hour."
- *
- * // What stDUSK did, from the chain: then it's the rate, and the line says it.
- * const growth = await sozuGrowth({ archive, pool: status.contracts.pool, status, cache });
- * sozuRate(nativeRate, status, growth); // 0.204
- * sozuRateLine({ growth }); // "stDUSK went from 1.2740 to 1.2953 DUSK over the last 30 days, after Sozu's share."
- *
- * // What one stDUSK was worth at a moment, from the chain: the 2026 new year in Berlin.
- * const point = await sozuPointAt({ archive, pool: status.contracts.pool, at: Date.UTC(2025, 11, 31, 23), anchors, cache });
- * stDuskWorth(point); // 1056231313n
- * ```
- *
+ * Sozu contract calls, balances, fees, positions and measured or estimated staking rates.
  * @module
  */
 
 import type { NetworkRef } from "@dusk-network/networks";
+import type { ActivityRow } from "./activity.js";
+import type { FactCache } from "./bridge.js";
+import type { Archive } from "./history.js";
 
 /** The pool's rate: the DUSK staked through it over the stDUSK there is. */
 export type SozuPool = { stake: bigint; supply: bigint };
+
+type FeeRateInput = { numerator: bigint | number | string; denominator: bigint | number | string };
 
 /** A fee rate as Sozu's substrate gives it: the numerator over the denominator. */
 export type SozuFeeRate = { numerator: bigint; denominator: bigint };
@@ -218,14 +193,10 @@ export declare function nativeRateEstimate(options: {
 export declare function sozuRateEstimate(
   native: number | null,
   rewardFee:
-    | { numerator: bigint | number | string; denominator: bigint | number | string }
+    | FeeRateInput
     | number
     | null
 ): number | null;
-
-import type { ActivityRow } from "./activity.js";
-import type { FactCache } from "./bridge.js";
-import type { Archive } from "./history.js";
 
 /**
  * What the apps read of Sozu: `readSozuStatus`'s answer, or the same figures
@@ -237,8 +208,8 @@ export type SozuStatusLike = {
   pool?: { stake?: bigint | string; supply?: bigint | string; totalStakeLux?: bigint | string; tokenTotalSupply?: bigint | string } | null;
   position?: { balance?: bigint | string | null; stDusk?: bigint | string | null; poolBalanceLux?: bigint | string | null; stDuskBalanceLux?: bigint | string | null } | null;
   fees?: {
-    deposit?: { numerator: bigint | number | string; denominator: bigint | number | string } | null;
-    reward?: { numerator: bigint | number | string; denominator: bigint | number | string } | null;
+    deposit?: FeeRateInput | null;
+    reward?: FeeRateInput | null;
   } | null;
 };
 
@@ -252,7 +223,7 @@ export type SozuFact = {
   /** The stDUSK it got, or burned. */
   stDusk: bigint;
   /** The pool's rate as its event gives it: DUSK staked over stDUSK there is. */
-  pool: { stake: bigint; supply: bigint };
+  pool: SozuPool;
 };
 
 /**
@@ -262,7 +233,7 @@ export type SozuFact = {
  * unstake's details and the export say: "1 stDUSK = 1.840349526 DUSK". Null
  * for a pool of no stDUSK.
  */
-export declare function stDuskWorth(pool: { stake: bigint; supply: bigint } | null | undefined): bigint | null;
+export declare function stDuskWorth(pool: SozuPool | null | undefined): bigint | null;
 
 /**
  * What each stake and unstake that went through did, by its row's hash, from
@@ -357,18 +328,9 @@ export type SozuGrowth = {
 };
 
 /**
- * How Sozu's stDUSK grew over the last `days` (30 unless asked), read from
- * the chain: the pool's restakes, its hourly `recycle`, found among the
- * transactions calling it near the tip and near the period's start, and what
- * one stDUSK was worth after each, as the pool's reward event says. Two
- * requests of the archive, or three without the app's `tipHeight`: about
- * 120 kB on mainnet. `pool` is the pool's contract ID, or `status`'s
- * `contracts.pool`; with `status`'s pool figures, the latest restake's must
- * be its rate now, within half a percent. With `cache`, a `Map` of text does,
- * what it read is kept for `maxAgeMs`, an hour unless asked, and two reads at
- * once make one. Null where no restake is found at either end (a pool younger
- * than the period), the figures don't agree, or the archive can't be read:
- * then the rate is worked out as before.
+ * Compare pool reward events over days (default 30). With status, require agreement within
+ * 0.5% of the current rate. Share concurrent cached reads for `maxAgeMs` (default one
+ * hour). Missing, inconsistent or unreadable data yields null.
  */
 export declare function sozuGrowth(options: {
   archive: Pick<Archive, "query">;
@@ -382,18 +344,9 @@ export declare function sozuGrowth(options: {
 }): Promise<SozuGrowth | null>;
 
 /**
- * What one stDUSK was worth at a moment, read from the chain as `sozuGrowth`
- * reads it: the pool's figures after its last restake by then, among the
- * transactions calling it around the block of that moment, as its reward
- * event says them. That block is found by its time, between blocks whose
- * height and time are known (`anchors`, as an account's rows) and the tip:
- * three requests with rows on both sides of the moment, about six without
- * any. Null until the archive's tip has passed the moment, as a restake may
- * still come before it; where no restake is found in the 800 blocks before
- * the moment's (about two hours, where Sozu restakes every hour), as while
- * the pool was idle; or where the archive can't be read. With `cache`, a
- * `Map` of text does, what it found is kept for good once the tip is ten
- * minutes past the moment, past the blocks at a tip that may still change.
+ * Return the last restake at or before at, using anchors to locate the block. Return null
+ * until the tip passes it or if no reward is found within 800 blocks. Cache past points
+ * once the tip is ten minutes beyond them.
  */
 export declare function sozuPointAt(options: {
   archive: Pick<Archive, "query">;
@@ -431,25 +384,10 @@ export type NativeRewards = {
 };
 
 /**
- * What native staking paid over the last `days` (30 unless asked), measured
- * from the chain: the stake contract's reward event in six blocks across the
- * period, Dusk's own tenth left out, the most and the least of them aside,
- * and the period's two ends for its pace; shared with what's staked now,
- * from the node's provisioners, eligible yet or not. The period is fixed to
- * whole days of blocks:
- * it ends on the last day's line (a multiple of 8,640 blocks) an hour or more
- * below the tip, and its six blocks are at fixed heights, so every app that
- * reads it in the same day reads the same blocks and says the same rate, and
- * a day on, one of the six is another at most. Two requests of the archive,
- * or one with the app's `tipHeight`: about 110 kB on mainnet. With `cache`,
- * a `Map` of text does, what it read is kept under `network`'s name, for an
- * app that keeps one cache for more than one network: with `tipHeight`,
- * while the tip is in the same day of blocks, as reading again would read
- * the same; without, for `maxAgeMs`, an hour unless asked. Two reads at once
- * make one. Null where it can't be read, or nothing is staked: then the rate
- * is estimated as before (`nativeRateEstimate` of
- * `./sozu.js`). Its `rate` goes where that one did, as
- * `nativeRate`; `days` says over what.
+ * Estimate native staking returns from six reward samples over whole days of blocks
+ * (default 30), excluding extremes and Dusk’s share. Divide by current stake including
+ * stake awaiting eligibility. Scope caches by network. Missing data or no stake yields
+ * null, allowing fallback to `nativeRateEstimate`.
  */
 export declare function nativeRewards(options: {
   archive: Pick<Archive, "query">;
