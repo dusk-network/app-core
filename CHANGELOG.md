@@ -2,7 +2,7 @@
 
 All notable changes to this package are listed here. It follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/).
 
-## [1.0.0]
+## [0.21.0]
 
 ### Added
 
@@ -13,7 +13,7 @@ All notable changes to this package are listed here. It follows [Keep a Changelo
 
 ### Changed
 
-- The npm package now requires `@dusk-network/networks` as a peer in `>=0.4.0 <2.0.0`. All runtime and type imports use its manifest root. JSR uses `@dusk/networks@^0.4.0` because the JSR CLI rejects the npm comparator range.
+- The npm package now requires `@dusk-network/networks` as a peer in `>=0.4.0 <0.6.0`. All runtime and type imports use its manifest root. JSR uses `@dusk/networks@^0.4.0` because the JSR CLI rejects the npm comparator range.
 - `viem` remains optional and confined to `/duskevm-withdrawals`. The SDK ships no WASM or test drivers.
 - Payment requests validate both Phoenix points (`recipientKind` now returns `"unknown"` for malformed 64-byte keys while preserving `"public"` hints for 96-byte shape checks). Payment input, deposit encoding and configured bridge addresses reject invalid mixed-case checksums. Read-only activity and arrival matching preserve historical deposits and service memos regardless of their letter case.
 

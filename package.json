@@ -1,6 +1,6 @@
 {
   "name": "@dusk-network/app-core",
-  "version": "1.0.0",
+  "version": "0.21.0",
   "description": "Dusk’s headless JavaScript SDK for accounts, payments, history, staking and bridging.",
   "license": "MPL-2.0",
   "type": "module",
@@ -114,7 +114,7 @@
     "smoke:withdrawals": "node scripts/smoke-withdrawals.js"
   },
   "peerDependencies": {
-    "@dusk-network/networks": ">=0.4.0 <2.0.0",
+    "@dusk-network/networks": ">=0.4.0 <0.6.0",
     "viem": "^2.55.2"
   },
   "peerDependenciesMeta": {

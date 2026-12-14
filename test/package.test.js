@@ -58,7 +58,7 @@ describe("the package", () => {
     assert.equal(pkg.license, "MPL-2.0");
     assert.equal(pkg.sideEffects, false);
     assert.deepEqual(pkg.dependencies ?? {}, {});
-    assert.deepEqual(pkg.peerDependencies, { "@dusk-network/networks": ">=0.4.0 <2.0.0", viem: "^2.55.2" });
+    assert.deepEqual(pkg.peerDependencies, { "@dusk-network/networks": ">=0.4.0 <0.6.0", viem: "^2.55.2" });
     assert.deepEqual(pkg.peerDependenciesMeta, { viem: { optional: true } });
   });
 
