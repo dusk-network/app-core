@@ -5,9 +5,7 @@ import { networks } from "@dusk-network/networks";
 
 import { createWithdrawals } from "../src/duskevm-withdrawals.js";
 import { like } from "./fixtures/helpers.js";
-import { FACTORY, HUB, LOG_1008, NODE, PORTAL, TESTNET, TIP, TX, fakeChain, hexOf, jsonDriver, receiptOf, u256, withdrawalsOn } from "./fixtures/withdrawals.js";
-
-const SUBMITTER = `0x${"2c".repeat(20)}`;
+import { FACTORY, HUB, LOG_1008, NODE, PORTAL, SENT, SUBMITTER, TESTNET, TIP, TX, fakeChain, hexOf, jsonDriver, receiptOf, u256, withdrawalsOn } from "./fixtures/withdrawals.js";
 
 /**
  * The fixture's withdrawal, proved by the account (0x2c…) against game
@@ -222,7 +220,6 @@ describe("a game's hub and the anchor state registry, read raw", () => {
   it("is asked only where the network's file names it, and gives yes, no, or nothing it can be read as", async () => {
     // As testnet's registry answered on 28 Oct 2026: set at height 3,907,068.
     const updatedAt = Uint8Array.of(0xd8, 0x2b, 0x54, 0x02, 0, 0, 0, 0);
-    const SENT = Number(BigInt(LOG_1008.blockNumber));
     const games = (/** @type {Record<string, any>} */ registry, network = TESTNET) => {
       const BLOCK = { hash: `0x${"b1".repeat(32)}`, stateRoot: `0x${"b2".repeat(32)}` };
       const chain = waiting({

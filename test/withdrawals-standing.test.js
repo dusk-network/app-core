@@ -7,32 +7,18 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import { GAME_STATUS } from "@dusk-network/app-core/duskevm";
-import { encodeAbiParameters, keccak256, toRlp } from "viem";
+import { encodeAbiParameters, toRlp } from "viem";
 
-import { WithdrawalError, createWithdrawals, syncWithdrawals } from "../src/duskevm-withdrawals.js";
+import { createWithdrawals, syncWithdrawals } from "../src/duskevm-withdrawals.js";
 import { like } from "./fixtures/helpers.js";
-import { DRIVERS_MISSING, HUB, LOG_1008, TESTNET, TIP, TX, bytes, fakeChain, hexOf, indexOfProxy, jsonDriver, pinnedDriver, receiptOf, u256, withdrawalsOn } from "./fixtures/withdrawals.js";
+import { BLOCK, HUB, LOG_1008, ROOT, SENT, STORAGE, SUBMITTER, TESTNET, TIP, TX, bytes, fakeChain, hexOf, indexOfProxy, jsonDriver, portalFixture, receiptOf, refused, u256, withdrawalsOn } from "./fixtures/withdrawals.js";
 
-const SUBMITTER = `0x${"2c".repeat(20)}`;
 const PROVEN_GAME = Array(20).fill(0x1e);
 const NOW = 10n * TIP.height;
-const SENT = Number(BigInt(LOG_1008.blockNumber));
-const BLOCK = { hash: `0x${"b1".repeat(32)}`, stateRoot: `0x${"b2".repeat(32)}` };
-const STORAGE = `0x${"b3".repeat(32)}`;
-const ROOT = bytes(
-  keccak256(
-    encodeAbiParameters(
-      [{ type: "bytes32" }, { type: "bytes32" }, { type: "bytes32" }, { type: "bytes32" }],
-      [`0x${"00".repeat(32)}`, /** @type {`0x${string}`} */ (BLOCK.stateRoot), /** @type {`0x${string}`} */ (STORAGE), /** @type {`0x${string}`} */ (BLOCK.hash)]
-    )
-  )
-);
 
 const OTHER = `0x${"3d".repeat(20)}`;
 const OTHER_GAME = Array(20).fill(0x4f);
-const portal = await pinnedDriver("optimismPortal");
-/** What builds a call needs the Portal's pinned driver. */
-const withDriver = { skip: portal ? false : DRIVERS_MISSING };
+const { portal, withDriver } = await portalFixture();
 
 /**
  * What a game's hub, the Portal and the registry say of a game.
@@ -145,20 +131,6 @@ function withoutRegistry() {
 const STANDING = Object.freeze({ createdAt: 45_250_000n, resolvedAt: 45_555_010n, status: GAME_STATUS.DEFENDER_WINS });
 /** A game newer than the proof's, still in progress: a proof can go against it. */
 const OPEN = Object.freeze({ status: GAME_STATUS.IN_PROGRESS });
-
-/**
- * @param {Promise<unknown>} promise
- * @param {string} code
- * @param {Record<string, unknown>} [status]
- */
-const refused = (promise, code, status) =>
-  assert.rejects(promise, (error) => {
-    assert.ok(error instanceof WithdrawalError, String(error));
-    assert.equal(error.code, code);
-    if (status) like(error.status, status);
-
-    return true;
-  });
 
 describe("a proof whose game the challenger won (finding 1)", () => {
   const lost = { ...STANDING, status: GAME_STATUS.CHALLENGER_WINS };

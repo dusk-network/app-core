@@ -656,8 +656,7 @@ describe("the bridge", () => {
     assert.match(record.Description, /^From BNB Smart Chain · 0xea3e4e/);
   });
 
-  it("puts a migration's fees on its own chain in the period of their own time, not their payout's", async () => {
-    // Codex's: a fee of 30 September went in Q4 with its payout of 1 October, and out of Q3.
+  async function bscMigrations() {
     const bsc = readFixture("bridge-migration-bsc.json");
     const receiver = bsc.payouts.entries[0].events[0].data.receiver;
     const rows = activityRows({ account: receiver, network: 1, public: bsc.payouts.entries.map((/** @type {any} */ raw) => entryFrom(receiver, raw, bsc.payouts.details[raw.origin], {}, { network: 1 })) });
@@ -668,6 +667,12 @@ describe("the bridge", () => {
       timeAt: (n) => Number(BigInt(bsc.blocks[hex(n)]?.timestamp ?? "0x0")),
     });
     const evm = await migrationFacts({ fetch: chain.fetch, migrations: migrationsOf(rows), network: 1 });
+    return { bsc, evm, receiver, rows };
+  }
+
+  it("puts a migration's fees on its own chain in the period of their own time, not their payout's", async () => {
+    // Codex's: a fee of 30 September went in Q4 with its payout of 1 October, and out of Q3.
+    const { evm, receiver, rows } = await bscMigrations();
     // Both migrations and their approvals before it, both payouts after it.
     const boundary = 1_793_892_000_000;
     const coinsOf = async (period) => recordsOf((await accountingCsv({ evm, period, profile: { account: receiver, name: "Lena" }, rows })).csv).map((record) => record["Sent Currency"] || record["Received Currency"]);
@@ -678,17 +683,8 @@ describe("the bridge", () => {
 
   it("writes what a migration paid on its own chain, its approval and itself, each at its own time and hash, with its payout", async () => {
     // Recorded on BNB Smart Chain and Dusk: a migration after its own approval, and its payout.
-    const bsc = readFixture("bridge-migration-bsc.json");
+    const { bsc, evm, receiver, rows } = await bscMigrations();
     const [approval, migration] = Object.keys(bsc.receipts);
-    const receiver = bsc.payouts.entries[0].events[0].data.receiver;
-    const rows = activityRows({ account: receiver, network: 1, public: bsc.payouts.entries.map((/** @type {any} */ raw) => entryFrom(receiver, raw, bsc.payouts.details[raw.origin], {}, { network: 1 })) });
-    const chain = fakeChain({
-      head: BigInt(bsc.head),
-      logs: bsc.logs.map((/** @type {any} */ log) => ({ address: log.address, block: BigInt(log.blockNumber), data: log.data, hash: log.transactionHash, index: Number(BigInt(log.logIndex)), topics: log.topics })),
-      receipts: bsc.receipts,
-      timeAt: (n) => Number(BigInt(bsc.blocks[hex(n)]?.timestamp ?? "0x0")),
-    });
-    const evm = await migrationFacts({ fetch: chain.fetch, migrations: migrationsOf(rows), network: 1 });
     const { count, csv } = await accountingCsv({ evm, profile: { account: receiver, name: "Lena" }, rows });
     const [first, second, payout] = recordsOf(csv).filter((record) => [approval, migration].includes(record.TxHash) || record.Memo === migration);
     /** @param {string} hash */
@@ -716,16 +712,7 @@ describe("the bridge", () => {
 
   it("writes the gas of a migration only from the EVM addresses an app gives as the person's own, where it gives them", async () => {
     // Nandini's: a customer's migration to her shop's account would be her cost.
-    const bsc = readFixture("bridge-migration-bsc.json");
-    const receiver = bsc.payouts.entries[0].events[0].data.receiver;
-    const rows = activityRows({ account: receiver, network: 1, public: bsc.payouts.entries.map((/** @type {any} */ raw) => entryFrom(receiver, raw, bsc.payouts.details[raw.origin], {}, { network: 1 })) });
-    const chain = fakeChain({
-      head: BigInt(bsc.head),
-      logs: bsc.logs.map((/** @type {any} */ log) => ({ address: log.address, block: BigInt(log.blockNumber), data: log.data, hash: log.transactionHash, index: Number(BigInt(log.logIndex)), topics: log.topics })),
-      receipts: bsc.receipts,
-      timeAt: (n) => Number(BigInt(bsc.blocks[hex(n)]?.timestamp ?? "0x0")),
-    });
-    const evm = await migrationFacts({ fetch: chain.fetch, migrations: migrationsOf(rows), network: 1 });
+    const { bsc, evm, receiver, rows } = await bscMigrations();
 
     const stranger = "0x6d6a000000000000000000000000000000005b28";
 

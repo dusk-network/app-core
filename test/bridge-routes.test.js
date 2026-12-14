@@ -4,19 +4,12 @@ import { describe, it } from "node:test";
 import { networks, routes } from "@dusk-network/networks";
 
 import { TRANSFER_TOPIC, migrationPayoutOf, migrationPayouts, serviceArrivals, serviceTransferOf } from "../src/bridge.js";
-import { PAID_SEPOLIA, PAYOUT, SEPOLIA, fakeChain, moonlight, tokenTransfer, topicOf, transferTx, untilArrived, withRoutes } from "./fixtures/bridge.js";
+import { DUSK, OTHER as ACCOUNT, PAID_SEPOLIA, PAYOUT, RECIPIENT, SENDER, SEPOLIA, dusk, evmHash, fakeChain, moonlight, tokenTransfer, topicOf, transferTx, untilArrived, withRoutes } from "./fixtures/bridge.js";
 import { fakeArchive, like } from "./fixtures/helpers.js";
 
-const DUSK = 1_000_000_000n;
-const ACCOUNT = "26JfWKvhYdVY71bdSPVLNJ51Buy4GjimCT7zcsoxNQtydDbdoH2AwZaH8W7rjcAc9riAu39Vw9Lx1w7yrkBgotSjWmUdkSyQuaTKDZWVCKp9g1GxiEnnksv3W3onToB5NsNi";
 const MIGRATION = `0x${"a6".repeat(32)}`;
 const EVM = "0x1111111111111111111111111111111111111111";
 const [BSC, ETHEREUM, TO_BSC] = /** @type {any[]} */ (["bsc-to-dusk", "ethereum-to-dusk", "dusk-to-bsc"].map((id) => routes(networks.mainnet).find((route) => route.id === id)));
-
-/** @param {string} byte */
-const dusk = (byte) => byte.repeat(64).slice(0, 64);
-/** @param {string | number} n */
-const evmHash = (n) => `0x${String(n).repeat(64).slice(0, 64)}`;
 
 /**
  * An entry of the account's history, as `/history` keeps it.
@@ -319,10 +312,8 @@ describe("transfers out to BNB Smart Chain", () => {
   });
 
   describe("on the Sepolia route, with its payout address", () => {
-    const SENDER = networks.mainnet.routes.services[0].account;
     const SERVICE = SEPOLIA.routes.services[0].account;
-    const RECIPIENT = "0x3E5B8223e638CB414BEF8CF95393460cA1C3a11d";
-    const TOKEN = /** @type {string} */ (networks.testnet.routes.chains.ethereum.token);
+    const TOKEN = /** @type {string} */ (SEPOLIA.routes.chains.ethereum.token);
     const net = PAID_SEPOLIA;
     /** @param {string} byte @param {Record<string, unknown>} [fields] @returns {any} */
     const transfer = (byte, fields = {}) => ({ hash: dusk(byte), route: "dusk-to-ethereum", ...fields });
@@ -380,7 +371,7 @@ describe("transfers out to BNB Smart Chain", () => {
 
       assert.deepEqual(asked.params[0].topics, [TRANSFER_TOPIC, topicOf(PAYOUT), topicOf(RECIPIENT)]);
       assert.equal(asked.params[0].address, TOKEN.toLowerCase());
-      assert.equal(asked.url, networks.testnet.routes.chains.ethereum.rpcUrl);
+      assert.equal(asked.url, SEPOLIA.routes.chains.ethereum.rpcUrl);
     });
 
     it("isn't paid by a payout from before it was sent here", async () => {

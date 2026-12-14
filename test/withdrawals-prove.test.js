@@ -7,9 +7,10 @@ import { encodeAbiParameters, keccak256, toHex, toRlp } from "viem";
 import { WithdrawalError, createWithdrawals } from "../src/duskevm-withdrawals.js";
 import { like } from "./fixtures/helpers.js";
 import {
-  DRIVERS_MISSING,
   LOG_1008,
   PAID,
+  SENT as SENT_AT,
+  SUBMITTER,
   TESTNET,
   TIP,
   TX,
@@ -18,34 +19,15 @@ import {
   hexOf,
   indexOfProxy,
   jsonDriver,
-  pinnedDriver,
+  outputRoot,
+  portalFixture,
   receiptOf,
+  refused,
   u256,
   withdrawalsOn,
 } from "./fixtures/withdrawals.js";
 
-const SUBMITTER = `0x${"2c".repeat(20)}`;
-const SENT_AT = Number(BigInt(LOG_1008.blockNumber));
-const ZERO = `0x${"00".repeat(32)}`;
-
-const portal = await pinnedDriver("optimismPortal");
-/** What builds a call needs the Portal's pinned driver. */
-const withDriver = { skip: portal ? false : DRIVERS_MISSING };
-
-/**
- * An output's root.
- *
- * @param {{ hash: string, stateRoot: string }} block
- * @param {string} storage
- * @returns {`0x${string}`}
- */
-const outputRoot = (block, storage) =>
-  keccak256(
-    encodeAbiParameters(
-      [{ type: "bytes32" }, { type: "bytes32" }, { type: "bytes32" }, { type: "bytes32" }],
-      [/** @type {`0x${string}`} */ (ZERO), /** @type {`0x${string}`} */ (block.stateRoot), /** @type {`0x${string}`} */ (storage), /** @type {`0x${string}`} */ (block.hash)]
-    )
-  );
+const { portal, withDriver } = await portalFixture();
 
 /** @param {number[]} index */
 const indexOf = (index) => Number(BigInt(hexOf(index)));
@@ -533,20 +515,6 @@ describe("a proof that isn't prepared", () => {
   const invalid = () => {
     throw new Error("OptimismPortal2: invalid dispute game");
   };
-
-  /**
-   * @param {Promise<unknown>} promise
-   * @param {string} code
-   * @param {Record<string, unknown>} [status]
-   */
-  const refused = (promise, code, status) =>
-    assert.rejects(promise, (error) => {
-      assert.ok(error instanceof WithdrawalError, String(error));
-      assert.equal(error.code, code);
-      if (status) like(error.status, status);
-
-      return true;
-    });
 
   it("is one this account has already: ready to claim, still waiting, or rejected with no newer game", async () => {
     const claimable = { createdAt: 45_250_000n, gameStatus: 2, provenAt: 45_252_320n, resolvedAt: 45_555_010n };

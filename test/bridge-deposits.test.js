@@ -8,33 +8,15 @@ import { ETH_BRIDGE_FINALIZED_TOPIC, arrivalsOf, depositArrivals, depositOf } fr
 import { depositArrivalsFromExplorer } from "../src/bridge-explorer.js";
 import { activityRows } from "../src/activity.js";
 import { fetchTxDetails, historyEntry, parseHistoryEntry } from "../src/history.js";
-import { BRIDGE, EXPLORER_API, L2_BRIDGE, bridgeFinalized, call, depositEntry, details, fakeChain, fakeExplorer, hex, moonlight, topicOf, untilArrived } from "./fixtures/bridge.js";
+import { AT, BRIDGE, EXPLORER_API, HALF, L2_BRIDGE, RECIPIENT, SENDER, TENTH, TO, bridgeFinalized, call, deposit, depositEntry, details, dusk, evmHash as l2, fakeChain, fakeExplorer, hex, moonlight, second, sent, topicOf, untilArrived } from "./fixtures/bridge.js";
 import { fakeArchive, like, readFixture } from "./fixtures/helpers.js";
 
 const recorded = readFixture("duskevm-deposit-history.json");
 const arrived = readFixture("duskevm-deposit-arrival.json");
 
-const TO = "0xab84edffd745af9420ac74fec73121fbee9fc86f";
-const AT = Date.parse("2026-10-27T05:50:00Z");
 /** What a deposit of half a DUSK pays on DuskEVM, in wei. */
 const PAID = "500000000000000000";
-const HALF = 500_000_000n;
 const LATER = AT + 3_600_000;
-
-/** @param {string} byte @returns {string} A Dusk transaction's hash. */
-const dusk = (byte) => byte.repeat(64).slice(0, 64);
-/** @param {string | number} n @returns {string} A DuskEVM transaction's hash. */
-const l2 = (n) => `0x${String(n).repeat(64).slice(0, 64)}`;
-
-/**
- * A deposit of half a DUSK to TO, in a block of `at`.
- *
- * @param {string} byte
- * @param {number | null} at
- * @param {Record<string, unknown>} [fields]
- * @returns {any}
- */
-const deposit = (byte, at, fields = {}) => ({ amount: HALF, at, hash: dusk(byte), to: TO, ...fields });
 
 /**
  * @param {Awaited<ReturnType<typeof depositArrivals>>} result
@@ -415,16 +397,8 @@ describe("a deposit's arrival, on DuskEVM's explorer", () => {
 });
 
 describe("a deposit's arrival, on DuskEVM's RPC", () => {
-  // Any valid Dusk account works as the sender.
-  const SENDER = networks.mainnet.routes.services[0].account;
-  const RECIPIENT = "0x3E5B8223e638CB414BEF8CF95393460cA1C3a11d";
   const FROM = evmAddressOf(SENDER);
-  const TENTH = 100_000_000n;
   const WEI = TENTH * 1_000_000_000n;
-  /** Block n of the chain's, made at second 1_792_980_000 + n. */
-  const second = (/** @type {number} */ n) => (1_792_980_000 + n) * 1000;
-  /** @param {string} byte @param {number} at @param {Record<string, unknown>} [fields] */
-  const sent = (byte, at, fields = {}) => ({ amount: TENTH, at, hash: dusk(byte), height: 5_000, sender: SENDER, to: RECIPIENT, ...fields });
   /** @param {string | number} n @param {number} block */
   const credit = (n, block) => bridgeFinalized({ block, from: FROM, hash: l2(n), to: RECIPIENT, wei: WEI });
   /**

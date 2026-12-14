@@ -9,22 +9,8 @@ import { networks } from "@dusk-network/networks";
 import { evmAddressOf } from "@dusk-network/app-core/duskevm";
 
 import { depositArrivals, migrationPayoutOf, migrationPayouts, serviceArrivals, serviceTransferOf } from "../src/bridge.js";
-import { PAID_SEPOLIA, PAYOUT, SEPOLIA, bridgeFinalized, call, depositEntry, details, fakeChain, fakeExplorer, moonlight, tokenTransfer, transferTx, untilArrived } from "./fixtures/bridge.js";
+import { DUSK, OTHER, PAID_SEPOLIA, PAYOUT, RECIPIENT, SENDER, SEPOLIA, TENTH, bridgeFinalized, call, depositEntry, details, dusk, evmHash, fakeChain, fakeExplorer, moonlight, second, sent, tokenTransfer, transferTx, untilArrived } from "./fixtures/bridge.js";
 import { fakeArchive, like } from "./fixtures/helpers.js";
-
-const DUSK = 1_000_000_000n;
-const TENTH = 100_000_000n;
-// Any valid Dusk account works as a sender.
-const SENDER = networks.mainnet.routes.services[0].account;
-const OTHER = "26JfWKvhYdVY71bdSPVLNJ51Buy4GjimCT7zcsoxNQtydDbdoH2AwZaH8W7rjcAc9riAu39Vw9Lx1w7yrkBgotSjWmUdkSyQuaTKDZWVCKp9g1GxiEnnksv3W3onToB5NsNi";
-const RECIPIENT = "0x3E5B8223e638CB414BEF8CF95393460cA1C3a11d";
-
-/** @param {string} byte */
-const dusk = (byte) => byte.repeat(64).slice(0, 64);
-/** @param {string | number} n */
-const evmHash = (n) => `0x${String(n).repeat(64).slice(0, 64)}`;
-/** Block n of a chain made at second 1_792_980_000 + n, in milliseconds. */
-const second = (/** @type {number} */ n) => (1_792_980_000 + n) * 1000;
 
 describe("deposits to DuskEVM, on its explorer", () => {
   it("one waited for too long still takes its payment first: a newer equal one doesn't (#20)", async () => {
@@ -49,8 +35,6 @@ describe("deposits to DuskEVM, on its explorer", () => {
 
 describe("deposits to DuskEVM, on its RPC", () => {
   const FROM = evmAddressOf(SENDER);
-  /** @param {string} byte @param {number} at @param {Record<string, unknown>} [fields] @returns {any} */
-  const sent = (byte, at, fields = {}) => ({ amount: TENTH, at, hash: dusk(byte), height: 5_000, sender: SENDER, to: RECIPIENT, ...fields });
   /** @param {string | number} n @param {number} block @param {string} [from] */
   const credit = (n, block, from = FROM) => bridgeFinalized({ block, from, hash: evmHash(n), to: RECIPIENT, wei: TENTH * DUSK });
   const asDeposit = (/** @type {number} */ seconds) => details(seconds, { deposit: { amountLux: TENTH, to: RECIPIENT } });
@@ -255,7 +239,7 @@ describe("deposits to DuskEVM, on its RPC", () => {
 describe("transfers out to another chain", () => {
   const ROUTE = SEPOLIA.routes.services[0];
   const net = PAID_SEPOLIA;
-  const TOKEN = /** @type {string} */ (networks.testnet.routes.chains.ethereum.token);
+  const TOKEN = /** @type {string} */ (SEPOLIA.routes.chains.ethereum.token);
   /** @param {string} n @param {number} block @param {bigint} [wei] */
   const paid = (n, block, wei = DUSK * DUSK) => tokenTransfer({ block, from: PAYOUT, hash: evmHash(n), to: RECIPIENT, token: TOKEN, wei });
 

@@ -11,21 +11,13 @@ import { networks, routes } from "@dusk-network/networks";
 import { evmAddressOf } from "@dusk-network/app-core/duskevm";
 
 import { depositArrivals, serviceArrivals } from "../src/bridge.js";
-import { bridgeFinalized, depositEntry, details, emptying, fakeChain, moonlight, tokenTransfer, transferTx } from "./fixtures/bridge.js";
+import { DUSK, OTHER as SENDER, RECIPIENT, SENDER as DEPOSITOR, TENTH, bridgeFinalized, depositEntry, details, dusk, emptying, evmHash, fakeChain, moonlight, second, tokenTransfer, transferTx } from "./fixtures/bridge.js";
 import { fakeArchive, like } from "./fixtures/helpers.js";
 
-const DUSK = 1_000_000_000n;
-const TENTH = 100_000_000n;
-const SENDER = "26JfWKvhYdVY71bdSPVLNJ51Buy4GjimCT7zcsoxNQtydDbdoH2AwZaH8W7rjcAc9riAu39Vw9Lx1w7yrkBgotSjWmUdkSyQuaTKDZWVCKp9g1GxiEnnksv3W3onToB5NsNi";
 const SEEDS = Array.from({ length: 40 }, (_, i) => i + 1);
 // Fewer for deposits: each call checks their senders' accounts, which takes a while.
 const DEPOSIT_SEEDS = SEEDS.slice(0, 20);
 const TO_BSC = /** @type {any} */ (routes(networks.mainnet).find((route) => route.id === "dusk-to-bsc"));
-
-/** @param {string} byte */
-const dusk = (byte) => byte.repeat(64).slice(0, 64);
-/** @param {string | number} n */
-const evmHash = (n) => `0x${String(n).repeat(64).slice(0, 64)}`;
 
 /**
  * Calls `ask` as an app does while its transfers wait: once a step, the head
@@ -269,10 +261,7 @@ describe("transfers out to BNB Smart Chain, on an RPC whose answers may hold no 
 describe("deposits to DuskEVM, on an RPC whose answers may hold no log", () => {
   // Any valid Dusk account works as the sender; DuskEVM makes a block a second
   // here, and the app asks once a minute, as a page in the background does.
-  const DEPOSITOR = networks.mainnet.routes.services[0].account;
   const FROM = evmAddressOf(DEPOSITOR);
-  const RECIPIENT = "0x3E5B8223e638CB414BEF8CF95393460cA1C3a11d";
-  const second = (/** @type {number | bigint} */ n) => (1_792_980_000 + Number(n)) * 1000;
   const H0 = 100_000n;
   /** @param {string} byte @param {bigint} block @param {Record<string, unknown>} [fields] @returns {any} */
   const sent = (byte, block, fields = {}) => ({ amount: TENTH, at: second(block), hash: dusk(byte), height: 5_000, sender: DEPOSITOR, to: RECIPIENT, ...fields });

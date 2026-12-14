@@ -9,27 +9,13 @@ import { networks } from "@dusk-network/networks";
 import { evmAddressOf } from "@dusk-network/app-core/duskevm";
 
 import { TRANSFER_TOPIC, depositArrivals, migrationPayouts, serviceArrivals, serviceTransferOf } from "../src/bridge.js";
-import { PAID_SEPOLIA, PAYOUT, SEPOLIA, bridgeFinalized, call, depositEntry, details, fakeChain, fakeExplorer, moonlight, tokenTransfer, topicOf, transferTx } from "./fixtures/bridge.js";
+import { AT, DUSK, PAID_SEPOLIA, PAYOUT, RECIPIENT, SENDER, SEPOLIA, TENTH, bridgeFinalized, call, deposit, depositEntry, details, dusk, evmHash, fakeChain, fakeExplorer, moonlight, second, tokenTransfer, topicOf, transferTx } from "./fixtures/bridge.js";
 import { fakeArchive, like } from "./fixtures/helpers.js";
 
-const DUSK = 1_000_000_000n;
-const TO = "0xab84edffd745af9420ac74fec73121fbee9fc86f";
-const AT = Date.parse("2026-10-27T05:50:00Z");
-const HALF = 500_000_000n;
-const SENDER = networks.mainnet.routes.services[0].account;
 const OTHER = SEPOLIA.routes.services[0].account;
-const RECIPIENT = "0x3E5B8223e638CB414BEF8CF95393460cA1C3a11d";
 
-/** @param {string} byte */
-const dusk = (byte) => byte.repeat(64).slice(0, 64);
-/** @param {string | number} n */
-const evmHash = (n) => `0x${String(n).repeat(64).slice(0, 64)}`;
-/** @param {string} byte @param {number | null} at @param {Record<string, unknown>} [fields] @returns {any} */
-const deposit = (byte, at, fields = {}) => ({ amount: HALF, at, hash: dusk(byte), to: TO, ...fields });
 /** @param {number} ms */
 const iso = (ms) => new Date(ms).toISOString();
-/** Block n of a chain made at second 1_792_980_000 + n. */
-const second = (/** @type {number} */ n) => (1_792_980_000 + n) * 1000;
 const emptyArchive = () => fakeArchive({ accounts: {}, details: {}, finalized: 10_000_000 }).archiveClient();
 
 /**
@@ -126,7 +112,6 @@ describe("where the apps followed deposits differently, on DuskEVM's explorer", 
 
 describe("where the apps followed deposits differently, on DuskEVM's RPC", () => {
   const FROM = evmAddressOf(SENDER);
-  const TENTH = 100_000_000n;
   /** @param {string} byte @param {number} at @param {Record<string, unknown>} [fields] */
   const sent = (byte, at, fields = {}) => ({ amount: TENTH, at, hash: dusk(byte), height: 10, sender: SENDER, to: RECIPIENT, ...fields });
   /** @param {string | number} n @param {number} block */
@@ -163,7 +148,6 @@ describe("where the apps followed deposits differently, on DuskEVM's RPC", () =>
 
 describe("where the apps searched an EVM chain's logs differently", () => {
   const FROM = evmAddressOf(SENDER);
-  const TENTH = 100_000_000n;
   /** @param {string | number} n @param {number} block */
   const credit = (n, block) => bridgeFinalized({ block, from: FROM, hash: evmHash(n), to: RECIPIENT, wei: TENTH * DUSK });
   /** @param {number} at @param {Record<string, unknown>} [fields] */
@@ -194,7 +178,7 @@ describe("where the apps searched an EVM chain's logs differently", () => {
   it("a search carries on from where it stopped only while it starts from the same transfer or a later one (WW carried on from any)", async () => {
     // A transfer kept with where its search stopped, past the payout of an equal one sent before it from another device.
     const net = PAID_SEPOLIA;
-    const token = /** @type {string} */ (networks.testnet.routes.chains.ethereum.token);
+    const token = /** @type {string} */ (SEPOLIA.routes.chains.ethereum.token);
     const node = routeArchive([
       { byte: "ef", height: 4_000, seconds: 1_792_980_100 },
       { byte: "ab", height: 4_001, seconds: 1_792_980_200 },
@@ -222,7 +206,7 @@ describe("where the apps followed migrations and transfers out differently", () 
   });
 
   it("a transfer out on a route without its payout address takes no transfer as its payout (WW and BR took one from anyone)", async () => {
-    const token = /** @type {string} */ (networks.testnet.routes.chains.ethereum.token);
+    const token = /** @type {string} */ (SEPOLIA.routes.chains.ethereum.token);
     const chain = fakeChain({ head: 2_000, logs: [tokenTransfer({ block: 1_500, from: `0x${"5a".repeat(20)}`, hash: evmHash(1), to: RECIPIENT, token, wei: DUSK * DUSK })] });
     const { arrivals } = await serviceArrivals({
       archive: emptyArchive(),
@@ -238,7 +222,7 @@ describe("where the apps followed migrations and transfers out differently", () 
 
   it("an equal transfer out another device sent just before takes its payout first: the route's account's history lists it (WW went by the transfers it kept)", async () => {
     const net = PAID_SEPOLIA;
-    const token = /** @type {string} */ (networks.testnet.routes.chains.ethereum.token);
+    const token = /** @type {string} */ (SEPOLIA.routes.chains.ethereum.token);
     const node = routeArchive([
       { byte: "ef", height: 4_000, seconds: 1_792_980_100 },
       { byte: "ab", height: 4_001, seconds: 1_792_980_200 },

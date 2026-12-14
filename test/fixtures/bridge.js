@@ -10,6 +10,36 @@ import { duskEvmContracts, encodeDepositArgs } from "@dusk-network/app-core/dusk
 import { ETH_BRIDGE_FINALIZED_TOPIC, TRANSFER_TOPIC } from "../../src/bridge.js";
 import { TRANSFER_CONTRACT } from "../../src/history.js";
 
+export const DUSK = 1_000_000_000n;
+export const TENTH = 100_000_000n;
+// Any valid Dusk account works as a sender.
+export const SENDER = networks.mainnet.routes.services[0].account;
+export const OTHER = "26JfWKvhYdVY71bdSPVLNJ51Buy4GjimCT7zcsoxNQtydDbdoH2AwZaH8W7rjcAc9riAu39Vw9Lx1w7yrkBgotSjWmUdkSyQuaTKDZWVCKp9g1GxiEnnksv3W3onToB5NsNi";
+export const RECIPIENT = "0x3E5B8223e638CB414BEF8CF95393460cA1C3a11d";
+
+/** @param {string} byte */
+export const dusk = (byte) => byte.repeat(64).slice(0, 64);
+/** @param {string | number} n */
+export const evmHash = (n) => `0x${String(n).repeat(64).slice(0, 64)}`;
+/** Block n of a chain made at second 1_792_980_000 + n, in milliseconds. */
+export const second = (/** @type {number | bigint} */ n) => (1_792_980_000 + Number(n)) * 1000;
+
+export const AT = Date.parse("2026-10-27T05:50:00Z");
+export const TO = "0xab84edffd745af9420ac74fec73121fbee9fc86f";
+export const HALF = 500_000_000n;
+/**
+ * A deposit of half a DUSK to TO, in a block of `at`.
+ *
+ * @param {string} byte
+ * @param {number | null} at
+ * @param {Record<string, unknown>} [fields]
+ * @returns {any}
+ */
+export const deposit = (byte, at, fields = {}) => ({ amount: HALF, at, hash: dusk(byte), to: TO, ...fields });
+
+/** @param {string} byte @param {number} at @param {Record<string, unknown>} [fields] */
+export const sent = (byte, at, fields = {}) => ({ amount: TENTH, at, hash: dusk(byte), height: 5_000, sender: SENDER, to: RECIPIENT, ...fields });
+
 const evm = /** @type {NonNullable<typeof networks.testnet.duskEvm>} */ (networks.testnet.duskEvm);
 
 export const EXPLORER_API = evm.blockscoutApiUrl;
@@ -379,6 +409,7 @@ export const SEPOLIA = {
   ...networks.testnet,
   routes: {
     ...networks.testnet.routes,
+    chains: { ethereum: {chainId: 11155111, name: "Sepolia", currency: {name: "Sepolia Ether", symbol: "ETH", decimals: 18}, rpcUrl: "https://ethereum-sepolia-rpc.publicnode.com", explorerUrl: "https://sepolia.etherscan.io", token: "0xAced3474eA24f5d77464A0F625dEEB6EaDeE25b8", tokenLabel: "ERC20 DUSK"} },
     migrations: [{ id: "ethereum-to-dusk", chain: "ethereum", contract: "0x7B1FF96D7edC07D8d83eC2A4da99EF8215a7366B", payoutAccount: null, typicalSeconds: null, running: false }],
     services: [{ id: "dusk-to-ethereum", chain: "ethereum", account: "25z9o6qCaVk1ReyHjmB4pyXcE3D1vRu4FVV1rR8ChYcosdTSktkANLDHq9GD6B4985Q1S2KrDZYBRrohWAjrNmACFUb3UMSRyYctJRzh3d28R1ZNC1ZyKm1HwXL4FF5Etftt", payoutAddress: null, feeLux: "1000000000", typicalSeconds: null, running: false }],
   },
