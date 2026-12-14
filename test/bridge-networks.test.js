@@ -99,6 +99,7 @@ describe("a deposit on a chain without a network file, with a network built from
       { chainId: 0, duskEvm: "yes" },
       { chainId: 0, duskEvm: { ...evm, predeploys: {} } },
       { chainId: 0, duskEvm: { ...evm, predeploys: { l2StandardBridge: "0x4200" } } },
+      { chainId: 0, duskEvm: { ...evm, predeploys: { l2StandardBridge: "0x3e5B8223e638CB414BEF8CF95393460cA1C3a11d" } } },
       { chainId: 0, duskEvm: { ...evm, rpcUrl: "127.0.0.1:8545" } },
       { chainId: 0, duskEvm: { ...evm, rpcUrl: `${RPC}/` } },
       { chainId: 0, duskEvm: { ...evm, blockscoutApiUrl: "file:///api" } },

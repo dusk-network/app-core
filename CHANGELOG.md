@@ -15,7 +15,7 @@ All notable changes to this package are listed here. It follows [Keep a Changelo
 
 - The npm package now requires `@dusk-network/networks` as a peer in `>=0.4.0 <2.0.0`. All runtime and type imports use its manifest root. JSR uses `@dusk/networks@^0.4.0` because the JSR CLI rejects the npm comparator range.
 - `viem` remains optional and confined to `/duskevm-withdrawals`. The SDK ships no WASM or test drivers.
-- Payment requests validate both Phoenix points. Payment input and DuskEVM deposit destinations reject invalid mixed-case checksums. Historical service transfers retain the bridge’s memo matching rules.
+- Payment requests validate both Phoenix points. Payment input, deposit encoding and configured bridge addresses reject invalid mixed-case checksums. Read-only matching preserves historical deposits and service memos regardless of their letter case.
 
 ### Fixed
 

@@ -54,7 +54,7 @@ const evm = isEvmAddress(recipient);
 - `isAccount` trims the input, decodes a 96-byte compressed BLS12-381 G2 key and checks that it is a nonidentity member of the prime-order subgroup. `accountToRawKey` and `rawKeyToAccount` convert between base58 and the 193-byte contract representation.
 - `isAddress` requires an unpadded base58 Phoenix address. Both 32-byte JubJub points must have canonical encodings, belong to the prime-order subgroup and differ from the identity. Both validators cache at most 512 results each.
 - `isEvmAddress` requires `0x` followed by 40 hex digits. Lowercase and uppercase digits are accepted. Mixed case must match EIP-55. `formatEvmAddress` computes the checksum for display.
-- `recipientKind` provides a form hint and can identify the shape of an invalid public key. `parsePaymentLink` parses syntax. Use `readPaymentLink` or `readPastedLink` before filling Send. `makePaymentLink` requires a valid Dusk recipient. Tracking a transfer already paid uses the address bytes in the original service memo, even if its letter case fails EIP-55.
+- `recipientKind` provides a form hint and can identify the shape of an invalid public key. `parsePaymentLink` parses syntax. Use `readPaymentLink` or `readPastedLink` before filling Send. `makePaymentLink` requires a valid Dusk recipient. Read-only arrival matching compares the address bytes of stored deposits and service memos even when the recorded text fails EIP-55.
 
 ## Amounts
 

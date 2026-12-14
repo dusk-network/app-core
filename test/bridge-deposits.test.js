@@ -676,12 +676,18 @@ describe("a deposit, from the history", () => {
     const read = await fetchTxDetails(node.archiveClient(), [parsed.hash], { args: new Set([parsed.hash]), network: 2 });
     // The entry as `/history` reads it.
     const entry = historyEntry({ ...parsed, ...read.get(parsed.hash), value: parsed.value.toString() }, { network: 2 });
-    const { arrivals } = await depositArrivals({
-      deposits: [/** @type {any} */ (depositOf(entry, recorded.account))],
+    const stored = depositOf(entry, recorded.account);
+    assert.ok(stored);
+    const options = {
       fetch: async () => Response.json(arrived.explorer.body),
       network: 2,
       now: Date.parse("2026-10-30T12:00:00Z"),
-    });
+    };
+    const { arrivals } = await depositArrivals({ ...options, deposits: [stored] });
+    // The same bytes saved before checksum validation must still match the payment.
+    const legacy = { ...stored, to: stored.to.replace("0xA", "0xa") };
+    assert.notEqual(legacy.to, stored.to);
+    assert.deepEqual((await depositArrivalsFromExplorer({ ...options, deposits: [legacy] })).arrivals, arrivals);
     const [row] = activityRows({ account: recorded.account, arrivals: arrivalsOf(arrivals), network: 2, public: [entry] });
 
     like(row.bridge, { step: "deposit", to: recorded.recipient });

@@ -537,7 +537,8 @@ export function withPast(given, past, windowMs) {
 function depositIn(deposit, scanOf) {
   const hash = duskHashOf(deposit?.hash);
   const amount = luxOf(deposit?.amount);
-  const to = isEvmAddress(deposit?.to) ? deposit.to.toLowerCase() : "";
+  // These bytes were already paid. Older deposits can have arbitrary casing.
+  const to = addressOf(deposit?.to);
   const sender = deposit?.sender ?? null;
 
   if (!hash) throw new TypeError("A deposit's hash is its Dusk transaction's: 64 hex digits");
