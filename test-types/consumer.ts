@@ -940,7 +940,7 @@ void statusWords;
 
 import { isAddress, isAccount, identifierKind, isEvmAddress, accountToRawKey } from "@dusk-network/app-core/account";
 import { formatTime, formatEvmAddress } from "@dusk-network/app-core/format";
-import { depositCall, decodeBridgeCall, type BridgeCall } from "@dusk-network/app-core/duskevm";
+import { depositCall, decodeBridgeCall, proveNowText, type BridgeCall } from "@dusk-network/app-core/duskevm";
 import { parseJsonExact, readContract } from "@dusk-network/app-core/history";
 import { readSozuStatus, nativeRateEstimate, type SozuRead, type SozuStatus } from "@dusk-network/app-core/sozu";
 import { TRANSFER_GAS, SOZU_GAS, withdrawalGasLimit } from "@dusk-network/app-core/gas";
@@ -953,4 +953,4 @@ const poolStatus: Promise<SozuStatus> = readSozuStatus({ read: binaryRead, contr
 const decodedCall: BridgeCall | null = decodeBridgeCall(2, { contractId: "", fnName: "", args: "" });
 const gasLimits: bigint[] = [TRANSFER_GAS.limit, SOZU_GAS.sozu_stake.limit, withdrawalGasLimit()];
 void [idKind, evmId, isAccount(identifier), isAddress(identifier), accountToRawKey("a"), parseJsonExact("0"), formatTime(0),
-  poolStatus, decodedCall, depositCall(2, { amountLux: 1n, to: "0x0" }), gasLimits, nativeRateEstimate({ provisioners: [], tipHeight: 0 })];
+  poolStatus, decodedCall, depositCall(2, { amountLux: 1n, to: "0x0" }), proveNowText(null, (ms) => String(ms)), gasLimits, nativeRateEstimate({ provisioners: [], tipHeight: 0 })];

@@ -12,11 +12,11 @@ npm install @dusk-network/app-core@^0.21 "@dusk-network/networks@>=0.4.0 <0.6.0"
 
 Only `/duskevm-withdrawals` needs the optional peer [viem](https://viem.sh). Install it with `npm install viem@^2.55.2` for that entry point. The caller supplies the Portal and dispute game factory data drivers for contract operations. The pinned WASM files used to test this integration stay outside the package.
 
-On JSR, use `npx jsr add @dusk/app-core` or `deno add jsr:@dusk/app-core`. The subpaths match npm, for example `@dusk/app-core/history`. JSR’s import map uses `jsr:@dusk/networks@^0.4.0` because its package specifier parser rejects npm’s two-comparator range. This limits JSR resolution to the 0.4 series.
+On JSR, use `npx jsr add @dusk/app-core` or `deno add jsr:@dusk/app-core`. The subpaths match npm, for example `@dusk/app-core/history`. JSR’s import map uses `jsr:@dusk/networks@^0.5.0` because its package specifier parser rejects npm’s two-comparator range.
 
 ## Migrating to 0.21
 
-Keep manifest and route lookups on the root of `@dusk-network/networks`. Move the former account, format, gas, Sozu and DuskEVM imports to the same subpaths of `@dusk-network/app-core`. Import both rate estimates from `@dusk-network/app-core/sozu`. There is no separate rates entry point. Use `aboutTime` for rounded durations and `provingAfterSending` for proof timing. The old `aboutWords` and `proveNowText` helpers are omitted.
+Keep manifest and route lookups on the root of `@dusk-network/networks`. Move the former account, format, gas, Sozu and DuskEVM imports to the same subpaths of `@dusk-network/app-core`. Import both rate estimates from `@dusk-network/app-core/sozu`. There is no separate rates entry point. Use `aboutTime` for rounded durations (the unused `aboutWords` helper was omitted).
 
 ## Entry points
 

@@ -13,6 +13,7 @@ import {
   contractNow,
   isCandidateGame,
   isEligibleGame,
+  proveNowText,
   provingAfterSending,
   wallTime,
 } from "../src/duskevm.js";
@@ -343,6 +344,10 @@ describe("a claim date in words, as the bridge and the web wallet write it", () 
     // Against the newest game: an estimate.
     const newest = claimFrom({ game: { ...GAME, createdAt: 47_048_050n }, portal: PORTAL, tip: TIP });
 
+    assert.equal(proveNowText(resolved, when), "If you prove now, you can claim from 4 Nov, 04:09 CET");
+    assert.match(proveNowText(newest, when), /^If you prove now, you can claim from about /u);
+    assert.equal(proveNowText({ ...resolved, exact: false }, when), "If you prove now, you can claim from about 4 Nov, 04:09 CET");
+    assert.equal(proveNowText(null, when), "");
   });
 
   it("before the proof: the wait, from what the chain said", () => {

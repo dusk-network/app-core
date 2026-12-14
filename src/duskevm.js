@@ -239,6 +239,19 @@ export function claimText(claim, when) {
   return `Claim from ${claim.exact ? "" : "about "}${when(claim.at)}`;
 }
 
+/**
+ * @param {Partial<ClaimDate> | null | undefined} claim
+ * @param {(ms: number) => string} when
+ * @returns {string}
+ */
+export function proveNowText(claim, when) {
+  if (!claim?.at) {
+    return "";
+  }
+
+  return `If you prove now, you can claim from ${claim.exact ? "" : "about "}${when(claim.at)}`;
+}
+
 // ---- DuskEVM's contracts on Dusk -----------------------------------------
 
 /** @type {WeakMap<object, DuskEvmContracts | null>} */

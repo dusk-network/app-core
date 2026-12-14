@@ -148,6 +148,11 @@ export declare function beforeProofText(time: { maturity?: number; prove?: numbe
  */
 export declare function claimText(claim: Partial<ClaimDate> | null | undefined, when: (ms: number) => string): string;
 
+/**
+ * Before proving: "If you prove now, you can claim from 9 Nov, 03:20 CET",
+ * or "from about …" while it's an estimate; "" without a date.
+ */
+export declare function proveNowText(claim: Partial<ClaimDate> | null | undefined, when: (ms: number) => string): string;
 
 /** DuskEVM's contracts on Dusk the apps call and read, by what they do, as contract IDs. */
 export type DuskEvmContracts = Readonly<{

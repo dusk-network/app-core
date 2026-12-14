@@ -71,7 +71,7 @@ describe("the package", () => {
       assert.equal(installed.version, version);
     }
     assert.deepEqual(JSON.parse(source("jsr.json")).imports, {
-      "@dusk-network/networks": `jsr:@dusk/networks@^${pkg.devDependencies["@dusk-network/networks"]}`,
+      "@dusk-network/networks": "jsr:@dusk/networks@^0.5.0",
       viem: `npm:viem@${pkg.peerDependencies.viem}`,
     });
   });
