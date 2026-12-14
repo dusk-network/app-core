@@ -7,7 +7,7 @@
  * @module
  */
 
-import { fromHex } from "./hex.js";
+import { decodeUtf8 } from "./hex.js";
 import { resolveNetwork } from "./network.js";
 import { u64, WEI_PER_LUX } from "./values.js";
 import { networks, routeForAccount } from "@dusk-network/networks";
@@ -401,8 +401,6 @@ function readHead(data) {
 // Entries
 // ---------------------------------------------------------------------------
 
-const utf8 = new TextDecoder("utf-8", { fatal: true });
-
 /**
  * A memo as text when it is UTF-8 without control characters, else as 0x hex
  * (`binary`).
@@ -415,10 +413,8 @@ function memoOf(hex) {
 
   if (!h || h.length % 2 || !/^[0-9a-f]+$/i.test(h)) return { binary: false, memo: "" };
 
-  const bytes = fromHex(h);
-
   try {
-    const text = utf8.decode(bytes);
+    const text = decodeUtf8(h);
 
     // eslint-disable-next-line no-control-regex
     if (!/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(text)) return { binary: false, memo: text };
@@ -1063,6 +1059,28 @@ export function createHistory({ archive, account, store, network = null, callFac
   const staleFor = (kept, chain) =>
     kept === null || kept === undefined ? chain.kept : Boolean(chain.genesis && kept.genesis && kept.genesis !== chain.genesis);
 
+  /**
+   * Check inside the store's transaction. Some stores swallow a callback's
+   * exception or replace it with an abort. Surface the stale history either way.
+   * @template T
+   * @param {{ genesis: string, kept: boolean }} chain
+   * @param {(check: import("./history.js").StoreCheck) => T | Promise<T>} write
+   */
+  async function guardedWrite(chain, write) {
+    /** @type {StaleHistoryError | null} */
+    let refused = null;
+    let result;
+    try {
+      result = await write((kept) => {
+        if (staleFor(kept, chain)) throw (refused = new StaleHistoryError());
+      });
+    } catch (error) {
+      throw refused ?? error;
+    }
+    if (refused) throw refused;
+    return result;
+  }
+
   /** @param {KeptEntry | ReadEntry} entry */
   const needsDetails = (entry) => !entry?.detailsAt || needsBridge(entry) || wanted(entry);
 
@@ -1130,19 +1148,7 @@ export function createHistory({ archive, account, store, network = null, callFac
       if (details.size) {
         if (staleFor(await store.getState(), chain)) throw new StaleHistoryError();
 
-        /** @type {StaleHistoryError | null} */
-        let refused = null;
-
-        try {
-          // Checked again in the write's own transaction, by a store that can.
-          await store.patch(details, (kept) => {
-            if (staleFor(kept, chain)) throw (refused = new StaleHistoryError());
-          });
-        } catch (error) {
-          throw refused ?? error;
-        }
-
-        if (refused) throw refused;
+        await guardedWrite(chain, (check) => store.patch(details, check));
       }
 
       onStep?.();
@@ -1224,16 +1230,9 @@ export function createHistory({ archive, account, store, network = null, callFac
       const entries = uniqueByHash(found);
       /** @type {HistoryState | undefined} */
       let made;
-      /** @type {StaleHistoryError | null} */
-      let refused = null;
-      /** @type {HistoryState | void} */
-      let kept;
-
-      try {
-        kept = await store.commit(entries.map(toKept), (before) => {
-          // Another run started this history over, or it was cleared, since
-          // this one began: nothing more of this run is kept.
-          if (staleFor(before, chain)) throw (refused = new StaleHistoryError());
+      const kept = await guardedWrite(chain, (check) =>
+        store.commit(entries.map(toKept), (before) => {
+          check(before);
 
           // Two pages syncing at once: what the other one covered stays covered.
           let covered = Array.isArray(before?.covered) ? before.covered : [];
@@ -1243,13 +1242,8 @@ export function createHistory({ archive, account, store, network = null, callFac
           made = /** @type {HistoryState} */ ({ ...(before ?? {}), ...patch.set, account, covered, updatedAt: now() });
 
           return made;
-        });
-      } catch (error) {
-        // The store's own error for the step it refused, as IndexedDB's abort.
-        throw refused ?? error;
-      }
-
-      if (refused) throw refused;
+        })
+      );
 
       chain.kept = true;
       state = kept ?? made ?? state;

@@ -11,7 +11,7 @@
 
 import { resolveNetwork } from "./network.js";
 import { U32_MAX, U64_MAX, WEI_PER_LUX, wholeOf } from "./values.js";
-import { EVM_ADDRESS, toHex as hex } from "./hex.js";
+import { EVM_ADDRESS, archivedVec, toHex as hex } from "./hex.js";
 import { accountToRawKey, isAccount, isEvmAddress } from "./account.js";
 import {
   BRIDGE_FUNCTIONS,
@@ -625,25 +625,9 @@ function searchedGame(result) {
   };
 }
 
-/**
- * An archived Vec at `at`: a relative pointer and a length, its items
- * before `end`, where the driver put them.
- *
- * @param {Uint8Array} bytes
- * @param {number} at
- * @param {number} end
- * @param {number} itemSize
- */
-function archivedVec(bytes, at, end, itemSize) {
-  if (at < 0 || at + 8 > bytes.length) throw new WithdrawalError("bad-call");
-
-  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-  const start = at + view.getInt32(at, true);
-  const length = view.getUint32(at + 4, true);
-
-  if (start < 0 || start + length * itemSize > end) throw new WithdrawalError("bad-call");
-
-  return { length, start };
+/** @returns {never} */
+function badCall() {
+  throw new WithdrawalError("bad-call");
 }
 
 /**
@@ -680,27 +664,27 @@ function checkedCall(net, portal, fnName, fnArgs, { facts, proof }) {
     !sameRecipient(call.recipient, facts.recipient) ||
     "proofSubmitter" in call
   ) {
-    throw new WithdrawalError("bad-call");
+    badCall();
   }
 
   if (proof) {
     if (call.kind !== "prove" || call.disputeGameIndex !== proof.disputeGameIndex || call.proofNodes !== proof.withdrawalProof.length) {
-      throw new WithdrawalError("bad-call");
+      badCall();
     }
 
     const root = fnArgs.length - PROVE_ROOT;
     const { latestBlockhash, messagePasserStorageRoot, stateRoot, version } = proof.outputRootProof;
 
     [version, stateRoot, messagePasserStorageRoot, latestBlockhash].forEach((word, i) => {
-      if (hexOf(fnArgs.subarray(root + 32 * i, root + 32 * (i + 1))) !== word.toLowerCase()) throw new WithdrawalError("bad-call");
+      if (hexOf(fnArgs.subarray(root + 32 * i, root + 32 * (i + 1))) !== word.toLowerCase()) badCall();
     });
 
-    const nodes = archivedVec(fnArgs, root + PROOF_NODES_AT, root, 8);
+    const nodes = archivedVec(fnArgs, root + PROOF_NODES_AT, root, 8) ?? badCall();
 
     proof.withdrawalProof.forEach((node, i) => {
-      const { length, start } = archivedVec(fnArgs, nodes.start + 8 * i, root, 1);
+      const { length, start } = archivedVec(fnArgs, nodes.start + 8 * i, root) ?? badCall();
 
-      if (hexOf(fnArgs.subarray(start, start + length)) !== node.toLowerCase()) throw new WithdrawalError("bad-call");
+      if (hexOf(fnArgs.subarray(start, start + length)) !== node.toLowerCase()) badCall();
     });
   }
 
@@ -773,11 +757,7 @@ function blockNumberOf(value) {
 function u64Le(bytes) {
   if (bytes.length < 8) throw new RangeError("Expected an 8-byte u64");
 
-  let value = 0n;
-
-  for (let i = 7; i >= 0; i--) value = (value << 8n) | BigInt(bytes[i]);
-
-  return value;
+  return new DataView(bytes.buffer, bytes.byteOffset, 8).getBigUint64(0, true);
 }
 
 /**
@@ -1616,6 +1596,11 @@ export function createWithdrawals(options) {
       ].map(settle)
     );
 
+  async function portalDelays() {
+    const [maturity, finality] = await Promise.all([portal("proofMaturityDelaySeconds"), portal("disputeGameFinalityDelaySeconds")]);
+    return { disputeGameFinalityDelaySeconds: bigOf(finality), proofMaturityDelaySeconds: bigOf(maturity) };
+  }
+
   /**
    * The Portal's and the factory's values a status needs, in one query: the
    * record of `submitter`'s proof, the delays, the game type and count. The
@@ -1632,19 +1617,18 @@ export function createWithdrawals(options) {
     const proxy = game ? evmAddress(game, "The proof's game") : null;
     const hubId = proxy && submitter ? reads.knownHubOf(proxy) : null;
     const ahead = proxy && hubId && submitter ? { game: proxy, reads: provenReads(hubId, id, proxy, submitter) } : null;
-    const [finalized, count, proven, maturity, finality, gameType, gameCount] = await Promise.all([
+    const [finalized, count, proven, delays, gameType, gameCount] = await Promise.all([
       portal("finalizedWithdrawals", id),
       portal("numProofSubmitters", id),
       submitter ? portal("provenWithdrawals", [id, addressBytes(submitter)]) : null,
-      portal("proofMaturityDelaySeconds"),
-      portal("disputeGameFinalityDelaySeconds"),
+      portalDelays(),
       portal("respectedGameType"),
       factory("gameCount"),
     ]);
 
     return {
       ahead,
-      delays: { disputeGameFinalityDelaySeconds: bigOf(finality), proofMaturityDelaySeconds: bigOf(maturity) },
+      delays,
       finalized: Boolean(finalized),
       gameCount: bigOf(gameCount),
       gameType: Number(gameType),
@@ -2032,9 +2016,8 @@ export function createWithdrawals(options) {
     const account = addressBytes(requireSubmitter(submitter));
     const ids = hashes.map((hash) => fixedBytes(hash, 32));
     const tip = settle(latestBlock());
-    const [maturity, finality, ...records] = await Promise.all([
-      portal("proofMaturityDelaySeconds"),
-      portal("disputeGameFinalityDelaySeconds"),
+    const [delays, ...records] = await Promise.all([
+      portalDelays(),
       ...ids.map((id) =>
         Promise.all([portal("finalizedWithdrawals", id), portal("provenWithdrawals", [id, account]), settle(portal("checkWithdrawal", [id, account]))]).then(
           ([finalized, proof, check]) => ({
@@ -2048,7 +2031,6 @@ export function createWithdrawals(options) {
     ]);
     const games = await proofGames(records);
     const latest = (await tip).value ?? null;
-    const delays = { disputeGameFinalityDelaySeconds: bigOf(finality), proofMaturityDelaySeconds: bigOf(maturity) };
 
     return new Map(
       hashes.map((hash, at) => {
@@ -2081,9 +2063,8 @@ export function createWithdrawals(options) {
 
   /** @returns {Promise<WithdrawalTiming>} */
   async function timing() {
-    const [maturity, finality, gameType, count] = await Promise.all([
-      portal("proofMaturityDelaySeconds"),
-      portal("disputeGameFinalityDelaySeconds"),
+    const [delays, gameType, count] = await Promise.all([
+      portalDelays(),
       portal("respectedGameType"),
       factory("gameCount"),
     ]);
@@ -2101,8 +2082,8 @@ export function createWithdrawals(options) {
       .sort((a, b) => a - b);
 
     return {
-      finalitySeconds: Number(bigOf(finality)),
-      maturitySeconds: Number(bigOf(maturity)),
+      finalitySeconds: Number(delays.disputeGameFinalityDelaySeconds),
+      maturitySeconds: Number(delays.proofMaturityDelaySeconds),
       outputSeconds: gaps.length ? gaps[Math.floor(gaps.length / 2)] : null,
     };
   }

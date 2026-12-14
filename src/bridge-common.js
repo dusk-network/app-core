@@ -41,6 +41,16 @@ import { isAccount, isEvmAddress } from "./account.js";
  * @typedef {"arrived" | "waiting" | "unsure" | "late"} Verdict
  */
 
+/**
+ * An address as an indexed log topic: 32 bytes, lower case.
+ *
+ * @param {string} address
+ */
+export const topicOf = (address) => `0x${address.slice(2).toLowerCase().padStart(64, "0")}`;
+
+/** @param {bigint | number} n */
+export const hex = (n) => `0x${n.toString(16)}`;
+
 export const CREDIT_WINDOW_MS = 120_000;
 export const WAIT_MS = 7 * 24 * 60 * 60_000;
 export const EXPLORER_PAGES = 5;

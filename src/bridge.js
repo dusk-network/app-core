@@ -31,6 +31,7 @@ import {
   evmHashOf,
   groupBy,
   heightOf,
+  hex,
   inOrder,
   luxOf,
   messageOf,
@@ -41,6 +42,7 @@ import {
   queued,
   reader,
   settle,
+  topicOf,
   triage,
   uniqueByHash,
   urlOf,
@@ -119,16 +121,6 @@ const WORDS = /^0x(?:[0-9a-fA-F]{64})+$/;
 // ---------------------------------------------------------------------------
 // Values
 // ---------------------------------------------------------------------------
-
-/**
- * An address as an indexed log topic: 32 bytes, lower case.
- *
- * @param {string} address
- */
-const topicOf = (address) => `0x${address.slice(2).toLowerCase().padStart(64, "0")}`;
-
-/** @param {bigint} n */
-const hex = (n) => `0x${n.toString(16)}`;
 
 /**
  * How far a transfer's history is read, as a result gave it; null for
@@ -928,6 +920,14 @@ function transferFacts(raw) {
 
 /** @typedef {NonNullable<ReturnType<typeof transferFacts>>} TransferFacts */
 
+/** @param {ReadonlyArray<string>} hashes @param {{ requests: number }} counter */
+function* batches(hashes, counter) {
+  for (let i = 0; i < hashes.length; i += DETAILS_BATCH) {
+    counter.requests += 1;
+    yield hashes.slice(i, i + DETAILS_BATCH);
+  }
+}
+
 /**
  * Transactions as `transferFacts` reads them, by hash, a batch per request:
  * those the archive has.
@@ -940,13 +940,8 @@ function transferFacts(raw) {
 async function transfersOf(archive, hashes, counter) {
   /** @type {Map<string, TransferFacts>} */
   const out = new Map();
-  const list = [...new Set(hashes)];
 
-  for (let i = 0; i < list.length; i += DETAILS_BATCH) {
-    const batch = list.slice(i, i + DETAILS_BATCH);
-
-    counter.requests += 1;
-
+  for (const batch of batches([...new Set(hashes)], counter)) {
     const data = await archive.query(`query { ${batch.map((hash, j) => `x${j}: tx(hash: "${hash}") { blockHeight blockTimestamp err tx { memo json } }`).join(" ")} }`);
 
     batch.forEach((hash, j) => {
@@ -969,13 +964,8 @@ async function transfersOf(archive, hashes, counter) {
 async function detailsOf(archive, hashes, counter) {
   /** @type {Map<string, any>} */
   const out = new Map();
-  const list = [...new Set(hashes)];
 
-  for (let i = 0; i < list.length; i += DETAILS_BATCH) {
-    const batch = list.slice(i, i + DETAILS_BATCH);
-
-    counter.requests += 1;
-
+  for (const batch of batches([...new Set(hashes)], counter)) {
     for (const [hash, found] of await fetchTxDetails(archive, batch)) out.set(hash, found);
   }
 
@@ -1075,11 +1065,7 @@ async function depositCalls(archive, net, hashes, cache, counter) {
     else missing.push(hash);
   }
 
-  for (let i = 0; i < missing.length; i += DETAILS_BATCH) {
-    const batch = missing.slice(i, i + DETAILS_BATCH);
-
-    counter.requests += 1;
-
+  for (const batch of batches(missing, counter)) {
     const data = await archive.query(`query { pair: lastBlockPair { json } ${batch.map((hash, j) => `t${j}: tx(hash: "${hash}") { blockHeight blockTimestamp err tx { callData { contractId fnName data } } }`).join(" ")} }`);
     const finalized = Number(data?.pair?.json?.last_finalized_block?.[0]);
 

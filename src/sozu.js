@@ -977,9 +977,6 @@ function factOf(raw, row) {
   return null;
 }
 
-/** @param {SozuFact} fact */
-const keptOf = (fact) => JSON.stringify({ ...fact, amount: `${fact.amount}`, fee: `${fact.fee}`, pool: { stake: `${fact.pool.stake}`, supply: `${fact.pool.supply}` }, stDusk: `${fact.stDusk}` });
-
 /**
  * @param {string | null | undefined} text
  * @returns {SozuFact | null}
@@ -1044,7 +1041,7 @@ export async function sozuFacts({ account, archive, cache, rows }) {
       if (!fact) continue;
 
       facts.set(row.hash, fact);
-      cache?.set(`${CACHE_KEY}${row.hash}`, keptOf(fact));
+      cache?.set(`${CACHE_KEY}${row.hash}`, keptText(fact));
     }
   }
 
@@ -1112,11 +1109,14 @@ function pointOf(list, restake, pool) {
 const grownBy = (a, b) => (a.supply > 0n && b.stake > 0n ? Number((a.stake * b.supply * GROWTH_SCALE) / (a.supply * b.stake) - GROWTH_SCALE) / Number(GROWTH_SCALE) : null);
 
 /**
- * What's kept of a growth or a point, as text: its bigints in digits.
+ * Cached facts, growth and points, as text: its bigints in digits.
  *
- * @param {SozuGrowth | SozuPoint} read
+ * @param {unknown} read
  */
 const keptText = (read) => JSON.stringify(read, (_, value) => (typeof value === "bigint" ? `${value}` : value));
+
+/** @param {any} point */
+const pointOfRecord = ({ at, height, stake, supply }) => ({ at: Number(at), height: Number(height), stake: BigInt(stake), supply: BigInt(supply) });
 
 /**
  * @param {string | null | undefined} text
@@ -1125,10 +1125,8 @@ const keptText = (read) => JSON.stringify(read, (_, value) => (typeof value === 
 function growthRead(text) {
   try {
     const { growth, readAt } = JSON.parse(String(text));
-    /** @param {any} point */
-    const point = (point) => ({ at: Number(point.at), height: Number(point.height), stake: BigInt(point.stake), supply: BigInt(point.supply) });
 
-    return { growth: { days: Number(growth.days), from: point(growth.from), rate: Number(growth.rate), to: point(growth.to) }, readAt: Number(readAt) };
+    return { growth: { days: Number(growth.days), from: pointOfRecord(growth.from), rate: Number(growth.rate), to: pointOfRecord(growth.to) }, readAt: Number(readAt) };
   } catch {
     return null;
   }
@@ -1174,9 +1172,9 @@ export async function sozuGrowth({ archive, cache, days = GROWTH_DAYS, maxAgeMs 
     const growth = await answer;
 
     // Kept where this caller's status agrees with it, or it has none to say.
-    if (growth && ofCaller(growth)) cache?.set(key, JSON.stringify({ growth: JSON.parse(keptText(growth)), readAt: now }));
-
-    return ofCaller(growth);
+    const accepted = ofCaller(growth);
+    if (accepted) cache?.set(key, keptText({ growth, readAt: now }));
+    return accepted;
   } finally {
     reads?.delete(key);
   }
@@ -1327,9 +1325,7 @@ async function heightNear(archive, at, anchors) {
  */
 function pointRead(text) {
   try {
-    const { at, height, stake, supply } = JSON.parse(String(text));
-
-    return { at: Number(at), height: Number(height), stake: BigInt(stake), supply: BigInt(supply) };
+    return pointOfRecord(JSON.parse(String(text)));
   } catch {
     return null;
   }
@@ -1520,7 +1516,7 @@ export async function nativeRewards({ archive, cache, days = GROWTH_DAYS, maxAge
       reads?.delete(reading);
     }
 
-    if (measure) cache?.set(key, JSON.stringify({ measure: { ...measure, perBlock: `${measure.perBlock}` }, readAt: now }));
+    if (measure) cache?.set(key, keptText({ measure, readAt: now }));
   }
 
   if (!measure || !Array.isArray(provisioners)) return null;
@@ -1633,15 +1629,18 @@ export function sozuYear({ amount, growth, nativeRate, status }) {
  * counted only while eligible, it made the rate jump by points at an epoch's
  * start, from one minute to the next.
  *
- * @param {ReadonlyArray<{ amount?: unknown }>} provisioners
+ * @param {ReadonlyArray<{ amount?: unknown, eligibility?: unknown }>} provisioners
+ * @param {bigint} [tip] Restrict the sum to eligible stake when estimating consensus rewards.
  */
-function stakedNow(provisioners) {
+function stakedNow(provisioners, tip) {
   let staked = 0n;
 
   for (const provisioner of provisioners) {
     const stake = typeof provisioner?.amount === "number" ? BigInt(Math.trunc(provisioner.amount)) : luxOf(provisioner?.amount);
 
-    if (stake !== null && stake >= MINIMUM_STAKE_LUX) staked += stake;
+    if (stake === null || stake < MINIMUM_STAKE_LUX) continue;
+    const eligible = tip === undefined ? null : luxOf(provisioner?.eligibility);
+    if (tip === undefined || (eligible !== null && eligible <= tip)) staked += stake;
   }
 
   return staked;
@@ -1656,16 +1655,7 @@ function stakedNow(provisioners) {
  * @param {number} native
  */
 function working(provisioners, tipHeight, native) {
-  const tip = BigInt(tipHeight);
-  let staked = 0n;
-
-  for (const provisioner of provisioners) {
-    const stake = typeof provisioner?.amount === "number" ? BigInt(Math.trunc(provisioner.amount)) : luxOf(provisioner?.amount);
-    const eligibility = luxOf(provisioner?.eligibility);
-
-    if (stake !== null && stake >= MINIMUM_STAKE_LUX && eligibility !== null && eligibility <= tip) staked += stake;
-  }
-
+  const staked = stakedNow(provisioners, BigInt(tipHeight));
   return { perBlock: (Number(staked) * native) / BLOCKS_PER_YEAR / Number(LUX_PER_DUSK), staked };
 }
 

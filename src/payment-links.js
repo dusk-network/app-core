@@ -548,15 +548,6 @@ function withinSpaces(text) {
 }
 
 /**
- * A link read from what was pasted, with the link as it's written there.
- *
- * @param {LinkRead | null} read
- * @param {string} text
- * @returns {PastedLinkRead | null}
- */
-const readFrom = (read, text) => read && { ...read, text };
-
-/**
  * What pasted text refused for `problem` fills in: nothing, from no link.
  *
  * @param {string} problem
@@ -564,30 +555,6 @@ const readFrom = (read, text) => read && { ...read, text };
  * @returns {PastedLinkRead}
  */
 const pasteRefused = (problem, reason) => ({ chainId: "", link: null, network: "", problem, reason, text: "" });
-
-/**
- * Pasted text's one payment link, its last word, as it's written there, and
- * the words before it; why it's refused, with two links or more, or with
- * words after its one, which a space or a line break of any kind parts from
- * it, as a chat parts them; null for none.
- *
- * @param {unknown} input
- * @param {{ walletUrl?: string }} options
- * @returns {{ before: string, link: string } | { refused: PastedLinkRead } | null}
- */
-function pastedParts(input, { walletUrl }) {
-  const pasted = textOf(input);
-  const words = pasted.split(SPACES).filter(Boolean);
-  const links = words.filter((word) => !NO_LINK.test(word) && readPaymentLink(word, { walletUrl }));
-
-  // Two links, wherever they are: read whole, one would carry the other in its memo.
-  if (links.length > 1) return { refused: pasteRefused(LINK_SEVERAL, "several-links") };
-  if (!links.length) return null;
-  // A link ends at a space: what's after it may be part of it, or words that aren't, never its memo's or its network's.
-  if (words[words.length - 1] !== links[0]) return { refused: pasteRefused(LINK_UNCLEAR, "words-after") };
-
-  return { before: pasted.slice(0, pasted.lastIndexOf(links[0])), link: links[0] };
-}
 
 /**
  * Text without "Pay here:" at its end, as a shared request has it before its
@@ -1856,48 +1823,41 @@ function namesDiffer(said, link, owners) {
   return null;
 }
 
-/**
- * The link pasted text's words are checked against: the one it fills in, or
- * one for another network, which the wallet of that network would; null for
- * one the link alone refuses.
- *
- * @param {LinkRead | null} read
- * @param {string} text The link
- * @param {string | undefined} walletUrl
- */
-const linkSaid = (read, text, walletUrl) => read?.link ?? (read?.reason === "other-network" ? parsePaymentLink(text, { walletUrl }) : null);
-
 // How long the words before a link may be: far longer than any message the wallets write, a memo's 512 bytes
 // shown as their codes among it. Longer words aren't read, and agree with no link.
 const MAX_MESSAGE = 8192;
 
 /**
- * What pasted text's words before its link say, as `messageSays` reads them
- * against the link they're checked against (`linkSaid`), or why they don't
- * agree with it: words longer than any message the wallets write
- * (`MAX_MESSAGE`) agree with no link; undefined for text with no link to
- * check, or no words before it.
- *
- * @param {{ before: string, link: string }} parts
- * @param {LinkRead | null} read
+ * Read each candidate once. Ignore a bare "DUSK:" after an amount, and
+ * reject a second link before checking whether words follow the first.
+ * @param {unknown} input
  * @param {{ network?: unknown, walletUrl?: string }} options
- * @returns {({ link: PaymentLink } & ({ said: Said } | { why: Why })) | undefined}
+ * @returns {{ read: PastedLinkRead | null, link?: PaymentLink, said?: Said }}
  */
-function pastedSays(parts, read, { network, walletUrl }) {
-  const link = linkSaid(read, parts.link, walletUrl);
+function pastedSays(input, { network, walletUrl }) {
+  const pasted = textOf(input);
+  const words = pasted.split(SPACES).filter(Boolean);
+  let read = null;
+  for (const text of words) {
+    if (NO_LINK.test(text)) continue;
+    const candidate = readPaymentLink(text, { network, walletUrl });
+    if (!candidate) continue;
+    if (read) return { read: pasteRefused(LINK_SEVERAL, "several-links") };
+    read = { ...candidate, text };
+  }
+  if (!read) return { read };
+  if (words.at(-1) !== read.text) return { read: pasteRefused(LINK_UNCLEAR, "words-after") };
 
-  if (!link || !parts.before) return undefined;
-
-  return { link, ...(parts.before.length > MAX_MESSAGE ? { why: OTHER } : messageSays(parts.before, link, link.chainId || chainIdOf(network))) };
+  // Even a link for a different network must agree with the surrounding
+  // words. Other refusals stand on their own.
+  const link = read.link ?? (read.reason === "other-network" ? parsePaymentLink(read.text, { walletUrl }) : null);
+  const before = pasted.slice(0, pasted.lastIndexOf(read.text));
+  if (!link || !before) return { read };
+  const says = before.length > MAX_MESSAGE ? { why: OTHER } : messageSays(before, link, link.chainId || chainIdOf(network));
+  return "why" in says ? { read: refusedFor(says.why) } : { read, link, said: says.said };
 }
 
-/**
- * What pasted text refused as a message whose words say what its link
- * doesn't fills in: nothing, from no link, saying what (`Why`).
- *
- * @param {Why} why
- * @returns {PastedLinkRead}
- */
+/** @param {Why} why @returns {PastedLinkRead} */
 const refusedFor = ({ words, ...disagrees }) => ({ ...pasteRefused(words, "disagrees"), disagrees });
 
 /**
@@ -1906,18 +1866,9 @@ const refusedFor = ({ words, ...disagrees }) => ({ ...pasteRefused(words, "disag
  * @returns {PastedLinkRead | null}
  */
 export function readPastedLink(input, { network, owners, walletUrl } = {}) {
-  const parts = pastedParts(input, { walletUrl });
-
-  if (!parts || "refused" in parts) return parts?.refused ?? null;
-
-  const read = readPaymentLink(parts.link, { network, walletUrl });
-  // What the link alone refuses, it refuses as the link alone says it; one that can be paid, here or on its own
-  // network's wallet, only where the words before it state no other amount, network, .dusk name or address, and a
-  // request's line among them is the wallet's own for it.
-  const says = pastedSays(parts, read, { network, walletUrl });
-  const why = !says ? null : "why" in says ? says.why : namesDiffer(says.said, says.link, owners);
-
-  return why ? refusedFor(why) : readFrom(read, parts.link);
+  const { read, link, said } = pastedSays(input, { network, walletUrl });
+  const why = link && said && namesDiffer(said, link, owners);
+  return why ? refusedFor(why) : read;
 }
 
 /**
@@ -1926,17 +1877,12 @@ export function readPastedLink(input, { network, owners, walletUrl } = {}) {
  * @returns {string[]}
  */
 export function pastedDuskNames(input, { network, walletUrl } = {}) {
-  const parts = pastedParts(input, { walletUrl });
+  const { link, said } = pastedSays(input, { network, walletUrl });
+  if (!link || !said) return [];
 
-  if (!parts || "refused" in parts) return [];
-
-  const says = pastedSays(parts, readPaymentLink(parts.link, { network, walletUrl }), { network, walletUrl });
-
-  if (!says || "why" in says) return [];
-
-  const readings = says.said.flat();
+  const readings = said.flat();
   // And the .dusk name the link pays, where they give an address: whose the name is says whether that's its.
-  const paid = DUSK_NAME.test(says.link.to) && readings.some(({ addresses }) => addresses.length > 0) ? [says.link.to.toLowerCase()] : [];
+  const paid = DUSK_NAME.test(link.to) && readings.some(({ addresses }) => addresses.length > 0) ? [link.to.toLowerCase()] : [];
 
   return [...new Set([...readings.flatMap(({ dusk }) => dusk), ...paid])];
 }

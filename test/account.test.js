@@ -204,12 +204,15 @@ describe("Phoenix public keys", () => {
     // v of EIGHT_TORSION[0] in dusk-jubjub 0.16.0.
     const eight = 0x4958bdb21966982e16a13035ad4d72669106ee90f384a4a1ff0d2068eff496ddn;
     const a = BigInt(`0x${hex(key.slice(0, 32).reverse())}`);
+    // v = 18 is in the prime-order subgroup. Its non-canonical encoding
+    // q + 18 would pass if a decoder reduced field elements on input.
+    assert.equal(isAddress(encodeBase58([18, ...new Uint8Array(31), ...key.slice(32)])), true);
     const invalid = [
       1n, q - 1n, // identity and order two
       1n | sign, (q - 1n) | sign, // ZIP-216 negative zero
       0n, sign, eight, eight | sign, q - eight, (q - eight) | sign, // orders four and eight
       (q - (a % sign)) | ((a & sign) ^ sign), // A + (0,-1) = (-u,-v)
-      q, q + 1n, sign - 1n, 2n, 2n | sign, // field overflow and nonsquare u²
+      q, q + 1n, q + 18n, sign - 1n, 2n, 2n | sign, // field overflow and nonsquare u²
     ];
     for (const v of invalid) {
       const bad = bytes(v.toString(16).padStart(64, "0")).reverse();

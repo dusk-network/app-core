@@ -27,7 +27,7 @@ import { accountToRawKey, isEvmAddress, rawKeyToAccount } from "./account.js";
 import { RAW_KEY_BYTES } from "./bls.js";
 import { aboutTime, durationWords, formatEvmAddress } from "./format.js";
 import { U32_MAX, U64_MAX, WEI_PER_LUX, wholeOf } from "./values.js";
-import { EVM_ADDRESS, fromHex, toHex } from "./hex.js";
+import { EVM_ADDRESS, archivedVec, fromHex, toHex } from "./hex.js";
 import { keccak256 } from "./keccak.js";
 import { networkOf } from "./network.js";
 
@@ -365,19 +365,6 @@ function bytesOf(value) {
  * @param {number} at
  * @param {number} length
  */
-function uintLe(bytes, at, length) {
-  let out = 0n;
-
-  for (let i = length - 1; i >= 0; i--) out = (out << 8n) | BigInt(bytes[at + i]);
-
-  return out;
-}
-
-/**
- * @param {Uint8Array} bytes
- * @param {number} at
- * @param {number} length
- */
 function uintBe(bytes, at, length) {
   let out = 0n;
 
@@ -387,31 +374,12 @@ function uintBe(bytes, at, length) {
 }
 
 /**
- * An archived Vec<T> at `at`: a relative pointer and a length. Its items
- * must lie before `end` (the root), where the serializer put them.
- *
- * @param {Uint8Array} bytes
- * @param {number} at
- * @param {number} end
- * @param {number} [itemSize]
- */
-function vecAt(bytes, at, end, itemSize = 1) {
-  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-  const start = at + view.getInt32(at, true);
-  const length = view.getUint32(at + 4, true);
-
-  if (start < 0 || start + length * itemSize > end) fail();
-
-  return { length, start };
-}
-
-/**
  * @param {Uint8Array} bytes
  * @param {number} at
  * @param {number} end
  */
 function bytesAt(bytes, at, end) {
-  const { length, start } = vecAt(bytes, at, end);
+  const { length, start } = archivedVec(bytes, at, end) ?? fail();
 
   return bytes.subarray(start, start + length);
 }
@@ -658,11 +626,12 @@ function decodeDeposit(args) {
 
   if (root < 0 || root % 8 !== 0) fail();
 
+  const view = new DataView(args.buffer, args.byteOffset + root, DEPOSIT_ROOT);
   return {
-    amountLux: uintLe(args, root, 8),
-    extraDataBytes: vecAt(args, root + 32, root).length,
+    amountLux: view.getBigUint64(0, true),
+    extraDataBytes: (archivedVec(args, root + 32, root) ?? fail()).length,
     kind: "deposit",
-    minGasLimit: Number(uintLe(args, root + 28, 4)),
+    minGasLimit: view.getUint32(28, true),
     recipient: checksummed(args.subarray(root + 8, root + 28)),
   };
 }
@@ -678,9 +647,9 @@ function decodeProve(args, route) {
   if (root < 0 || root % 4 !== 0) fail();
 
   // The proof's nodes: each a Vec<u8> before the root.
-  const proof = vecAt(args, root + PROOF_NODES_AT, root, 8);
+  const proof = archivedVec(args, root + PROOF_NODES_AT, root, 8) ?? fail();
 
-  for (let i = 0; i < proof.length; i++) vecAt(args, proof.start + 8 * i, root);
+  for (let i = 0; i < proof.length; i++) if (!archivedVec(args, proof.start + 8 * i, root)) fail();
 
   return {
     kind: "prove",

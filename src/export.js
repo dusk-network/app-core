@@ -1065,9 +1065,8 @@ export async function rewardsByYear({ archive, cache, complete = true, facts, no
   const grown = new Map();
   /** @param {number} year */
   const grownIn = (year) => {
-    const parts = grown.get(year);
-
-    return parts === undefined ? [] : parts;
+    if (!grown.has(year)) grown.set(year, []);
+    return grown.get(year) ?? null;
   };
   const last = moves.at(-1);
 
@@ -1105,25 +1104,22 @@ export async function rewardsByYear({ archive, cache, complete = true, facts, no
     for (let i = 0; i + 1 < marks.length; i += 1) {
       const [from, to] = [marks[i], marks[i + 1]];
       const [then, after] = [pools[i], pools[i + 1]];
+      if (from.held === 0n) continue;
       const year = yearAt(from.at);
-      const parts = grownIn(year);
-
-      if (from.held === 0n || parts === null) continue;
 
       // Each part at its end's price: a year's own last moment, where a new year ends it.
-      grown.set(year, then && after ? [...parts, { at: to.yearEnd ? to.at - 1 : to.at, fine: fineWorth(from.held, after) - fineWorth(from.held, then) }] : null);
+      if (then && after) grownIn(year)?.push({ at: to.yearEnd ? to.at - 1 : to.at, fine: fineWorth(from.held, after) - fineWorth(from.held, then) });
+      else grown.set(year, null);
     }
 
     // Each stake's deposit fee off its year's, at its own moment: grown while held is what the stDUSK grew beyond what it
     // cost, its deposit fees among it, as taken out by unstaking is, so what that took out is part of it, a loss too.
-    for (const fee of fees) {
-      const year = yearAt(fee.at);
-      const parts = grownIn(year);
+    for (const fee of fees) grownIn(yearAt(fee.at))?.push(fee);
 
-      if (parts !== null) grown.set(year, [...parts, fee].sort((a, b) => a.at - b.at));
+    for (const [year, parts] of grown) {
+      parts?.sort((a, b) => a.at - b.at);
+      if (!years.has(year)) years.set(year, { claimed: [], reading: 0, sozu: [] });
     }
-
-    for (const year of grown.keys()) if (!years.has(year)) years.set(year, { claimed: [], reading: 0, sozu: [] });
   }
 
   /**
