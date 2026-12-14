@@ -39,17 +39,21 @@ describe("deposits to DuskEVM, on its RPC", () => {
   const credit = (n, block, from = FROM) => bridgeFinalized({ block, from, hash: evmHash(n), to: RECIPIENT, wei: TENTH * DUSK });
   const asDeposit = (/** @type {number} */ seconds) => details(seconds, { deposit: { amountLux: TENTH, to: RECIPIENT } });
 
-  it("one polled alone takes its own credit: an equal earlier one that arrived comes back from the history as paid", async () => {
-    const node = fakeArchive({
+  /** @param {number | null} first @param {number} second */
+  const equalDeposits = (first, second) =>
+    fakeArchive({
       accounts: {
         [SENDER]: {
           receiver: [],
           sender: [depositEntry({ hash: dusk("d1"), height: 4_990, sender: SENDER, value: TENTH }), depositEntry({ hash: dusk("d2"), height: 5_000, sender: SENDER, value: TENTH })],
         },
       },
-      details: { [dusk("d1")]: asDeposit(1_792_980_100), [dusk("d2")]: asDeposit(1_792_980_200) },
+      details: { ...(first === null ? {} : { [dusk("d1")]: asDeposit(first) }), [dusk("d2")]: asDeposit(second) },
       finalized: 10_000,
     });
+
+  it("one polled alone takes its own credit: an equal earlier one that arrived comes back from the history as paid", async () => {
+    const node = equalDeposits(1_792_980_100, 1_792_980_200);
     const chain = fakeChain({ head: 2_000, logs: [credit(1, 1_500)] });
     const d1 = sent("d1", second(100), { height: 4_990 });
     const d2 = sent("d2", second(200));
@@ -73,16 +77,7 @@ describe("deposits to DuskEVM, on its RPC", () => {
   });
 
   it("one polled beside equal ones of its sender the app no longer looks for, or has no time for, leaves them their credits", async () => {
-    const node = fakeArchive({
-      accounts: {
-        [SENDER]: {
-          receiver: [],
-          sender: [depositEntry({ hash: dusk("d1"), height: 4_990, sender: SENDER, value: TENTH }), depositEntry({ hash: dusk("d2"), height: 5_000, sender: SENDER, value: TENTH })],
-        },
-      },
-      details: { [dusk("d1")]: asDeposit(1_792_980_100), [dusk("d2")]: asDeposit(1_792_981_200) },
-      finalized: 10_000,
-    });
+    const node = equalDeposits(1_792_980_100, 1_792_981_200);
     // The earlier one's credit, shortly before the later one was sent.
     const chain = fakeChain({ head: 2_150, logs: [credit(1, 1_110)] });
 
@@ -121,16 +116,7 @@ describe("deposits to DuskEVM, on its RPC", () => {
   });
 
   it("read back from the history, one no longer looked for keeps the block the app gave it its credit can't be before (#21)", async () => {
-    const node = fakeArchive({
-      accounts: {
-        [SENDER]: {
-          receiver: [],
-          sender: [depositEntry({ hash: dusk("d1"), height: 4_990, sender: SENDER, value: TENTH }), depositEntry({ hash: dusk("d2"), height: 5_000, sender: SENDER, value: TENTH })],
-        },
-      },
-      details: { [dusk("d1")]: asDeposit(1_792_981_000), [dusk("d2")]: asDeposit(1_792_981_200) },
-      finalized: 10_000,
-    });
+    const node = equalDeposits(1_792_981_000, 1_792_981_200);
     // A credit from before the head the app read before sending the older one, though within the clock's slack of it; then its own.
     const chain = fakeChain({ head: 2_150, logs: [credit(4, 950), credit(1, 1_100)] });
 
@@ -174,16 +160,7 @@ describe("deposits to DuskEVM, on its RPC", () => {
 
   it("is unsure while an earlier deposit of its sender that could be equal can't be read", async () => {
     // The sender's history lists an earlier deposit of its amount whose details the archive doesn't give.
-    const node = fakeArchive({
-      accounts: {
-        [SENDER]: {
-          receiver: [],
-          sender: [depositEntry({ hash: dusk("d1"), height: 4_990, sender: SENDER, value: TENTH }), depositEntry({ hash: dusk("d2"), height: 5_000, sender: SENDER, value: TENTH })],
-        },
-      },
-      details: { [dusk("d2")]: asDeposit(1_792_980_200) },
-      finalized: 10_000,
-    });
+    const node = equalDeposits(null, 1_792_980_200);
     // The earlier one's credit.
     const chain = fakeChain({ head: 2_000, logs: [credit(1, 1_500)] });
     const { arrivals } = await depositArrivals({ archive: node.archiveClient(), deposits: [sent("d2", second(200))], fetch: chain.fetch, network: 2, now: second(2_000), via: "rpc" });

@@ -1088,9 +1088,7 @@ describe("staking rewards by calendar year", () => {
     assert.deepEqual(year, { claimed: { lux: claimedThird, unpriced: 1, worth: "0.00000000" }, reading: 0, sozu: { lux: 0n, unpriced: 0, worth: "0.00000000" }, sozuGrown: { lux: 0n, unpriced: 0, worth: "0.00000000" }, year: 2026 });
   });
 
-  it("says Lena's 2026 as her stake with Sozu grew while held, as Sozu's 'Rewards so far' says it, beside what her unstakes took out", async () => {
-    // Her 55 stakes and unstakes in November 2026, at the rates her export says, and her position read at her
-    // third run's start and end, before and after its last three.
+  function recordedSozuYear() {
     const lena = readFixture("sozu-lena-testnet.json");
     /** @param {any[]} moves */
     const rowsOf = (moves) =>
@@ -1104,6 +1102,13 @@ describe("staking rewards by calendar year", () => {
     const facts = new Map(
       lena.moves.map((/** @type {any[]} */ [, kind, dusk, stDusk, fee, rate, id]) => [id, { amount: BigInt(dusk), fee: BigInt(fee), kind, pool: { stake: BigInt(rate), supply: DUSK }, stDusk: BigInt(stDusk) }])
     );
+    return { facts, lena, rowsOf };
+  }
+
+  it("says Lena's 2026 as her stake with Sozu grew while held, as Sozu's 'Rewards so far' says it, beside what her unstakes took out", async () => {
+    // Her 55 stakes and unstakes in November 2026, at the rates her export says, and her position read at her
+    // third run's start and end, before and after its last three.
+    const { facts, lena, rowsOf } = recordedSozuYear();
     /** @param {any[]} moves @param {{ stDusk: string, balance: string }} read @param {number} now */
     const yearOf = async (moves, read, now) => {
       const rows = rowsOf(moves);
@@ -1134,18 +1139,7 @@ describe("staking rewards by calendar year", () => {
   it("keeps what Lena's year said while her unstake's facts are being read, and says they are, rather than that it couldn't be read", async () => {
     // Lena's: Stake opened 10 s after an unstake said 'couldn't be read' for both lines, as the archive didn't list
     // its event yet; two minutes on, 0.0358 and 0.0129.
-    const lena = readFixture("sozu-lena-testnet.json");
-    const rowsOf = (/** @type {any[]} */ moves) =>
-      activityRows({
-        account: B,
-        network: 2,
-        public: moves.map(([date, kind, dusk, , , , id], i) =>
-          entryOf({ blockHeight: 4_800_000 + i, contractId: lena.pool, direction: kind === "stake" ? "out" : "in", fnName: `sozu_${kind}`, hash: id, kind: "contract_call", timestamp: Date.parse(`${date.replace(" ", "T")}Z`), value: dusk })
-        ),
-      });
-    const allFacts = new Map(
-      lena.moves.map((/** @type {any[]} */ [, kind, dusk, stDusk, fee, rate, id]) => [id, { amount: BigInt(dusk), fee: BigInt(fee), kind, pool: { stake: BigInt(rate), supply: DUSK }, stDusk: BigInt(stDusk) }])
-    );
+    const { facts: allFacts, lena, rowsOf } = recordedSozuYear();
     const unstake = lena.moves.at(-1);
     const unstakeAt = Date.parse(`${unstake[0].replace(" ", "T")}Z`);
     const facts = new Map([...allFacts].filter(([id]) => id !== unstake[6]));

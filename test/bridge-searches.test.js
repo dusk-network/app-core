@@ -131,18 +131,23 @@ describe("transfers out to BNB Smart Chain, on an RPC whose answers may hold no 
     }
   });
 
-  it("each arrive with its own payout when equal and paid windows apart, first asked about a day later", async () => {
-    // Sent an hour apart, paid ten hours after each: the later payout could be the earlier transfer's while that one's isn't read.
+  /** @param {bigint} gap @param {number} height */
+  function servicePair(gap, height) {
     const pair = [
       { block: H0, byte: "c1", height: 4_000_000 },
-      { block: H0 + 8_000n, byte: "c2", height: 4_000_360 },
+      { block: H0 + gap, byte: "c2", height },
     ];
-    const node = fakeArchive({
+    return fakeArchive({
       accounts: { [TO_BSC.account]: { receiver: pair.map(({ byte, height }) => moonlight({ hash: dusk(byte), height, memo: R1, receiver: TO_BSC.account, sender: SENDER, value: 2n * DUSK })), sender: [] } },
       details: {},
       finalized: 10_000_000,
       transactions: Object.fromEntries(pair.map(({ block, byte, height }) => [dusk(byte), transferTx({ height, memo: R1, receiver: TO_BSC.account, seconds: timeAt(block), sender: SENDER, value: 2n * DUSK })])),
     }).archiveClient();
+  }
+
+  it("each arrive with its own payout when equal and paid windows apart, first asked about a day later", async () => {
+    // Sent an hour apart, paid ten hours after each: the later payout could be the earlier transfer's while that one's isn't read.
+    const node = servicePair(8_000n, 4_000_360);
     const paidOut = [
       [H0 + 80_000n, "0d"],
       [H0 + 88_000n, "0e"],
@@ -208,16 +213,7 @@ describe("transfers out to BNB Smart Chain, on an RPC whose answers may hold no 
 
       it(`each arrive with its own payout with ${how}`, async () => {
         // An equal pair an hour apart, paid windows apart.
-        const pair = [
-          { block: H0, byte: "c1", height: 4_000_000 },
-          { block: H0 + 1_000n, byte: "c2", height: 4_000_045 },
-        ];
-        const node = fakeArchive({
-          accounts: { [TO_BSC.account]: { receiver: pair.map(({ byte, height }) => moonlight({ hash: dusk(byte), height, memo: R1, receiver: TO_BSC.account, sender: SENDER, value: 2n * DUSK })), sender: [] } },
-          details: {},
-          finalized: 10_000_000,
-          transactions: Object.fromEntries(pair.map(({ block, byte, height }) => [dusk(byte), transferTx({ height, memo: R1, receiver: TO_BSC.account, seconds: timeAt(block), sender: SENDER, value: 2n * DUSK })])),
-        }).archiveClient();
+        const node = servicePair(1_000n, 4_000_045);
         const paidOut = () =>
           /** @type {const} */ ([
             [H0 + 2_000n, "0d"],
