@@ -1563,7 +1563,7 @@ async function onRpc(read, live, { archive, blockTimes, bridge, cache, list, max
 
       for (const [hash, arrival] of found) results.set(hash, withHistory(hash, arrival, given, states));
     } catch (error) {
-      for (const item of given) results.set(item.hash, withHistory(item.hash, { error: messageOf(error), reason: "error", state: "unknown" }, given, states));
+      for (const item of given) results.set(item.hash, withHistory(item.hash, failed(error), given, states));
     }
   }
 }
@@ -1891,7 +1891,7 @@ export async function migrationPayouts({ network, migrations, entries, archive, 
         return known?.success === false ? [] : [{ ...payout, at: msOf(known?.timestamp) }];
       });
     } catch (error) {
-      for (const item of asked) results.set(item.hash, { error: messageOf(error), reason: "error", state: "unknown" });
+      for (const item of asked) results.set(item.hash, failed(error));
       candidates = [];
     }
   }

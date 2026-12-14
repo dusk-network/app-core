@@ -308,7 +308,8 @@ it("posts raw bytes under the node path and preserves contract refusals", async 
     const chunks = [];
     for await (const chunk of request) chunks.push(chunk);
     calls.push([request.method, request.url, request.headers["content-type"], request.headers.accept, Buffer.concat(chunks).toString("hex")]);
-    if (calls.length === 1) response.end(Uint8Array.of(255, 0, 128));
+    if (calls.length === 1) response.writeHead(503).end("Busy");
+    else if (calls.length === 2) response.end(Uint8Array.of(255, 0, 128));
     else response.writeHead(400).end("Pool paused");
   });
   server.listen(0, "127.0.0.1");
@@ -318,7 +319,9 @@ it("posts raw bytes under the node path and preserves contract refusals", async 
   const input = { nodeUrl, contractId: "0x" + "AB".repeat(32), fnName: "balance_of", args: Uint8Array.of(0, 255, 1) };
   assert.deepEqual(await readContract(input), Uint8Array.of(255, 0, 128));
   await assert.rejects(readContract(input), { message: "Pool paused" });
-  await assert.rejects(readContract({ ...input, fnName: "../another" }), TypeError);
+  for (const bad of [{ fnName: "../another" }, { fnName: null }, { contractId: "ab" }, { nodeUrl: "file:///node" }]) {
+    await assert.rejects(readContract({ ...input, ...bad }), TypeError);
+  }
   const post = ["POST", `/rusk/on/contracts:${"ab".repeat(32)}/balance_of`, "application/octet-stream", "application/octet-stream", "00ff01"];
-  assert.deepEqual(calls, [post, post]);
+  assert.deepEqual(calls, [post, post, post]);
 });

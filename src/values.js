@@ -22,3 +22,24 @@ export function wholeOf(value, what) {
   }
   throw new TypeError(`${what} is a whole number`);
 }
+
+/** A positive count or pool balance, with zero for missing or invalid values.
+ * @param {unknown} value
+ */
+export function positiveBigInt(value) {
+  try {
+    const n = BigInt(/** @type {bigint | string | number} */ (value ?? 0));
+    return n > 0n ? n : 0n;
+  } catch {
+    return 0n;
+  }
+}
+
+/** @param {unknown} err A transaction error from the archive. */
+export const errorText = (err) => (err == null ? "" : typeof err === "string" ? err : JSON.stringify(err));
+
+/** @param {unknown} error */
+export const messageOf = (error) => String(/** @type {any} */ (error)?.message ?? error ?? "");
+
+/** @param {unknown} value */
+export const msOf = (value) => (typeof value === "number" && Number.isFinite(value) && value > 0 ? value : null);

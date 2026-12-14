@@ -27,7 +27,7 @@ import { accountToRawKey, isEvmAddress, rawKeyToAccount } from "./account.js";
 import { RAW_KEY_BYTES } from "./bls.js";
 import { aboutTime, durationWords, formatEvmAddress } from "./format.js";
 import { U32_MAX, U64_MAX, WEI_PER_LUX, wholeOf } from "./values.js";
-import { EVM_ADDRESS, archivedVec, fromHex, toHex } from "./hex.js";
+import { EVM_ADDRESS, archivedVec, contractIdOf as normalizedId, fromHex, toHex } from "./hex.js";
 import { keccak256 } from "./keccak.js";
 import { networkOf } from "./network.js";
 
@@ -280,11 +280,7 @@ export function duskEvmContracts(net) {
  * @param {unknown} id
  * @returns {string | null}
  */
-const contractIdOf = (id) => {
-  const hex = typeof id === "string" ? id.trim().toLowerCase().replace(/^0x/, "") : "";
-
-  return /^[0-9a-f]{64}$/.test(hex) ? hex : null;
-};
+const contractIdOf = (id) => normalizedId(typeof id === "string" ? id.trim() : null);
 
 /**
  * @param {NetworkRef} net

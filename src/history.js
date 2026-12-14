@@ -7,9 +7,9 @@
  * @module
  */
 
-import { decodeUtf8 } from "./hex.js";
+import { HEX_32 as HASH, contractIdOf, decodeUtf8 } from "./hex.js";
 import { resolveNetwork } from "./network.js";
-import { u64, WEI_PER_LUX } from "./values.js";
+import { WEI_PER_LUX, errorText, messageOf, u64 } from "./values.js";
 import { networks, routeForAccount } from "@dusk-network/networks";
 import { isAccount } from "./account.js";
 import { decodeBridgeCall, isBridgeContract } from "./duskevm.js";
@@ -64,7 +64,6 @@ const RETRY_MS = 250;
 // What a node without the archive answers: its GraphQL has no history fields.
 const NO_ARCHIVE = /Unknown field\W+(?:moonlightHistory|contractEvents)\b/i;
 const MAX_WINDOW = 2 ** 40;
-const HASH = /^[0-9a-f]{64}$/;
 
 // ---------------------------------------------------------------------------
 // Values
@@ -179,10 +178,19 @@ export function historyArchiveUrl({ nodeUrl, archiveUrl, chainIdOf = listedChain
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /**
- * @param {unknown} error
- * @returns {string}
+ * Retry only explicit transient HTTP responses. The exchange retains its own
+ * timeout and response decoding, including GraphQL errors on HTTP failures.
+ * @template {{ ok: boolean, status: number }} T
+ * @param {() => Promise<T>} request
  */
-const messageOf = (error) => String(/** @type {any} */ (error)?.message ?? error ?? "");
+async function retryBusy(request) {
+  let answer = await request();
+  for (let attempt = 1; attempt < ATTEMPTS && !answer.ok && RETRY_STATUSES.has(answer.status); attempt++) {
+    await sleep(RETRY_MS * 2 ** (attempt - 1));
+    answer = await request();
+  }
+  return answer;
+}
 
 /**
  * A read-only binary query. Pass a batching fetch to share one call across
@@ -191,24 +199,20 @@ const messageOf = (error) => String(/** @type {any} */ (error)?.message ?? error
  */
 export async function readContract({ nodeUrl, contractId, fnName, args, fetch = globalThis.fetch }) {
   const base = nodeUrl.trim().replace(/\/+$/, "");
-  const id = contractId.replace(/^0x/i, "").toLowerCase();
-  if (!/^https?:\/\/[^/]/i.test(base) || !HASH.test(id) || !/^[a-zA-Z_]\w*$/.test(fnName)) {
+  const id = contractIdOf(contractId);
+  if (!/^https?:\/\/[^/]/i.test(base) || !id || typeof fnName !== "string" || !/^[a-zA-Z_]\w*$/.test(fnName)) {
     throw new TypeError("Invalid contract read endpoint");
   }
 
-  for (let attempt = 1; ; attempt++) {
-    const response = await fetch(`${base}/on/contracts:${id}/${fnName}`, {
-      method: "POST",
-      headers: { "Content-Type": "application/octet-stream", Accept: "application/octet-stream" },
-      body: /** @type {BodyInit} */ (args),
-    });
-    if (response.ok) return new Uint8Array(await response.arrayBuffer());
-    if (attempt >= ATTEMPTS || !RETRY_STATUSES.has(response.status)) {
-      const refusal = await response.text().catch(() => "");
-      throw new Error(refusal || `The ${fnName} read failed with HTTP ${response.status}`);
-    }
-    await sleep(RETRY_MS * 2 ** (attempt - 1));
-  }
+  const response = await retryBusy(() => fetch(`${base}/on/contracts:${id}/${fnName}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/octet-stream", Accept: "application/octet-stream" },
+    body: /** @type {BodyInit} */ (args),
+  }));
+  if (response.ok) return new Uint8Array(await response.arrayBuffer());
+
+  const refusal = await response.text().catch(() => "");
+  throw new Error(refusal || `The ${fnName} read failed with HTTP ${response.status}`);
 }
 
 /**
@@ -271,12 +275,7 @@ export function createArchive({ url, fetch: fetchFn, query: caller, refusals, ti
    * @returns {Promise<any>}
    */
   async function post(text, ms) {
-    let answer = await exchange(text, ms);
-
-    for (let attempt = 1; attempt < ATTEMPTS && !answer.ok && RETRY_STATUSES.has(answer.status); attempt += 1) {
-      await sleep(RETRY_MS * 2 ** (attempt - 1));
-      answer = await exchange(text, ms);
-    }
+    const answer = await retryBusy(() => exchange(text, ms));
 
     /** @type {any} */
     let body;
@@ -865,13 +864,6 @@ export async function historyRange(archive, { account, from = 0, to, direction =
 // ---------------------------------------------------------------------------
 // Details
 // ---------------------------------------------------------------------------
-
-/**
- * A transaction's error as text: "" for none.
- *
- * @param {unknown} err
- */
-const errorText = (err) => (err === null || err === undefined ? "" : typeof err === "string" ? err : JSON.stringify(err));
 
 /**
  * What a call to the bridge's contracts did, as an entry keeps it; null for

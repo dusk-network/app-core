@@ -15,14 +15,16 @@ function pow(base, exponent) {
 
 // Tonelli–Shanks. Q - 1 = odd × 2^32, and 7 is a quadratic non-residue.
 const ODD = (Q - 1n) >> 32n;
-const ROOT = pow(7n, ODD);
+/** @type {bigint | undefined} */
+let rootOfUnity;
 
 /** @param {bigint} n */
 function sqrt(n) {
   if (!n) return 0n;
   let x = pow(n, (ODD + 1n) / 2n);
   let t = pow(n, ODD);
-  let root = ROOT;
+  rootOfUnity ??= pow(7n, ODD);
+  let root = rootOfUnity;
   let m = 32;
   while (t !== 1n) {
     let i = 0;

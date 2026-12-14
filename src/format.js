@@ -6,7 +6,7 @@
  * @module
  */
 
-import { EVM_ADDRESS } from "./hex.js";
+import { EVM_ADDRESS, contractIdOf } from "./hex.js";
 import { keccak256 } from "./keccak.js";
 
 const ELLIPSIS = "…";
@@ -112,7 +112,7 @@ const isEnglish = (locale) =>
  * @param {string | undefined} timeZone
  * @param {Date} at
  */
-function dayNumber(timeZone, at) {
+function calendarDay(timeZone, at) {
   const parts = dateFormat("en-GB", {
     day: "numeric",
     month: "numeric",
@@ -123,7 +123,8 @@ function dayNumber(timeZone, at) {
   const part = (type) =>
     Number(parts.find((p) => p.type === type)?.value ?? NaN);
 
-  return Date.UTC(part("year"), part("month") - 1, part("day")) / 86_400_000;
+  const year = part("year");
+  return { year, day: Date.UTC(year, part("month") - 1, part("day")) / 86_400_000 };
 }
 
 /**
@@ -157,27 +158,13 @@ export function formatTime(
   }).format(at);
   const time = `${clock} ${zoneLabel(locale, timeZone, at)}`;
 
+  let showYear = true;
   if (dateStyle === "auto") {
-    const today = dayNumber(timeZone, dateOf(now ?? Date.now()));
-    const day = dayNumber(timeZone, at);
-
-    if (day === today) return `Today, ${time}`;
-    if (day === today - 1) return `Yesterday, ${time}`;
-
-    const thisYear =
-      dateFormat("en-GB", { timeZone, year: "numeric" }).format(at) ===
-      dateFormat("en-GB", { timeZone, year: "numeric" }).format(
-        dateOf(now ?? Date.now())
-      );
-    const words = dateFormat("en-GB", {
-      day: "numeric",
-      month: "short",
-      numberingSystem,
-      timeZone,
-      ...(thisYear ? {} : { year: "numeric" }),
-    }).format(at);
-
-    return `${words}, ${time}`;
+    const today = calendarDay(timeZone, dateOf(now ?? Date.now()));
+    const given = calendarDay(timeZone, at);
+    if (given.day === today.day) return `Today, ${time}`;
+    if (given.day === today.day - 1) return `Yesterday, ${time}`;
+    showYear = given.year !== today.year;
   }
 
   const words = dateFormat("en-GB", {
@@ -185,13 +172,11 @@ export function formatTime(
     month: "short",
     numberingSystem,
     timeZone,
-    weekday: "short",
-    year: "numeric",
-  })
-    .format(at)
-    .replace(",", "");
+    weekday: dateStyle === "full" ? "short" : undefined,
+    year: showYear ? "numeric" : undefined,
+  }).format(at);
 
-  return `${words}, ${time}`;
+  return `${words.replace(",", "")}, ${time}`;
 }
 
 /**
@@ -215,9 +200,9 @@ const middle = (text, head, tail) =>
  * @returns {string}
  */
 export function formatContractId(hex, { short = false } = {}) {
-  const id = typeof hex === "string" ? hex.trim().toLowerCase().replace(/^0x/, "") : "";
+  const id = contractIdOf(typeof hex === "string" ? hex.trim() : null);
 
-  if (!/^[0-9a-f]{64}$/.test(id)) {
+  if (!id) {
     throw new TypeError("A contract ID is 32 bytes in hex");
   }
 

@@ -1,9 +1,8 @@
 /* @ts-self-types="./account.d.ts" */
 /**
- * Dusk's public accounts: the base58 of a BLS12-381 public key, compressed,
- * and the raw form a contract takes that key in. Each is checked to be a
- * key, as Dusk checks one, so DUSK isn't sent to one that could never spend
- * it.
+ * Dusk public accounts, raw BLS keys, Phoenix shielded addresses and EVM
+ * checksums. The base58 codecs handle bytes. Validate a recipient with the
+ * key checks before using it for a payment.
  *
  * @module
  */

@@ -8,7 +8,8 @@
  */
 
 import { resolveNetwork } from "./network.js";
-import { u64 as lux } from "./values.js";
+import { contractIdOf as normalizedId } from "./hex.js";
+import { msOf as timeOf, u64 as lux } from "./values.js";
 import { routeForAccount } from "@dusk-network/networks";
 import { isAccount, isEvmAddress } from "./account.js";
 import { BRIDGE_FUNCTIONS, isBridgeContract } from "./duskevm.js";
@@ -72,14 +73,6 @@ const textOf = (value) => (typeof value === "string" && value.trim() ? value : n
 const lower = (hash) => String(hash ?? "").trim().toLowerCase();
 
 /**
- * A time in milliseconds, or null.
- *
- * @param {unknown} value
- * @returns {number | null}
- */
-const timeOf = (value) => (typeof value === "number" && Number.isFinite(value) && value > 0 ? value : null);
-
-/**
  * A block height from a number or its text, or null.
  *
  * @param {unknown} value
@@ -100,9 +93,7 @@ function heightOf(value) {
  */
 function contractIdOf(id) {
   const text = textOf(id)?.trim() ?? null;
-  const hex = text?.toLowerCase().replace(/^0x/, "") ?? "";
-
-  return /^[0-9a-f]{64}$/.test(hex) ? hex : text;
+  return normalizedId(text) ?? text;
 }
 
 /**

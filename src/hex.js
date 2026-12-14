@@ -12,6 +12,16 @@ export const fromHex = (hex) =>
 export const toHex = (bytes) =>
   Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
 
+export const HEX_32 = /^[0-9a-f]{64}$/;
+
+/** Normalize case and prefix only. Callers decide whether to accept surrounding spaces.
+ * @param {unknown} id
+ */
+export function contractIdOf(id) {
+  const hex = typeof id === "string" ? id.toLowerCase().replace(/^0x/, "") : "";
+  return HEX_32.test(hex) ? hex : null;
+}
+
 export const EVM_ADDRESS = /^0x[0-9a-fA-F]{40}$/;
 
 const utf8 = new TextDecoder("utf-8", { fatal: true });

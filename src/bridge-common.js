@@ -7,8 +7,8 @@
  */
 
 import { networkFor } from "@dusk-network/networks";
-import { EVM_ADDRESS } from "./hex.js";
-import { luxOf } from "./values.js";
+import { EVM_ADDRESS, HEX_32 } from "./hex.js";
+import { luxOf, msOf } from "./values.js";
 import { isAccount, isEvmAddress } from "./account.js";
 
 /** @typedef {import("./bridge.js").Arrival} Arrival */
@@ -60,14 +60,13 @@ export const ETH_BRIDGE_FINALIZED_TOPIC = "0x31b2166ff604fc5672ea5df08a78081d2bc
 // What an RPC says when it won't search that many blocks at once.
 export const RANGE_REFUSED = /limit|range|too many|exceed/i;
 
-export { luxOf, WEI_PER_LUX } from "./values.js";
+export { luxOf, msOf };
+export { WEI_PER_LUX, messageOf } from "./values.js";
 export const TIMEOUT_MS = 8_000;
-const DUSK_HASH = /^[0-9a-f]{64}$/;
 export const EVM_HASH = /^0x[0-9a-f]{64}$/;
 // As a network file's schema has them: http(s), without a trailing slash,
 // and a contract ID's 64 lower-case hex digits.
 const URL_TEXT = /^https?:\/\/[^\s]*[^/\s]$/;
-const CONTRACT_ID = /^[0-9a-f]{64}$/;
 
 // ---------------------------------------------------------------------------
 // Values
@@ -100,7 +99,7 @@ export const duskHashOf = (value) => {
     .toLowerCase()
     .replace(/^0x/, "");
 
-  return DUSK_HASH.test(hash) ? hash : "";
+  return HEX_32.test(hash) ? hash : "";
 };
 
 /**
@@ -122,19 +121,6 @@ export const evmHashOf = (value) => {
  * @param {unknown} value
  */
 export const addressOf = (value) => (typeof value === "string" && EVM_ADDRESS.test(value) ? value.toLowerCase() : "");
-
-/**
- * @param {unknown} error
- * @returns {string}
- */
-export const messageOf = (error) => String(/** @type {any} */ (error)?.message ?? error ?? "");
-
-/**
- * A time in milliseconds, or null.
- *
- * @param {unknown} value
- */
-export const msOf = (value) => (typeof value === "number" && Number.isFinite(value) && value > 0 ? value : null);
 
 /**
  * A height, or null.
@@ -231,7 +217,7 @@ export function networkOf(network) {
     }
 
     check(
-      evm.contracts === undefined || (evm.contracts !== null && typeof evm.contracts === "object" && Object.values(evm.contracts).every((each) => typeof each?.contractId === "string" && CONTRACT_ID.test(each.contractId))),
+      evm.contracts === undefined || (evm.contracts !== null && typeof evm.contracts === "object" && Object.values(evm.contracts).every((each) => typeof each?.contractId === "string" && HEX_32.test(each.contractId))),
       "A network's DuskEVM contracts (duskEvm.contracts) each have a contractId: 64 lower-case hex digits"
     );
   }

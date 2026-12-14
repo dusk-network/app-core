@@ -9,8 +9,8 @@
  * @module
  */
 
-import { u64 } from "./values.js";
-import { toHex as hex } from "./hex.js";
+import { errorText, positiveBigInt as countOf, u64 } from "./values.js";
+import { HEX_32 as HASH, toHex as hex } from "./hex.js";
 import { ENTRY_KIND, STAKE_CONTRACT, TRANSFER_CONTRACT } from "./history.js";
 
 /** @typedef {import("./history.js").Archive} Archive */
@@ -53,7 +53,6 @@ const CONVERT_BYTES = 544;
 const CONVERT_RECEIVER = 208;
 // A request for 15 blocks and their events may take a while.
 const BLOCKS_TIMEOUT_MS = 30_000;
-const HASH = /^[0-9a-f]{64}$/;
 const HEX = /^(?:[0-9a-f]{2})+$/;
 const CHANGED = "The wallet changed while its shielded history was read";
 
@@ -67,29 +66,6 @@ const CHANGED = "The wallet changed while its shielded history was read";
  * @param {Uint8Array | string} value
  */
 const hexOf = (value) => (typeof value === "string" ? value.toLowerCase() : hex(value));
-
-/**
- * A count of notes as a bigint: 0n for none, or anything that isn't one.
- *
- * @param {unknown} value
- * @returns {bigint}
- */
-function countOf(value) {
-  try {
-    const n = BigInt(/** @type {any} */ (value));
-
-    return n > 0n ? n : 0n;
-  } catch {
-    return 0n;
-  }
-}
-
-/**
- * A transaction's error as text: "" for none.
- *
- * @param {unknown} err
- */
-const errorText = (err) => (err === null || err === undefined ? "" : typeof err === "string" ? err : JSON.stringify(err));
 
 /** @param {unknown} height */
 const isHeight = (height) => Number.isSafeInteger(height) && /** @type {number} */ (height) >= 0;

@@ -8,10 +8,10 @@
  * @module
  */
 
-import { fromHex, toHex } from "./hex.js";
+import { HEX_32 as CONTRACT_ID, contractIdOf, fromHex, toHex } from "./hex.js";
 import { networkOf } from "./network.js";
 import { networks } from "@dusk-network/networks";
-import { U64_MAX, luxOf } from "./values.js";
+import { U64_MAX, luxOf, positiveBigInt as toLux } from "./values.js";
 import { amountLocale } from "./amounts.js";
 
 /** @typedef {import("./sozu.js").SozuContractIds} SozuContractIds */
@@ -73,20 +73,6 @@ export function encodeU64(value) {
 
   return bytes;
 }
-
-/**
- * @param {unknown} value
- * @returns {bigint}
- */
-const toLux = (value) => {
-  try {
-    const lux = BigInt(/** @type {string | number | bigint} */ (value ?? 0));
-
-    return lux > 0n ? lux : 0n;
-  } catch {
-    return 0n;
-  }
-};
 
 /**
  * The pool's rate as its `exchange_rate` gives it: the DUSK staked through
@@ -380,16 +366,6 @@ const namedLast = new Map();
  */
 const messageOf = (error) =>
   error instanceof Error ? error.message : String(error);
-
-/**
- * @param {unknown} id
- * @returns {string | null}
- */
-const contractIdOf = (id) => {
-  const hex = typeof id === "string" ? id.toLowerCase().replace(/^0x/, "") : "";
-
-  return /^[0-9a-f]{64}$/.test(hex) ? hex : null;
-};
 
 /**
  * A read through the app's `read`, started now: one that throws at once is
@@ -767,7 +743,6 @@ const MINIMUM_STAKE_LUX = 1_000_000_000_000n;
 const BLOCKS_PER_YEAR = SECONDS_PER_YEAR / BLOCK_TIME_SECONDS;
 /** Stakes read in one request. */
 const FACTS_BATCH = 25;
-const CONTRACT_ID = /^[0-9a-f]{64}$/;
 /** The pool's event as rkyv writes it, last in its data: four u64s and an account, to 8 bytes. */
 const POOL_EVENT_BYTES = 232;
 /** An account in Sozu's events: a tag, then a contract's 32 bytes or a key's 193. */
