@@ -4,10 +4,11 @@
  * @module
  */
 
-import { decodeBase58, parseMoonlightKey, parsePhoenixAddress, parseSchnorrKey } from "./account.js";
+import { accountToRawKey, decodeBase58, parseMoonlightKey, parsePhoenixAddress, parseSchnorrKey } from "./account.js";
 import type { ContractId, EvmAddress, MoonlightKey, PhoenixAddress, SchnorrKey } from "./brands.js";
-import { parseEvmAddress } from "./evm.js";
-import { parseContractId } from "./hex.js";
+import { checksumAddress, parseEvmAddress } from "./evm.js";
+import { fromHex, parseContractId, toHex } from "./hex.js";
+import { keccak256 } from "./keccak.js";
 
 /**
  * Who an identifier names, checked. An account, a Schnorr key and a contract
@@ -87,4 +88,18 @@ export function parsePrincipal(text: unknown): Principal | null {
       return value && { kind, value };
     }
   }
+}
+
+/**
+ * The address a Dusk contract or account has on DuskEVM: the last 20 bytes of
+ * the Keccak-256 of its ID's bytes, or of its raw key's. Throws a TypeError
+ * for what's neither. An ID may have spaces around it, as an account may.
+ */
+export function evmAddressOf(contractIdOrAccount: string): EvmAddress {
+  const id = parseContractId(typeof contractIdOrAccount === "string" ? contractIdOrAccount.trim() : null);
+  const key = id ? fromHex(id) : accountToRawKey(contractIdOrAccount);
+
+  if (!key) throw new TypeError("Not a contract ID or a Dusk account");
+
+  return checksumAddress(`0x${toHex(keccak256(key).subarray(12))}`);
 }

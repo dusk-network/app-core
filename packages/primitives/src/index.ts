@@ -22,4 +22,5 @@ export * from "./owners.js";
 export * from "./plain.js";
 export * from "./recovery-words.js";
 export * from "./text.js";
+export * from "./url.js";
 export * from "./values.js";

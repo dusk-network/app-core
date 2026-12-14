@@ -1,0 +1,91 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Hyperlane's routes between a Dusk network and an EVM chain",
+  "description": "From the deployment's record in dusk-network/hyperlane-dusk. Dusk contract IDs are lower-case hex without 0x; EVM addresses carry their EIP-55 checksum; times are seconds, from a transfer's block to its delivery.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["chain", "dusk", "evm", "tokens", "driver", "source"],
+  "properties": {
+    "chain": { "description": "The EVM chain, by its ID in the network's routes.chains.", "type": "string", "pattern": "^[a-z][a-z0-9-]*$" },
+    "dusk": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["domain", "interchainGasPaymaster", "mailbox"],
+      "properties": {
+        "domain": { "$ref": "#/$defs/domain" },
+        "interchainGasPaymaster": { "$ref": "#/$defs/contractId" },
+        "mailbox": { "$ref": "#/$defs/contractId" }
+      }
+    },
+    "evm": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["domain", "mailbox"],
+      "properties": {
+        "domain": { "description": "An EVM chain's domain is its chain ID.", "$ref": "#/$defs/domain" },
+        "mailbox": { "$ref": "#/$defs/evmAddress" }
+      }
+    },
+    "tokens": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["symbol", "name", "decimals", "route", "token", "evmToken", "routes"],
+        "properties": {
+          "symbol": { "type": "string", "pattern": "^[A-Za-z][A-Za-z0-9]*$" },
+          "name": { "type": "string", "minLength": 1 },
+          "decimals": { "type": "integer", "minimum": 0, "maximum": 36 },
+          "route": { "description": "The route's contract on Dusk.", "$ref": "#/$defs/contractId" },
+          "token": { "description": "The token's contract on Dusk; null for DUSK itself.", "anyOf": [{ "type": "null" }, { "$ref": "#/$defs/contractId" }] },
+          "evmToken": { "description": "The token's contract on the EVM chain, its route there too.", "$ref": "#/$defs/evmAddress" },
+          "routes": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["in", "out"],
+            "properties": { "in": { "$ref": "#/$defs/route" }, "out": { "$ref": "#/$defs/route" } }
+          }
+        }
+      }
+    },
+    "driver": {
+      "description": "The data driver for the routes' and the Mailboxes' queries and events, pinned by the sha256 of its bytes and the commit it was built from.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["file", "sha256", "commit"],
+      "properties": {
+        "file": { "type": "string", "pattern": "^[a-z0-9_.-]+\\.wasm$" },
+        "sha256": { "$ref": "#/$defs/sha256" },
+        "commit": { "type": "string", "pattern": "^[0-9a-f]{40}$" }
+      }
+    },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["repository", "record", "sha256", "read"],
+      "properties": {
+        "repository": { "type": "string", "pattern": "^https://github\\.com/[^\\s]*[^/\\s]$" },
+        "record": { "type": "string", "minLength": 1 },
+        "sha256": { "$ref": "#/$defs/sha256" },
+        "read": { "description": "The day the record was read.", "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" }
+      }
+    }
+  },
+  "$defs": {
+    "domain": { "type": "integer", "minimum": 1, "maximum": 4294967295 },
+    "contractId": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "evmAddress": { "type": "string", "pattern": "^0x[0-9a-fA-F]{40}$" },
+    "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "route": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "typicalSeconds", "running"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-z][a-z0-9-]*$" },
+        "typicalSeconds": { "anyOf": [{ "type": "null" }, { "type": "integer", "minimum": 1 }] },
+        "running": { "type": "boolean" }
+      }
+    }
+  }
+}

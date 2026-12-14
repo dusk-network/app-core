@@ -62,16 +62,14 @@ describe("the package", () => {
     assert.deepEqual(pkg.peerDependenciesMeta, { viem: { optional: true } });
   });
 
-  it("tests both peers at their minimum versions and checks the JSR import map", () => {
-    const lock = JSON.parse(source("package-lock.json"));
-    const { typescript, ...peers } = pkg.devDependencies;
-    assert.equal(typescript, "5.9.3");
-    assert.deepEqual(peers, { "@dusk-network/networks": "0.4.0", viem: "2.55.2" });
-    for (const [peer, version] of Object.entries(peers)) {
-      const installed = lock.packages[`node_modules/${peer}`];
-      assert.equal(installed.dev, true);
-      assert.equal(installed.version, version);
-    }
+  it("tests viem at its minimum version and the workspace's networks, and checks the JSR import map", () => {
+    const { packages } = JSON.parse(source("package-lock.json"));
+
+    assert.deepEqual(pkg.devDependencies, { typescript: "5.9.3", viem: "2.55.2" });
+    assert.equal(packages["node_modules/viem"].version, "2.55.2");
+    assert.deepEqual(packages["node_modules/@dusk-network/networks"], { link: true, resolved: "packages/networks" });
+    // In the peer's range, >=0.4.0 <0.6.0.
+    assert.match(packages["packages/networks"].version, /^0\.[45]\.\d+$/);
     assert.deepEqual(JSON.parse(source("jsr.json")).imports, {
       "@dusk-network/networks": "jsr:@dusk/networks@^0.5.0",
       viem: `npm:viem@${pkg.peerDependencies.viem}`,
