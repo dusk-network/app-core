@@ -224,7 +224,7 @@ describe("the bridge's transfers in a history", () => {
     const entry = parseHistoryEntry(ACCOUNT, service);
 
     like(entry, { counterparty: SERVICE, direction: "out", kind: "transfer", memo: "0xeE1b68ED496712cda857ada41d326d357049E51C", value: 50_000_000_000n });
-    assert.equal(historyEntry(kept(entry), { network: 2 }).route?.id, "dusk-to-ethereum");
+    assert.equal(historyEntry(kept(entry), { network: 2 }).route?.id, "dusk-to-bsc");
     // On another network, that account is no one's.
     assert.equal(historyEntry(kept(entry), { network: 1 }).route, null);
   });

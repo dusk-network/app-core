@@ -6,10 +6,10 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import { networks } from "@dusk-network/networks";
-import { evmAddressOf } from "@dusk-network/networks/duskevm";
+import { evmAddressOf } from "@dusk-network/app-core/duskevm";
 
 import { TRANSFER_TOPIC, depositArrivals, migrationPayouts, serviceArrivals, serviceTransferOf } from "../src/bridge.js";
-import { bridgeFinalized, call, depositEntry, details, fakeChain, fakeExplorer, moonlight, tokenTransfer, topicOf, transferTx, withRoutes } from "./fixtures/bridge.js";
+import { PAID_SEPOLIA, PAYOUT, SEPOLIA, bridgeFinalized, call, depositEntry, details, fakeChain, fakeExplorer, moonlight, tokenTransfer, topicOf, transferTx } from "./fixtures/bridge.js";
 import { fakeArchive, like } from "./fixtures/helpers.js";
 
 const DUSK = 1_000_000_000n;
@@ -17,7 +17,7 @@ const TO = "0xab84edffd745af9420ac74fec73121fbee9fc86f";
 const AT = Date.parse("2026-10-27T05:50:00Z");
 const HALF = 500_000_000n;
 const SENDER = networks.mainnet.routes.services[0].account;
-const OTHER = networks.testnet.routes.services[0].account;
+const OTHER = SEPOLIA.routes.services[0].account;
 const RECIPIENT = "0x3E5B8223e638CB414BEF8CF95393460cA1C3a11d";
 
 /** @param {string} byte */
@@ -193,8 +193,7 @@ describe("where the apps searched an EVM chain's logs differently", () => {
 
   it("a search carries on from where it stopped only while it starts from the same transfer or a later one (WW carried on from any)", async () => {
     // A transfer kept with where its search stopped, past the payout of an equal one sent before it from another device.
-    const PAYOUT = `0x${"77".repeat(20)}`;
-    const net = withRoutes(networks.testnet, { services: { "dusk-to-ethereum": { payoutAddress: PAYOUT } } });
+    const net = PAID_SEPOLIA;
     const token = /** @type {string} */ (networks.testnet.routes.chains.ethereum.token);
     const node = routeArchive([
       { byte: "ef", height: 4_000, seconds: 1_792_980_100 },
@@ -215,8 +214,8 @@ describe("where the apps followed migrations and transfers out differently", () 
   it("a migration route without its payout account pays out nothing that can be told apart (WW and BR took a transfer from anyone)", async () => {
     const HASH = `0x${"cd".repeat(32)}`;
     const spoof = { blockHeight: 100, counterparty: OTHER, direction: "in", hash: dusk("01"), kind: "transfer", memo: HASH, payer: false, timestamp: 1, value: String(3n * DUSK) };
-    // Testnet's migration route has no payout account.
-    const { payouts, unlisted } = await migrationPayouts({ entries: [/** @type {any} */ (spoof)], migrations: [{ amount: 3n * DUSK, hash: HASH, route: "ethereum-to-dusk" }], network: 2 });
+    // The stopped migration route had no payout account.
+    const { payouts, unlisted } = await migrationPayouts({ entries: [/** @type {any} */ (spoof)], migrations: [{ amount: 3n * DUSK, hash: HASH, route: "ethereum-to-dusk" }], network: SEPOLIA });
 
     like(payouts.get(HASH), { reason: "no-route", state: "unknown" });
     assert.deepEqual(unlisted, []);
@@ -228,7 +227,7 @@ describe("where the apps followed migrations and transfers out differently", () 
     const { arrivals } = await serviceArrivals({
       archive: emptyArchive(),
       fetch: chain.fetch,
-      network: 2,
+      network: SEPOLIA,
       now: second(2_000),
       transfers: [{ amount: 2n * DUSK, at: second(200), hash: dusk("ab"), route: "dusk-to-ethereum", to: RECIPIENT }],
     });
@@ -238,8 +237,7 @@ describe("where the apps followed migrations and transfers out differently", () 
   });
 
   it("an equal transfer out another device sent just before takes its payout first: the route's account's history lists it (WW went by the transfers it kept)", async () => {
-    const PAYOUT = `0x${"77".repeat(20)}`;
-    const net = withRoutes(networks.testnet, { services: { "dusk-to-ethereum": { payoutAddress: PAYOUT } } });
+    const net = PAID_SEPOLIA;
     const token = /** @type {string} */ (networks.testnet.routes.chains.ethereum.token);
     const node = routeArchive([
       { byte: "ef", height: 4_000, seconds: 1_792_980_100 },

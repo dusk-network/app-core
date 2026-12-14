@@ -2,11 +2,9 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import { networks } from "@dusk-network/networks";
-import { nativeRateEstimate, sozuRateEstimate } from "@dusk-network/networks/rates";
-import { sozuFee, sozuStake } from "@dusk-network/networks/sozu";
 
 import { activityRows } from "../src/activity.js";
-import { GROWTH_MAX_AGE_MS, POSITION_WORDS, nativeRewards, stDuskWorth, sozuFacts, sozuGrowth, sozuPointAt, sozuPosition, sozuRate, sozuRateLine, sozuYear } from "../src/sozu.js";
+import { GROWTH_MAX_AGE_MS, POSITION_WORDS, nativeRateEstimate, nativeRewards, sozuFee, sozuRateEstimate, sozuStake, stDuskWorth, sozuFacts, sozuGrowth, sozuPointAt, sozuPosition, sozuRate, sozuRateLine, sozuYear } from "../src/sozu.js";
 import { DUSK, POOL, entryFrom, entryOf, hash } from "./fixtures/activity.js";
 import { readFixture } from "./fixtures/helpers.js";
 import { chainArchive, newYear } from "./fixtures/sozu.js";

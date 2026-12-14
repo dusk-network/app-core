@@ -7,10 +7,13 @@
  * @module
  */
 
-import { networkFor, networks, routeForAccount } from "@dusk-network/networks";
-import { isAccount } from "@dusk-network/networks/account";
-import { decodeBridgeCall, isBridgeContract } from "@dusk-network/networks/duskevm";
-import { isSozuCall } from "@dusk-network/networks/sozu";
+import { fromHex } from "./hex.js";
+import { resolveNetwork } from "./network.js";
+import { u64, WEI_PER_LUX } from "./values.js";
+import { networks, routeForAccount } from "@dusk-network/networks";
+import { isAccount } from "./account.js";
+import { decodeBridgeCall, isBridgeContract } from "./duskevm.js";
+import { isSozuCall } from "./sozu.js";
 
 /** @typedef {import("./history.js").Archive} Archive */
 /** @typedef {import("./history.js").ArchiveOptions} ArchiveOptions */
@@ -61,59 +64,38 @@ const RETRY_MS = 250;
 // What a node without the archive answers: its GraphQL has no history fields.
 const NO_ARCHIVE = /Unknown field\W+(?:moonlightHistory|contractEvents)\b/i;
 const MAX_WINDOW = 2 ** 40;
-const MAX_U64 = (1n << 64n) - 1n;
 const HASH = /^[0-9a-f]{64}$/;
-const LUX_IN_WEI = 1_000_000_000n;
 
 // ---------------------------------------------------------------------------
 // Values
 // ---------------------------------------------------------------------------
 
 /**
- * A u64 from a number or its text: 0n for anything else.
- *
- * @param {unknown} value
- * @returns {bigint}
- */
-function u64(value) {
-  const text = String(value ?? "").trim();
-
-  if (!/^\d+$/.test(text)) return 0n;
-
-  const n = BigInt(text);
-
-  return n <= MAX_U64 ? n : 0n;
-}
-
-// A JSON string, or a whole JSON number: outside strings, only numbers have digits.
-const TOKEN = /("(?:[^"\\]|\\.)*")|(-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)/g;
-
-/**
- * JSON.parse, with the integers past 2^53 kept exact, as their text: the
- * node writes u64 amounts as bare numbers.
- *
+ * Preserve bare unsafe integers as decimal strings. As in Explorer, consume
+ * escapes individually. Matching an entire quoted string with a repeated
+ * alternation can exhaust the regex stack on a large escaped response.
  * @param {string} text
  * @returns {any}
  */
-function parseJsonExact(text) {
-  return JSON.parse(
-    String(text).replace(TOKEN, (match, string) =>
-      string ?? (/^-?\d+$/.test(match) && !Number.isSafeInteger(Number(match)) ? `"${match}"` : match)
-    )
-  );
-}
+export function parseJsonExact(text) {
+  const json = String(text);
+  if (!/\d{16}/.test(json)) return JSON.parse(json);
 
-/**
- * The network a reference names, or null for none, or one there's no file for.
- *
- * @param {NetworkRef | null | undefined} network
- * @returns {Network | null}
- */
-function networkOf(network) {
-  if (network === null || network === undefined) return null;
-  if (typeof network === "object") return network;
+  const tokens = /\\.|"|-?\d[\d.eE+-]*/g;
+  let quoted = false;
+  let start = 0;
+  let exact = "";
+  for (let match; (match = tokens.exec(json));) {
+    const token = match[0];
+    if (token === '"') quoted = !quoted;
+    if (quoted || token.length < 16 || !/^-?[1-9]\d+$/.test(token) || Number.isSafeInteger(Number(token))) continue;
 
-  return networkFor(network);
+    // Quoting a number must never turn a malformed object key into valid JSON.
+    if (/^\s*:/.test(json.slice(tokens.lastIndex))) throw new SyntaxError("Unquoted JSON key");
+    exact += json.slice(start, match.index) + `"${token}"`;
+    start = tokens.lastIndex;
+  }
+  return JSON.parse(exact + json.slice(start));
 }
 
 /**
@@ -201,6 +183,33 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
  * @returns {string}
  */
 const messageOf = (error) => String(/** @type {any} */ (error)?.message ?? error ?? "");
+
+/**
+ * A read-only binary query. Pass a batching fetch to share one call across
+ * several reads. Preserve contract refusals and retry only busy nodes.
+ * @param {{ nodeUrl: string, contractId: string, fnName: string, args: Uint8Array, fetch?: typeof globalThis.fetch }} options
+ */
+export async function readContract({ nodeUrl, contractId, fnName, args, fetch = globalThis.fetch }) {
+  const base = nodeUrl.trim().replace(/\/+$/, "");
+  const id = contractId.replace(/^0x/i, "").toLowerCase();
+  if (!/^https?:\/\/[^/]/i.test(base) || !HASH.test(id) || !/^[a-zA-Z_]\w*$/.test(fnName)) {
+    throw new TypeError("Invalid contract read endpoint");
+  }
+
+  for (let attempt = 1; ; attempt++) {
+    const response = await fetch(`${base}/on/contracts:${id}/${fnName}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/octet-stream", Accept: "application/octet-stream" },
+      body: /** @type {BodyInit} */ (args),
+    });
+    if (response.ok) return new Uint8Array(await response.arrayBuffer());
+    if (attempt >= ATTEMPTS || !RETRY_STATUSES.has(response.status)) {
+      const refusal = await response.text().catch(() => "");
+      throw new Error(refusal || `The ${fnName} read failed with HTTP ${response.status}`);
+    }
+    await sleep(RETRY_MS * 2 ** (attempt - 1));
+  }
+}
 
 /**
  * @param {ArchiveOptions} options
@@ -406,7 +415,7 @@ function memoOf(hex) {
 
   if (!h || h.length % 2 || !/^[0-9a-f]+$/i.test(h)) return { binary: false, memo: "" };
 
-  const bytes = Uint8Array.from(h.match(/../g) ?? [], (b) => parseInt(b, 16));
+  const bytes = fromHex(h);
 
   try {
     const text = utf8.decode(bytes);
@@ -597,7 +606,7 @@ export function parseHistoryEntry(account, raw) {
  * @returns {ReadEntry}
  */
 export function historyEntry(row, { network = null, pools } = {}) {
-  const net = networkOf(network);
+  const net = resolveNetwork(network);
   const counterparty = typeof row.counterparty === "string" && row.counterparty ? row.counterparty : null;
   const { direction } = row;
   const route =
@@ -884,7 +893,7 @@ function bridgeFactsOf(net, { contractId, fnName, data }) {
   if (call.kind === "deposit") return { amount: String(call.amountLux), kind: "deposit", to: call.recipient };
 
   return {
-    amount: String(call.amountWei / LUX_IN_WEI),
+    amount: String(call.amountWei / WEI_PER_LUX),
     hash: call.hash,
     kind: call.kind,
     recipient: call.recipient.kind === "account" ? call.recipient.account : call.recipient.contractId,
@@ -911,7 +920,7 @@ const detailsQuery = (hashes, args) =>
  * @returns {Promise<Map<string, EntryDetails & Record<string, unknown>>>}
  */
 export async function fetchTxDetails(archive, hashes, { network = null, account = "", args = new Set(), callFacts, now = Date.now } = {}) {
-  const net = networkOf(network);
+  const net = resolveNetwork(network);
   const list = [...new Set(hashes.filter((h) => typeof h === "string" && HASH.test(h)))].slice(0, DETAILS_BATCH);
   /** @type {Map<string, EntryDetails & Record<string, unknown>>} */
   const out = new Map();
@@ -1010,7 +1019,7 @@ export function createHistory({ archive, account, store, network = null, callFac
   if (!isAccount(account)) throw new TypeError("Not a Dusk public account");
   if (!store) throw new TypeError("A store is required");
 
-  const net = networkOf(network);
+  const net = resolveNetwork(network);
 
   /**
    * Whether an entry's call goes to DuskEVM's bridge or Portal, by its

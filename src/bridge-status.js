@@ -6,9 +6,10 @@
  * @module
  */
 
+import { EVM_ADDRESS } from "./hex.js";
 import { routes } from "@dusk-network/networks";
 
-import { ETH_BRIDGE_FINALIZED_TOPIC, EVM_ADDRESS, EVM_HASH, RANGE_REFUSED, TIMEOUT_MS, TRANSFER_TOPIC, WEI_PER_LUX, messageOf, networkOf, quantityOf, reader, urlOf } from "./bridge-common.js";
+import { ETH_BRIDGE_FINALIZED_TOPIC, EVM_HASH, RANGE_REFUSED, TIMEOUT_MS, TRANSFER_TOPIC, WEI_PER_LUX, messageOf, networkOf, quantityOf, reader, urlOf } from "./bridge-common.js";
 import { createArchive, fetchTxDetails, parseHistoryEntry } from "./history.js";
 
 /** @typedef {import("./bridge.js").BridgeNetwork} BridgeNetwork */

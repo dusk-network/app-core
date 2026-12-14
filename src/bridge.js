@@ -10,13 +10,13 @@
  * @module
  */
 
+import { EVM_ADDRESS, memoText } from "./hex.js";
 import { routeForAccount, routes } from "@dusk-network/networks";
-import { isAccount } from "@dusk-network/networks/account";
-import { BRIDGE_FUNCTIONS, decodeBridgeCall, duskEvmContracts, evmAddressOf, isBridgeContract } from "@dusk-network/networks/duskevm";
+import { isAccount } from "./account.js";
+import { BRIDGE_FUNCTIONS, decodeBridgeCall, duskEvmContracts, evmAddressOf, isBridgeContract } from "./duskevm.js";
 import {
   CREDIT_WINDOW_MS,
   ETH_BRIDGE_FINALIZED_TOPIC,
-  EVM_ADDRESS,
   EVM_HASH,
   RANGE_REFUSED,
   TIMEOUT_MS,
@@ -48,7 +48,7 @@ import {
   withPast,
 } from "./bridge-common.js";
 import { depositArrivalsFromExplorer } from "./bridge-explorer.js";
-import { DETAILS_BATCH, TRANSFER_CONTRACT, fetchTxDetails, historyRange } from "./history.js";
+import { DETAILS_BATCH, TRANSFER_CONTRACT, fetchTxDetails, historyRange, parseJsonExact } from "./history.js";
 
 export { CREDIT_WINDOW_MS, ETH_BRIDGE_FINALIZED_TOPIC, EXPLORER_PAGES, TRANSFER_TOPIC, WAIT_MS } from "./bridge-common.js";
 export { depositArrivalsFromExplorer } from "./bridge-explorer.js";
@@ -891,40 +891,6 @@ async function byMemo(archive, memos, counter) {
   return new Map(list.map((memo, i) => [memo, Array.isArray(data?.[`m${i}`]?.json) ? data[`m${i}`].json : []]));
 }
 
-// A JSON string, or a whole JSON number: outside strings, only numbers have digits.
-const TOKEN = /("(?:[^"\\]|\\.)*")|(-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)/g;
-
-/**
- * JSON.parse, with the integers past 2^53 kept exact, as their text: the
- * node writes a transaction's amounts as bare numbers.
- *
- * @param {string} text
- * @returns {any}
- */
-function exactJson(text) {
-  return JSON.parse(text.replace(TOKEN, (match, string) => string ?? (/^-?\d+$/.test(match) && !Number.isSafeInteger(Number(match)) ? `"${match}"` : match)));
-}
-
-const utf8 = new TextDecoder("utf-8", { fatal: true });
-
-/**
- * A memo's bytes, given as hex, as UTF-8 text; "" for none, and for bytes
- * that aren't UTF-8: an address or a hash is read from text only.
- *
- * @param {unknown} hex
- */
-function memoOf(hex) {
-  const text = String(hex ?? "").replace(/^0x/i, "");
-
-  if (!/^(?:[0-9a-fA-F]{2})+$/.test(text)) return "";
-
-  try {
-    return utf8.decode(Uint8Array.from(text.match(/../g) ?? [], (byte) => parseInt(byte, 16)));
-  } catch {
-    return "";
-  }
-}
-
 /**
  * A transaction as `tx(hash) { blockHeight blockTimestamp err tx { memo
  * json } }` gives it: its block's height and time, whether it failed, its
@@ -942,7 +908,7 @@ function transferFacts(raw) {
   let json = null;
 
   try {
-    json = exactJson(String(raw.tx?.json ?? ""));
+    json = parseJsonExact(raw.tx?.json ?? "");
   } catch {
     json = null;
   }
@@ -954,7 +920,7 @@ function transferFacts(raw) {
     failed: raw.err !== null && raw.err !== undefined,
     height: /^\d+$/.test(String(raw.blockHeight)) ? heightOf(Number(raw.blockHeight)) : null,
     kind: typeof json?.type === "string" ? json.type : null,
-    memo: memoOf(raw.tx?.memo),
+    memo: memoText(raw.tx?.memo),
     receiver: typeof json?.receiver === "string" ? json.receiver : null,
     value: luxOf(json?.value),
   };
@@ -1879,7 +1845,7 @@ function payoutsIn(raw, account, net) {
   return (Array.isArray(raw?.events) ? raw.events : []).flatMap((/** @type {any} */ event) => {
     const data = event?.data;
     const paying = data && event.reverted !== true && event.topic === "moonlight" && String(event.target ?? "").toLowerCase() === TRANSFER_CONTRACT && data.receiver === account && typeof data.sender === "string" ? paidOutBy(net, data.sender) : [];
-    const memo = memoOf(data?.memo).trim().toLowerCase();
+    const memo = memoText(data?.memo).trim().toLowerCase();
     const amount = luxOf(data?.value);
 
     return paying.length && EVM_HASH.test(memo) && amount !== null

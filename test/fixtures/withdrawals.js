@@ -8,7 +8,7 @@
 import { readFileSync } from "node:fs";
 
 import { networks } from "@dusk-network/networks";
-import { accountToRawKey } from "@dusk-network/networks/account";
+import { accountToRawKey } from "@dusk-network/app-core/account";
 import { encodeAbiParameters, encodeEventTopics, encodeFunctionData, keccak256, parseAbi } from "viem";
 
 import { DRIVERS_URL, DriverMismatchError, fetchDrivers } from "../../scripts/fetch-drivers.js";

@@ -1,7 +1,7 @@
 {
   "name": "@dusk-network/app-core",
-  "version": "0.20.0",
-  "description": "Shared logic for the Dusk apps: amounts and what they're worth in a person's currency, text a person must trust, payment links and requests, names that look alike, recovery words suggested and checked, public and shielded history, activity rows, an accountant's export, Sozu positions and growth, bridge arrivals, ledgers and status, DuskEVM withdrawals, and the default gas price.",
+  "version": "1.0.0",
+  "description": "Dusk’s headless JavaScript SDK for accounts, payments, history, staking and bridging.",
   "license": "MPL-2.0",
   "type": "module",
   "repository": {
@@ -73,6 +73,18 @@
       "types": "./src/duskevm-withdrawals.d.ts",
       "default": "./src/duskevm-withdrawals.js"
     },
+    "./account": {
+      "types": "./src/account.d.ts",
+      "default": "./src/account.js"
+    },
+    "./format": {
+      "types": "./src/format.d.ts",
+      "default": "./src/format.js"
+    },
+    "./duskevm": {
+      "types": "./src/duskevm.d.ts",
+      "default": "./src/duskevm.js"
+    },
     "./package.json": "./package.json"
   },
   "files": [
@@ -101,10 +113,8 @@
     "smoke:bridge": "node scripts/smoke-bridge.js",
     "smoke:withdrawals": "node scripts/smoke-withdrawals.js"
   },
-  "dependencies": {
-    "@dusk-network/networks": "0.3.2"
-  },
   "peerDependencies": {
+    "@dusk-network/networks": ">=0.4.0 <2.0.0",
     "viem": "^2.55.2"
   },
   "peerDependenciesMeta": {
@@ -113,6 +123,8 @@
     }
   },
   "devDependencies": {
+    "@dusk-network/networks": "0.4.0",
     "viem": "2.55.2"
-  }
+  },
+  "sideEffects": false
 }

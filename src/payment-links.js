@@ -9,7 +9,8 @@
  */
 
 import { blockedReason, networkFor, networks } from "@dusk-network/networks";
-import { decodeBase58, isAccount } from "@dusk-network/networks/account";
+import { U64_MAX } from "./values.js";
+import { decodeBase58, identifierKind, isEvmAddress } from "./account.js";
 
 import { amountForField, decimalSeparator, formatDuskPlain, parseDusk, readAmount, unclearAmount } from "./amounts.js";
 import { looksAlike, nameDuskNames, sameName } from "./names.js";
@@ -31,12 +32,8 @@ export const MAX_MEMO_BYTES = 512;
 const SEND_PATH = "/dashboard/send";
 // A chain's number as it's written once: "dusk:02" isn't chain 2's.
 const CHAIN_ID = /^dusk:(0|[1-9]\d{0,31})$/i;
-const EVM_ADDRESS = /^0x[0-9a-fA-F]{40}$/;
 // A .dusk name as it can be written: its labels' letters, digits and hyphens, which Send resolves or says more of.
 const DUSK_NAME = /^[a-z0-9-]+(?:\.[a-z0-9-]+)*\.dusk$/i;
-const ACCOUNT_BYTES = 96;
-const SHIELDED_BYTES = 64;
-const MAX_U64 = (1n << 64n) - 1n;
 
 /** What a link may say, each once: the recipient, what's asked, and the network. */
 const SAID_ONCE = Object.freeze(["to", "amount", "amountLux", "memo", "label", "network"]);
@@ -146,9 +143,22 @@ export function networkMismatch(linkChain, walletChain) {
  * @returns {"public" | "shielded" | "unknown"}
  */
 export function recipientKind(recipient) {
-  const length = decodeBase58(textOf(recipient))?.length;
+  const to = textOf(recipient);
+  const kind = identifierKind(to);
+  if (kind) return kind === "account" ? "public" : "shielded";
 
-  return length === ACCOUNT_BYTES ? "public" : length === SHIELDED_BYTES ? "shielded" : "unknown";
+  return addressHint(to) === "public" ? "public" : "unknown";
+}
+
+/**
+ * A mistyped key still contradicts a payment link. Recognize it in prose
+ * and owner records without treating it as payable.
+ * @param {string} text
+ */
+function addressHint(text) {
+  if (text.length < 64 || text.length > 132) return "unknown";
+  const length = decodeBase58(text)?.length;
+  return length === 96 ? "public" : length === 64 ? "shielded" : "unknown";
 }
 
 /**
@@ -200,9 +210,7 @@ function namesHide(params) {
  * @param {string} to
  */
 function payable(to) {
-  const kind = recipientKind(to);
-
-  return kind === "public" ? isAccount(to) : kind === "shielded" || DUSK_NAME.test(to) || EVM_ADDRESS.test(to);
+  return identifierKind(to) !== null || DUSK_NAME.test(to) || isEvmAddress(to);
 }
 
 /**
@@ -980,7 +988,7 @@ const ADDRESS_CHARS = 80;
  * without the marks over it, as "ṁ" is an m, and in its plain form, as a
  * fullwidth one, then as the letter of base58's it looks like, as a
  * Cyrillic а for an a, and parted at anything else; a public account or a
- * shielded address, as long as one is once decoded (`recipientKind`).
+ * shielded address, as long as one is once decoded (`addressHint`).
  *
  * @param {string} word
  * @returns {{ address: string, start: number, end: number }[]}
@@ -1013,7 +1021,7 @@ function addressesIn(word) {
   const found = [];
 
   for (const { 0: run, index } of plain.matchAll(BASE58_RUN)) {
-    if (run.length >= ADDRESS_CHARS && recipientKind(run) !== "unknown") found.push({ address: run, end: to[index + run.length - 1], start: from[index] });
+    if (run.length >= ADDRESS_CHARS && addressHint(run) !== "unknown") found.push({ address: run, end: to[index + run.length - 1], start: from[index] });
   }
 
   return found;
@@ -1783,7 +1791,7 @@ function nameAgrees(dusk, link, owners) {
 
   const kind = recipientKind(link.to);
   // What it resolves to of the link's recipient's kind: a shielded address for a shielded one.
-  const same = [...owner].filter((id) => recipientKind(id) === kind);
+  const same = [...owner].filter((id) => addressHint(id) === kind);
 
   return same.length === 0 || same.includes(link.to);
 }
@@ -1963,7 +1971,7 @@ function readLux(amount) {
 
   if (lux === null || lux === 0n) return { lux: null, problem: "Enter an amount greater than 0." };
 
-  return lux > MAX_U64 ? { lux: null, problem: "That amount is too large." } : { lux, problem: null };
+  return lux > U64_MAX ? { lux: null, problem: "That amount is too large." } : { lux, problem: null };
 }
 
 /**
@@ -1974,13 +1982,13 @@ function readLux(amount) {
  * @returns {string | null}
  */
 function recipientProblem(to, net) {
-  if (EVM_ADDRESS.test(to)) return "That's an EVM address, not a Dusk account.";
+  if (isEvmAddress(to)) return "That's an EVM address, not a Dusk account.";
 
-  const kind = recipientKind(to);
+  const kind = identifierKind(to);
 
-  if (kind === "unknown" || (kind === "public" && !isAccount(to))) return "Not a valid address. Check it and try again.";
+  if (!kind) return "Not a valid address. Check it and try again.";
 
-  const blocked = kind === "public" ? (net ? [net] : Object.values(networks)).map((each) => blockedReason(each, to)).find(Boolean) : null;
+  const blocked = kind === "account" ? (net ? [net] : Object.values(networks)).map((each) => blockedReason(each, to)).find(Boolean) : null;
 
   return blocked ? BLOCKED[blocked] : null;
 }

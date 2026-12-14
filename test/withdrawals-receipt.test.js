@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { evmAddressOf } from "@dusk-network/networks/duskevm";
+import { evmAddressOf } from "@dusk-network/app-core/duskevm";
 
 import { WithdrawalError, createWithdrawals, parseWithdrawalReceipt } from "../src/duskevm-withdrawals.js";
 import { like } from "./fixtures/helpers.js";

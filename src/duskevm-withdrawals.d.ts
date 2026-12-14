@@ -7,7 +7,7 @@
  * Dusk, ready for the app's wallet to sign.
  *
  * - Only DUSK withdrawals on the bridge's route count, as Dusk's L1 bridge
- *   pays them out (`decodeWithdrawal` of `@dusk-network/networks/duskevm`):
+ *   pays them out (`decodeWithdrawal` of `./duskevm.js`):
  *   from DuskEVM's messenger to Dusk's, relaying DuskEVM's bridge to
  *   Dusk's, paying a Dusk account, or a contract only whole lux at the
  *   address DuskEVM gives it, and no one past a u64 of lux. Any other
@@ -57,7 +57,7 @@
  */
 
 import type { Account, ContractId, EvmAddress, Network, NetworkRef } from "@dusk-network/networks";
-import type { ClaimCall, ClaimDate, DuskTip, ProveCall, WithdrawalFacts } from "@dusk-network/networks/duskevm";
+import type { ClaimCall, ClaimDate, DuskTip, ProveCall, WithdrawalFacts } from "./duskevm.js";
 
 /** How many of the newest games a proof is looked for among, by default. */
 export declare const GAME_SEARCH_DEPTH: 64;
@@ -82,7 +82,7 @@ export declare const MAX_BATCH: 32;
 export declare const GAS_LIMIT_UPPER: 1000000000n;
 
 /** The gas a withdrawal's start leaves its message on Dusk: 200,000, as OP Stack bridges use. */
-export declare const WITHDRAWAL_MIN_GAS_LIMIT: 200000;
+export { WITHDRAWAL_MIN_GAS_LIMIT } from "./duskevm.js";
 
 /** DuskEVM blocks one log search asks for at once: 100,000, about 2.3 days. */
 export declare const L2_WINDOW: 100000;

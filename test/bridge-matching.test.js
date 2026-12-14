@@ -6,10 +6,10 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import { networks } from "@dusk-network/networks";
-import { evmAddressOf } from "@dusk-network/networks/duskevm";
+import { evmAddressOf } from "@dusk-network/app-core/duskevm";
 
 import { depositArrivals, migrationPayoutOf, migrationPayouts, serviceArrivals, serviceTransferOf } from "../src/bridge.js";
-import { bridgeFinalized, call, depositEntry, details, fakeChain, fakeExplorer, moonlight, tokenTransfer, transferTx, untilArrived, withRoutes } from "./fixtures/bridge.js";
+import { PAID_SEPOLIA, PAYOUT, SEPOLIA, bridgeFinalized, call, depositEntry, details, fakeChain, fakeExplorer, moonlight, tokenTransfer, transferTx, untilArrived } from "./fixtures/bridge.js";
 import { fakeArchive, like } from "./fixtures/helpers.js";
 
 const DUSK = 1_000_000_000n;
@@ -253,9 +253,8 @@ describe("deposits to DuskEVM, on its RPC", () => {
 });
 
 describe("transfers out to another chain", () => {
-  const PAYOUT = `0x${"77".repeat(20)}`;
-  const ROUTE = networks.testnet.routes.services[0];
-  const net = withRoutes(networks.testnet, { services: { "dusk-to-ethereum": { payoutAddress: PAYOUT } } });
+  const ROUTE = SEPOLIA.routes.services[0];
+  const net = PAID_SEPOLIA;
   const TOKEN = /** @type {string} */ (networks.testnet.routes.chains.ethereum.token);
   /** @param {string} n @param {number} block @param {bigint} [wei] */
   const paid = (n, block, wei = DUSK * DUSK) => tokenTransfer({ block, from: PAYOUT, hash: evmHash(n), to: RECIPIENT, token: TOKEN, wei });

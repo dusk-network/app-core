@@ -11,7 +11,7 @@ import { networks } from "@dusk-network/networks";
 import { fakeArchive, readFixture } from "./fixtures/helpers.js";
 import { TRANSFER_CONTRACT } from "../src/history.js";
 import { chainArchive, figures, newYear } from "./fixtures/sozu.js";
-import { stDuskFor } from "@dusk-network/networks/sozu";
+import { stDuskFor } from "@dusk-network/app-core/sozu";
 
 /** @typedef {import("../src/export.js").ExportOptions} ExportOptions */
 

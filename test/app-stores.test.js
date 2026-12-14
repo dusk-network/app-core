@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import { networks } from "@dusk-network/networks";
-import { duskEvmContracts } from "@dusk-network/networks/duskevm";
+import { duskEvmContracts } from "@dusk-network/app-core/duskevm";
 
 import { FINALITY_MARGIN, createHistory, parseHistoryEntry } from "../src/history.js";
 import { shieldedHistory } from "../src/shielded.js";
@@ -291,7 +291,7 @@ describe("the bridge site's kept history", () => {
       [h(2), "transfer", "out"],
       [h(1), "contract_call", "out"],
     ]);
-    assert.equal(before.entries[1].route?.id, "dusk-to-ethereum");
+    assert.equal(before.entries[1].route?.id, "dusk-to-bsc");
     assert.deepEqual(before.entries.map((e) => history.needsDetails(e)), [false, true, false]);
 
     // A visit: the deposit above, and the transfer to the bridge's account's time.

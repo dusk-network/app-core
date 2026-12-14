@@ -131,7 +131,7 @@ export type HistoryEntry = {
 
 /**
  * What a call to DuskEVM's bridge or Portal did, read by
- * `@dusk-network/networks/duskevm`'s `decodeBridgeCall`: a deposit's amount
+ * `./duskevm.js`'s `decodeBridgeCall`: a deposit's amount
  * and the DuskEVM address it pays; a withdrawal's proof or claim, its
  * amount, its hash (which the Portal keys it by), whom it pays on Dusk (an
  * account, or a contract's ID) and its nonce, the same in its proof and its
@@ -531,3 +531,14 @@ export type History = {
 
 /** One account's history, synced from `archive` into the app's `store`. */
 export declare function createHistory(options: HistoryOptions): History;
+
+/** Unsafe integer literals remain decimal strings. */
+export declare function parseJsonExact(text: string): any;
+/** Query a contract with binary arguments. Retries HTTP 429, 502, 503 and 504 twice. */
+export declare function readContract(options: {
+  nodeUrl: string;
+  contractId: string;
+  fnName: string;
+  args: Uint8Array;
+  fetch?: typeof fetch;
+}): Promise<Uint8Array>;

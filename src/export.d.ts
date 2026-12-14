@@ -344,7 +344,7 @@ export declare function rewardsByYear(options: {
   price?: ExportOptions["price"];
   timeZone?: string;
   complete?: boolean;
-  /** Sozu's status as read now (`readSozuStatus` of `@dusk-network/networks/sozu`, or the extension's): what the stDUSK held is worth now, and the pool (`contracts.pool`), else the one the rows called. */
+  /** Sozu's status as read now (`readSozuStatus` of `./sozu.js`, or the extension's): what the stDUSK held is worth now, and the pool (`contracts.pool`), else the one the rows called. */
   status?: (SozuStatusLike & { contracts?: { pool?: string | null } | null }) | null;
   /** The archive the rate at each new year is read from. */
   archive?: Pick<Archive, "query">;

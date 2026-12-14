@@ -9,10 +9,15 @@
  * @module
  */
 
-import { networkFor } from "@dusk-network/networks";
-import { accountToRawKey } from "@dusk-network/networks/account";
+import { resolveNetwork } from "./network.js";
+import { U32_MAX, U64_MAX, WEI_PER_LUX, wholeOf } from "./values.js";
+import { EVM_ADDRESS, toHex as hex } from "./hex.js";
+import { accountToRawKey, isAccount, isEvmAddress } from "./account.js";
 import {
   BRIDGE_FUNCTIONS,
+  PROOF_NODES_AT,
+  PROVE_ROOT,
+  WITHDRAWAL_MIN_GAS_LIMIT,
   GAME_STATUS,
   claimFrom,
   claimReadiness,
@@ -26,9 +31,9 @@ import {
   isCandidateGame,
   isEligibleGame,
   wallTime,
-} from "@dusk-network/networks/duskevm";
-import { formatEvmAddress } from "@dusk-network/networks/format";
-import { withdrawalGasLimit } from "@dusk-network/networks/gas";
+} from "./duskevm.js";
+import { formatEvmAddress } from "./format.js";
+import { withdrawalGasLimit } from "./gas.js";
 import {
   decodeAbiParameters,
   decodeEventLog,
@@ -43,7 +48,7 @@ import {
   toRlp,
 } from "viem";
 
-import { addCoverage, topGap } from "./history.js";
+import { addCoverage, readContract, topGap } from "./history.js";
 
 /** @typedef {import("./duskevm-withdrawals.js").DataDriver} DataDriver */
 /** @typedef {import("./duskevm-withdrawals.js").DriverSource} DriverSource */
@@ -67,11 +72,11 @@ import { addCoverage, topGap } from "./history.js";
 /** @typedef {import("./duskevm-withdrawals.js").WithdrawalsOptions} WithdrawalsOptions */
 /** @typedef {import("@dusk-network/networks").Network} Network */
 /** @typedef {import("@dusk-network/networks").NetworkRef} NetworkRef */
-/** @typedef {import("@dusk-network/networks/duskevm").ClaimDate} ClaimDate */
-/** @typedef {import("@dusk-network/networks/duskevm").DuskRecipient} DuskRecipient */
-/** @typedef {import("@dusk-network/networks/duskevm").DuskTip} DuskTip */
-/** @typedef {import("@dusk-network/networks/duskevm").GameRules} GameRules */
-/** @typedef {import("@dusk-network/networks/duskevm").WithdrawalFacts} WithdrawalFacts */
+/** @typedef {import("./duskevm.js").ClaimDate} ClaimDate */
+/** @typedef {import("./duskevm.js").DuskRecipient} DuskRecipient */
+/** @typedef {import("./duskevm.js").DuskTip} DuskTip */
+/** @typedef {import("./duskevm.js").GameRules} GameRules */
+/** @typedef {import("./duskevm.js").WithdrawalFacts} WithdrawalFacts */
 /**
  * What the Portal and the factory said of a withdrawal, in one query.
  *
@@ -93,7 +98,7 @@ export const RESOLVED_PAGES = 3;
 export const RESOLVER_LAG_SECONDS = 3_600;
 export const MAX_BATCH = 32;
 export const GAS_LIMIT_UPPER = 1_000_000_000n;
-export const WITHDRAWAL_MIN_GAS_LIMIT = 200_000;
+export { WITHDRAWAL_MIN_GAS_LIMIT };
 export const L2_WINDOW = 100_000;
 export const L2_RUN_REQUESTS = 8;
 export const UNFINALIZED_MARGIN = 1_800;
@@ -121,9 +126,6 @@ const ZERO_ADDRESS = "0x0000000000000000000000000000000000000000";
 /** @type {`0x${string}`} */
 const ZERO_HASH = "0x0000000000000000000000000000000000000000000000000000000000000000";
 const MESSAGE_PASSER = "0x4200000000000000000000000000000000000016";
-const WEI_PER_LUX = 1_000_000_000n;
-const U64_MAX = (1n << 64n) - 1n;
-const U32_MAX = (1n << 32n) - 1n;
 /** The low 240 bits of a withdrawal's nonce: its count, under its version. */
 const NONCE_COUNT = (1n << 240n) - 1n;
 
@@ -137,22 +139,9 @@ const L2_RECHECK_MS = 60 * 60_000;
 // a sync keeps to read again, the newest: older ones are left to its passes
 // over all the blocks.
 const L2_OPEN_RANGES = 16;
-// Answers a read is sent again for, a quarter second, then half a second later.
-const RETRY_STATUSES = new Set([429, 502, 503, 504]);
-const ATTEMPTS = 3;
-const RETRY_MS = 250;
 
 const PROVE = BRIDGE_FUNCTIONS.prove;
 const CLAIM = BRIDGE_FUNCTIONS.claim;
-/**
- * A proof's archived arguments end with their root: the output root proof
- * (version, state root, message passer storage root, block hash: 32 bytes
- * each), the game's index (32), the withdrawal (144), and its proof's
- * nodes, a Vec<Vec<u8>> (8), as the Portal's data driver writes them.
- */
-const PROVE_ROOT = 312;
-const PROOF_NODES_AT = 304;
-
 const MESSAGE_PASSED = parseAbi([
   "event MessagePassed(uint256 indexed nonce, address indexed sender, address indexed target, uint256 value, uint256 gasLimit, bytes data, bytes32 withdrawalHash)",
 ]);
@@ -216,9 +205,6 @@ const settle = (promise) =>
     (error) => ({ error: asError(error) })
   );
 
-/** @param {number} ms */
-const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-
 /**
  * Bytes as a driver gives or takes them: 0x hex, a Uint8Array, an
  * ArrayBuffer, or an array of numbers.
@@ -266,7 +252,7 @@ function fixedBytes(value, length) {
  * @param {ArrayLike<number>} bytes
  * @returns {`0x${string}`}
  */
-const hexOf = (bytes) => `0x${Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("")}`;
+const hexOf = (bytes) => `0x${hex(bytes)}`;
 
 /**
  * A U256 as the contracts take it: 32 bytes, big-endian.
@@ -355,11 +341,9 @@ function contractIdHex(value) {
 function evmAddress(value, what) {
   const text = typeof value === "string" ? value.trim() : "";
 
-  if (!/^0x[0-9a-fA-F]{40}$/.test(text)) throw new TypeError(`${what} isn't an EVM address`);
+  if (!EVM_ADDRESS.test(text)) throw new TypeError(`${what} isn't an EVM address`);
 
-  const digits = text.slice(2);
-
-  if (digits !== digits.toLowerCase() && digits !== digits.toUpperCase() && formatEvmAddress(text) !== text) {
+  if (!isEvmAddress(text)) {
     throw new TypeError(`${what}'s checksum is wrong`);
   }
 
@@ -378,8 +362,8 @@ function submitterOf(value) {
 
   const text = typeof value === "string" ? value.trim() : "";
 
-  if (/^0x[0-9a-fA-F]{40}$/.test(text)) return evmAddress(text, "The submitter");
-  if (!accountToRawKey(text)) throw new TypeError("The submitter isn't a Dusk account or an EVM address");
+  if (EVM_ADDRESS.test(text)) return evmAddress(text, "The submitter");
+  if (!isAccount(text)) throw new TypeError("The submitter isn't a Dusk account or an EVM address");
 
   return /** @type {`0x${string}`} */ (evmAddressOf(text).toLowerCase());
 }
@@ -407,28 +391,13 @@ const recipientSubmitter = (facts) =>
   facts.recipient.kind === "account" ? /** @type {`0x${string}`} */ (evmAddressOf(facts.recipient.account).toLowerCase()) : null;
 
 /**
- * @param {unknown} value
- * @param {string} what
- * @returns {bigint}
- */
-function wholeOf(value, what) {
-  if (typeof value === "bigint") return value;
-
-  if ((typeof value === "number" && Number.isSafeInteger(value)) || (typeof value === "string" && /^\s*\d+\s*$/.test(value))) {
-    return BigInt(value);
-  }
-
-  throw new TypeError(`${what} is a whole number`);
-}
-
-/**
  * The network a reference names; a TypeError for one there's no file for.
  *
  * @param {NetworkRef} network
  * @returns {Network}
  */
 function networkOf(network) {
-  const net = network && typeof network === "object" ? network : networkFor(/** @type {number | bigint | string} */ (network));
+  const net = resolveNetwork(network);
 
   if (!net || typeof net.chainId !== "number") throw new TypeError("Not one of the networks");
 
@@ -952,26 +921,9 @@ function createReads({ cache, contracts, drivers, fetch, nodeUrl }) {
    */
   async function read(pick, id, fnName, args) {
     const driver = pick(await loaded());
-    const body = driver.encodeInputFn(fnName, driverJson(args));
-
-    for (let attempt = 1; ; attempt += 1) {
-      const response = await send(`${base}/on/contracts:${id}/${fnName}`, {
-        body: /** @type {BodyInit} */ (/** @type {unknown} */ (body)),
-        headers: { "Content-Type": "application/octet-stream" },
-        method: "POST",
-      });
-
-      if (response.ok) return driver.decodeOutputFn(fnName, new Uint8Array(await response.arrayBuffer()));
-
-      if (attempt >= ATTEMPTS || !RETRY_STATUSES.has(response.status)) {
-        // A refusal carries the contract's own words, as a check's does.
-        const refusal = await response.text().catch(() => "");
-
-        throw new Error(refusal || `The ${fnName} read failed with HTTP ${response.status}`);
-      }
-
-      await sleep(RETRY_MS * 2 ** (attempt - 1));
-    }
+    const input = driver.encodeInputFn(fnName, driverJson(args));
+    const reply = await readContract({ nodeUrl: base, contractId: id, fnName, args: input, fetch: send });
+    return driver.decodeOutputFn(fnName, reply);
   }
 
   /** @param {string} fnName @param {unknown} [args] */
@@ -2490,7 +2442,7 @@ async function explorerJson(send, api, path, params = {}) {
 function listedAddress(value) {
   const hash = typeof value === "string" ? value : value && typeof value === "object" && "hash" in value ? /** @type {any} */ (value).hash : null;
 
-  return typeof hash === "string" && /^0x[0-9a-fA-F]{40}$/.test(hash) ? /** @type {`0x${string}`} */ (hash.toLowerCase()) : null;
+  return typeof hash === "string" && EVM_ADDRESS.test(hash) ? /** @type {`0x${string}`} */ (hash.toLowerCase()) : null;
 }
 
 /**

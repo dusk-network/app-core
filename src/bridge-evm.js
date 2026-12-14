@@ -7,8 +7,9 @@
  */
 
 import { networks, routes } from "@dusk-network/networks";
-import { formatEvmAddress } from "@dusk-network/networks/format";
+import { formatEvmAddress } from "./format.js";
 
+import { memoText } from "./hex.js";
 import { memoTextOf } from "./moved.js";
 import { EVM_HASH, RANGE_REFUSED, TIMEOUT_MS, TRANSFER_TOPIC, WEI_PER_LUX, addressOf, messageOf, networkOf, reader, urlOf } from "./bridge-common.js";
 
@@ -127,26 +128,6 @@ export function bridgedTo(rows) {
 
 /** The transfer contract, whose moonlight event a public transfer writes. */
 const TRANSFER_CONTRACT = networks.mainnet.contracts.transfer;
-
-const utf8 = new TextDecoder("utf-8", { fatal: true });
-
-/**
- * A memo's bytes, given as hex, as UTF-8 text: "" for none, and for bytes
- * that aren't UTF-8.
- *
- * @param {unknown} hex
- */
-function memoText(hex) {
-  const text = String(hex ?? "").replace(/^0x/i, "");
-
-  if (!/^(?:[0-9a-fA-F]{2})+$/.test(text)) return "";
-
-  try {
-    return utf8.decode(Uint8Array.from(text.match(/../g) ?? [], (byte) => parseInt(byte, 16)));
-  } catch {
-    return "";
-  }
-}
 
 /**
  * @param {{ archive: Pick<Archive, "query">, network: BridgeNetwork, addresses: Iterable<string> }} options

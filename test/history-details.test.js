@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { duskEvmContracts } from "@dusk-network/networks/duskevm";
+import { duskEvmContracts } from "@dusk-network/app-core/duskevm";
 
 import { DETAILS_BATCH, createArchive, createHistory, fetchTxDetails, fetchTxNonce, parseHistoryEntry } from "../src/history.js";
 import {

@@ -4,7 +4,7 @@ import { describe, it } from "node:test";
 import { networks, routes } from "@dusk-network/networks";
 
 import { TRANSFER_TOPIC, migrationPayoutOf, migrationPayouts, serviceArrivals, serviceTransferOf } from "../src/bridge.js";
-import { fakeChain, moonlight, tokenTransfer, topicOf, transferTx, untilArrived, withRoutes } from "./fixtures/bridge.js";
+import { PAID_SEPOLIA, PAYOUT, SEPOLIA, fakeChain, moonlight, tokenTransfer, topicOf, transferTx, untilArrived, withRoutes } from "./fixtures/bridge.js";
 import { fakeArchive, like } from "./fixtures/helpers.js";
 
 const DUSK = 1_000_000_000n;
@@ -119,9 +119,9 @@ describe("migrations into Dusk", () => {
 
   describe("found by the archive's memo index, as a receipt shows one migration", () => {
     // Testnet's migration route, with a payout account.
-    const PAYER = networks.testnet.routes.services[0].account;
+    const PAYER = SEPOLIA.routes.services[0].account;
     const OTHER = networks.mainnet.routes.services[0].account;
-    const net = withRoutes(networks.testnet, { migrations: { "ethereum-to-dusk": { payoutAccount: PAYER } } });
+    const net = withRoutes(SEPOLIA, { migrations: { "ethereum-to-dusk": { payoutAccount: PAYER } } });
     const HASH = `0x${"cd".repeat(32)}`;
     const migration = { amount: 3n * DUSK, at: 1_792_980_000_000, hash: HASH, route: "ethereum-to-dusk" };
     /** @param {any[]} payouts */
@@ -320,11 +320,10 @@ describe("transfers out to BNB Smart Chain", () => {
 
   describe("on the Sepolia route, with its payout address", () => {
     const SENDER = networks.mainnet.routes.services[0].account;
-    const SERVICE = networks.testnet.routes.services[0].account;
+    const SERVICE = SEPOLIA.routes.services[0].account;
     const RECIPIENT = "0x3E5B8223e638CB414BEF8CF95393460cA1C3a11d";
-    const PAYOUT = `0x${"77".repeat(20)}`;
     const TOKEN = /** @type {string} */ (networks.testnet.routes.chains.ethereum.token);
-    const net = withRoutes(networks.testnet, { services: { "dusk-to-ethereum": { payoutAddress: PAYOUT } } });
+    const net = PAID_SEPOLIA;
     /** @param {string} byte @param {Record<string, unknown>} [fields] @returns {any} */
     const transfer = (byte, fields = {}) => ({ hash: dusk(byte), route: "dusk-to-ethereum", ...fields });
     /** @param {string} n @param {number} block @param {bigint} [wei] */

@@ -8,7 +8,7 @@
  * @module
  */
 
-import { shortAccount } from "@dusk-network/networks/format";
+import { shortAccount } from "./format.js";
 
 import { ownerOf } from "./owners.js";
 import { lettersOf, nameSkeleton, plainChar } from "./plain.js";

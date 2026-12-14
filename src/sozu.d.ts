@@ -1,7 +1,7 @@
 /**
  * A person's stake with Sozu, for the Dusk apps: from their activity and the
  * status the apps read of Sozu (`readSozuStatus` of
- * `@dusk-network/networks/sozu`), what they put in, what they took out, what
+ * `./sozu.js`), what they put in, what they took out, what
  * it's worth now and what it earned, what an amount earns in a year at the
  * present rate after Sozu's share and the deposit fee, and a line that says what
  * the rate is made of. Nothing here keeps state.
@@ -32,6 +32,196 @@
  *
  * @module
  */
+
+import type { NetworkRef } from "@dusk-network/networks";
+
+/** The pool's rate: the DUSK staked through it over the stDUSK there is. */
+export type SozuPool = { stake: bigint; supply: bigint };
+
+/** A fee rate as Sozu's substrate gives it: the numerator over the denominator. */
+export type SozuFeeRate = { numerator: bigint; denominator: bigint };
+
+/** Sozu's fees: on each deposit, and on the rewards. */
+export type SozuFees = { deposit: SozuFeeRate; reward: SozuFeeRate };
+
+/**
+ * Sozu's switches: maintenance stops deposits; while it synchronizes, a
+ * stake or an unstake can fail. Each is null when it couldn't be read.
+ */
+export type SozuFlags = { maintenance: boolean | null; synchronization: boolean | null };
+
+/** A contract read through the app's batcher: the reply's bytes, or a rejection. */
+export type SozuRead = (
+  contractId: string,
+  fnName: string,
+  args: Uint8Array
+) => Promise<Uint8Array> | Uint8Array;
+
+/** The contracts the figures are read from, as the hub named them; null where none is known. */
+export type SozuContractIds = {
+  pool: string | null;
+  stDusk: string | null;
+  substrate: string | null;
+};
+
+/** What a hub named last, and which of those it named itself. */
+export type SozuNamed = {
+  ids: SozuContractIds;
+  fromHub: { pool: boolean; stDusk: boolean; substrate: boolean };
+};
+
+/** What an account has with Sozu. Each figure is null when it couldn't be read; `error` says why. */
+export type SozuStatus = {
+  contracts: { hub: string } & SozuContractIds;
+  /** "hub" when the hub named all three contracts, else "fallback". */
+  source: "hub" | "fallback";
+  pool: SozuPool | null;
+  /** Null when no account was given; each balance null when it couldn't be read. */
+  position: {
+    /** The DUSK the account has with Sozu, as the pool counts it: the Max to unstake. */
+    balance: bigint | null;
+    /** The account's stDUSK; unknown while the stDUSK token isn't. */
+    stDusk: bigint | null;
+  } | null;
+  fees: SozuFees | null;
+  flags: SozuFlags;
+  error: string;
+};
+
+/** Where a status read starts: a network's `sozu` as it is, or the hub and the contracts known before it answers. */
+export type SozuStart =
+  | { hub: string; fallbacks: { pool?: string | null; stDusk?: string | null; substrate?: string | null } }
+  | { hub: string; pool?: string | null; stDusk?: string | null; substrate?: string | null };
+
+/** The pool's functions a wallet calls. */
+export declare const SOZU_FN: Readonly<{ STAKE: "sozu_stake"; UNSTAKE: "sozu_unstake" }>;
+
+/**
+ * Whether a call is a stake or an unstake with Sozu: `sozu_stake` or
+ * `sozu_unstake` on the network's own pool, as its file has it, or on a pool
+ * its hub named, in `pools`. The same functions on any other contract
+ * aren't Sozu's. Throws a TypeError for a network there's no file for.
+ */
+export declare function isSozuCall(
+  net: NetworkRef,
+  call: { contractId?: string | null; fnName?: string | null },
+  options?: { pools?: Iterable<string> }
+): boolean;
+
+export { SOZU_GAS } from "./gas.js";
+
+/** `hub.contract(name)`'s argument for each name the hub keeps, in hex: the name as an rkyv 0.7 string. */
+export declare const HUB_NAME_ARGS: Readonly<{
+  pool: string;
+  relayer: string;
+  "staked-dusk": string;
+  substrate: string;
+  vault: string;
+}>;
+
+/** An amount as Sozu's pool takes it: a u64, in 8 bytes, little-endian. Throws past a u64. */
+export declare function encodeU64(value: bigint): Uint8Array;
+
+/** The pool's rate from `exchange_rate`'s `{ numerator, denominator }`, as numbers, strings or bigints. */
+export declare function parsePool(rate: unknown): SozuPool;
+
+/** A ratio as Sozu's contracts give it: two little-endian u64s, numerator first. Throws on any other length. */
+export declare function parseFeeRate(bytes: Uint8Array): SozuFeeRate;
+
+/** The fee Sozu takes from `amount` at `rate`, rounded up as its pool rounds it. */
+export declare function sozuFee(amount: bigint, rate: SozuFeeRate): bigint;
+
+/** A fee rate as a percentage: "0.25%", "15%". */
+export declare function feePercent(rate: SozuFeeRate, locale?: string): string;
+
+/**
+ * About how much stDUSK `amount` gets now before any fee, rounded down: 1:1
+ * while the pool is empty, as its contract mints then; null without a rate.
+ */
+export declare function stDuskFor(amount: bigint, pool: SozuPool | null): bigint | null;
+
+/**
+ * A stake of `amount` as the pool takes it: the deposit fee, rounded up; what
+ * is left, which the stDUSK is worth now; and the stDUSK, rounded down. It
+ * goes ahead (`ok`) only when that is at least 1 lux of stDUSK: anything
+ * less, the pool refuses, and the call is charged its whole gas limit.
+ */
+export declare function sozuStake(
+  amount: bigint,
+  pool: SozuPool | null,
+  depositFee?: SozuFeeRate | null
+): { fee: bigint; ok: boolean; stDusk: bigint | null; worth: bigint };
+
+/** Whether an unstake goes ahead: more than 0, and no more than `pool.balance_of` the account. It pays out in the same transaction, with no fee. */
+export declare function sozuUnstakeAllowed(amount: bigint, balance: bigint): boolean;
+
+/** The least stake that gets any stDUSK at the rate now, after the deposit fee; null when none can. */
+export declare function leastSozuStake(pool: SozuPool | null, depositFee?: SozuFeeRate | null): bigint | null;
+
+/** What one stDUSK is worth now, in lux; null without a rate. */
+export declare function duskPerStDusk(pool: SozuPool | null): bigint | null;
+
+/** An amount the pool's reads give, as lux: 0 for anything that isn't one. */
+export declare function readLux(value: unknown): bigint;
+
+/** `hub.contract`'s reply, an `Option<ContractId>`: the ID in hex, or null when the hub names none. */
+export declare function decodeContractId(bytes: Uint8Array): string | null;
+
+/** A u64 reply, little-endian: a balance. */
+export declare function decodeU64(bytes: Uint8Array): bigint;
+
+/** Whether a switch is on: exactly one byte, 0 or 1. Anything else throws, so it reads as unknown. */
+export declare function decodeSwitch(bytes: Uint8Array): boolean;
+
+/**
+ * A stake or an unstake as a transaction carries it, sent from a public
+ * account: a stake sends the amount along as its deposit, an unstake
+ * nothing; the argument is the amount as a u64.
+ */
+export declare function sozuCall(
+  poolId: string,
+  fnName: "sozu_stake" | "sozu_unstake",
+  amount: bigint
+): { contractId: string; deposit: bigint; fnArgs: Uint8Array; fnName: string };
+
+/**
+ * Reads what an account has with Sozu, in one query a refresh: the contracts
+ * the hub names now, the pool's rate, the account's balances, Sozu's fees
+ * and its two switches. The figures come from the contracts the hub named
+ * last, and again from new ones only when it names others. `account` is
+ * `balance_of`'s argument, as the pool's data driver encodes the account.
+ */
+export declare function readSozuStatus(options: {
+  read: SozuRead;
+  contracts: SozuStart;
+  account?: Uint8Array | null;
+  named?: Map<string, SozuNamed>;
+}): Promise<SozuStatus>;
+
+/**
+ * About what native staking pays a year across the network, as a fraction
+ * (0.235 is 23.5%): a simple rate, as rewards don't compound unless they're
+ * claimed and staked again. `provisioners` is the node's
+ * /on/node/provisioners reply. Null when nothing is staked.
+ */
+export declare function nativeRateEstimate(options: {
+  provisioners: ReadonlyArray<{ amount?: number | string | bigint; eligibility?: number | bigint }>;
+  tipHeight: number | bigint;
+  /** 10 by default. */
+  blockTimeSeconds?: number;
+}): number | null;
+
+/**
+ * About what Sozu pays a year: native × (1 − Sozu's reward fee), the fee as
+ * `readSozuStatus` gives it or as a fraction. Null without either.
+ */
+export declare function sozuRateEstimate(
+  native: number | null,
+  rewardFee:
+    | { numerator: bigint | number | string; denominator: bigint | number | string }
+    | number
+    | null
+): number | null;
 
 import type { ActivityRow } from "./activity.js";
 import type { FactCache } from "./bridge.js";
@@ -258,7 +448,7 @@ export type NativeRewards = {
  * the same; without, for `maxAgeMs`, an hour unless asked. Two reads at once
  * make one. Null where it can't be read, or nothing is staked: then the rate
  * is estimated as before (`nativeRateEstimate` of
- * `@dusk-network/networks/rates`). Its `rate` goes where that one did, as
+ * `./sozu.js`). Its `rate` goes where that one did, as
  * `nativeRate`; `days` says over what.
  */
 export declare function nativeRewards(options: {

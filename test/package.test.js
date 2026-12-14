@@ -1,16 +1,16 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 /** The JS entry points, each with its declarations. */
-const ENTRIES = ["./amounts", "./text", "./payment-links", "./requests", "./prices", "./gas", "./names", "./recovery-words", "./history", "./shielded", "./activity", "./export", "./sozu", "./bridge", "./bridge-explorer", "./duskevm-withdrawals"];
+const ENTRIES = ["./amounts", "./text", "./payment-links", "./requests", "./prices", "./gas", "./names", "./recovery-words", "./history", "./shielded", "./activity", "./export", "./sozu", "./bridge", "./bridge-explorer", "./duskevm-withdrawals", "./account", "./format", "./duskevm"];
 /** The modules the entry points share, which aren't entry points. */
-const SHARED = ["./src/bridge-common.js", "./src/bridge-evm.js", "./src/bridge-ledger.js", "./src/bridge-status.js", "./src/confusables.js", "./src/moved.js", "./src/owners.js", "./src/plain.js"];
+const SHARED = ["./src/network.js", "./src/values.js", "./src/bls.js", "./src/jubjub.js", "./src/keccak.js", "./src/hex.js", "./src/bridge-common.js", "./src/bridge-evm.js", "./src/bridge-ledger.js", "./src/bridge-status.js", "./src/confusables.js", "./src/moved.js", "./src/owners.js", "./src/plain.js"];
 /** The shared modules that need nothing: data, and one rule. */
-const DATA = ["./src/confusables.js", "./src/moved.js", "./src/owners.js"];
+const DATA = ["./src/bls.js", "./src/jubjub.js", "./src/keccak.js", "./src/hex.js", "./src/values.js", "./src/confusables.js", "./src/moved.js", "./src/owners.js"];
 /** The entry points that need nothing from anywhere. */
 const SELF_CONTAINED = ["./amounts", "./text", "./gas", "./recovery-words"];
 /** The one entry point that may use viem, an optional peer: an app that uses no other installs none. */
@@ -52,25 +52,28 @@ function loads(file) {
 }
 
 describe("the package", () => {
-  it("is an ES module under MPL-2.0 whose one runtime dependency, the networks' rules, is pinned exactly", () => {
+  it("is an ES module under MPL-2.0 with a required manifest peer", () => {
     assert.equal(pkg.name, "@dusk-network/app-core");
     assert.equal(pkg.type, "module");
     assert.equal(pkg.license, "MPL-2.0");
-    assert.deepEqual(Object.keys(pkg.dependencies), ["@dusk-network/networks"]);
-    assert.match(pkg.dependencies["@dusk-network/networks"], /^\d+\.\d+\.\d+$/);
+    assert.equal(pkg.sideEffects, false);
+    assert.deepEqual(pkg.dependencies ?? {}, {});
+    assert.deepEqual(pkg.peerDependencies, { "@dusk-network/networks": ">=0.4.0 <2.0.0", viem: "^2.55.2" });
+    assert.deepEqual(pkg.peerDependenciesMeta, { viem: { optional: true } });
   });
 
-  it("takes viem as an optional peer and tests with its lowest version", () => {
-    assert.deepEqual(pkg.peerDependencies, { viem: `^${pkg.devDependencies.viem}` });
-    assert.deepEqual(pkg.peerDependenciesMeta, { viem: { optional: true } });
-    assert.deepEqual(Object.keys(pkg.devDependencies), ["viem"]);
-
+  it("tests both peers at their minimum versions and checks the JSR import map", () => {
     const lock = JSON.parse(source("package-lock.json"));
-
-    assert.equal(lock.packages["node_modules/viem"].dev, true);
-
-    // On JSR, the same range: without it JSR would take the version installed.
-    assert.deepEqual(JSON.parse(source("jsr.json")).imports, { viem: `npm:viem@${pkg.peerDependencies.viem}` });
+    assert.deepEqual(pkg.devDependencies, { "@dusk-network/networks": "0.4.0", viem: "2.55.2" });
+    for (const [peer, version] of Object.entries(pkg.devDependencies)) {
+      const installed = lock.packages[`node_modules/${peer}`];
+      assert.equal(installed.dev, true);
+      assert.equal(installed.version, version);
+    }
+    assert.deepEqual(JSON.parse(source("jsr.json")).imports, {
+      "@dusk-network/networks": `jsr:@dusk/networks@^${pkg.devDependencies["@dusk-network/networks"]}`,
+      viem: `npm:viem@${pkg.peerDependencies.viem}`,
+    });
   });
 
   it("exports each entry point with its types", async () => {
@@ -199,6 +202,14 @@ describe("the package", () => {
     }
   });
 
+  it("uses only the manifest root, including type imports and scripts", () => {
+    for (const dir of ["src", "scripts", "test", "test-types"]) {
+      for (const file of readdirSync(new URL(`../${dir}/`, import.meta.url), { recursive: true })) {
+        if (/\.[cm]?[jt]s$/.test(file)) assert.doesNotMatch(source(`${dir}/${file}`), /@dusk-network\/networks\//, file);
+      }
+    }
+  });
+
   it("runs in an extension's service worker and older browsers: no page, no browser storage, no code loaded at runtime", () => {
     const own = new Set([...Object.values(pkg.exports).map((target) => (typeof target === "string" ? target : target.default)), ...SHARED]);
 
@@ -207,6 +218,7 @@ describe("the package", () => {
       // The code, without its comments.
       const { code, from } = moduleOf(file);
 
+      assert.doesNotMatch(code, /\bWebAssembly\b|\.wasm["']/i, file);
       // The page's globals (a sync's `window` is its span of blocks), and browser storage.
       assert.doesNotMatch(code, /(?<![\w$.])(?:window|document|chrome|browser)\s*[.[]/, file);
       assert.doesNotMatch(code, /\b(?:localStorage|sessionStorage|indexedDB)\b/, file);
@@ -220,7 +232,7 @@ describe("the package", () => {
       assert.equal([...code.matchAll(/^import\b/gm)].length, [...code.matchAll(/^import\b[^;]*?\bfrom\s+"[^"]+";/gm)].length, `${file}: every import is read`);
       for (const each of from) {
         assert.ok(
-          each.split("/").slice(0, 2).join("/") === "@dusk-network/networks" || own.has(`./src/${each.slice(2)}`) || (each === "viem" && entry === VIEM_ENTRY),
+          each === "@dusk-network/networks" || (each.startsWith("./") && own.has(`./src/${each.slice(2)}`)) || (each === "viem" && entry === VIEM_ENTRY),
           `${file}: ${each}`
         );
       }
@@ -228,7 +240,7 @@ describe("the package", () => {
   });
 
   it("lets an app that follows deposits on the explorer alone load just that: /bridge-explorer loads neither the RPC path nor /history", () => {
-    assert.deepEqual(loads(pkg.exports["./bridge-explorer"].default), ["./src/bridge-common.js", "./src/bridge-explorer.js"]);
+    assert.deepEqual(loads(pkg.exports["./bridge-explorer"].default), ["./src/account.js", "./src/bls.js", "./src/bridge-common.js", "./src/bridge-explorer.js", "./src/format.js", "./src/hex.js", "./src/jubjub.js", "./src/keccak.js", "./src/values.js"]);
     assert.ok(loads(pkg.exports["./bridge"].default).includes("./src/history.js"));
   });
 
@@ -246,51 +258,11 @@ describe("the package", () => {
     const report = JSON.parse(execFileSync("npm", ["pack", "--dry-run", "--json", "--ignore-scripts", "--allow-directory=all"], { cwd: root, encoding: "utf8" }));
     const packed = Array.isArray(report) ? report[0] : report[pkg.name];
 
-    assert.deepEqual(packed.files.map((/** @type {{ path: string }} */ f) => f.path).sort(), [
-      "CHANGELOG.md",
-      "LICENSE",
-      "README.md",
-      "package.json",
-      "src/activity.d.ts",
-      "src/activity.js",
-      "src/amounts.d.ts",
-      "src/amounts.js",
-      "src/bridge-common.js",
-      "src/bridge-evm.js",
-      "src/bridge-explorer.d.ts",
-      "src/bridge-explorer.js",
-      "src/bridge-ledger.js",
-      "src/bridge-status.js",
-      "src/bridge.d.ts",
-      "src/bridge.js",
-      "src/confusables.js",
-      "src/duskevm-withdrawals.d.ts",
-      "src/duskevm-withdrawals.js",
-      "src/export.d.ts",
-      "src/export.js",
-      "src/gas.d.ts",
-      "src/gas.js",
-      "src/history.d.ts",
-      "src/history.js",
-      "src/moved.js",
-      "src/names.d.ts",
-      "src/names.js",
-      "src/owners.js",
-      "src/payment-links.d.ts",
-      "src/payment-links.js",
-      "src/plain.js",
-      "src/prices.d.ts",
-      "src/prices.js",
-      "src/recovery-words.d.ts",
-      "src/recovery-words.js",
-      "src/requests.d.ts",
-      "src/requests.js",
-      "src/shielded.d.ts",
-      "src/shielded.js",
-      "src/sozu.d.ts",
-      "src/sozu.js",
-      "src/text.d.ts",
-      "src/text.js",
-    ]);
+    const expected = [
+      "CHANGELOG.md", "LICENSE", "README.md", "package.json",
+      ...ENTRIES.flatMap((entry) => [`src/${entry.slice(2)}.js`, `src/${entry.slice(2)}.d.ts`]),
+      ...SHARED.map((path) => path.slice(2)),
+    ];
+    assert.deepEqual(packed.files.map((/** @type {{ path: string }} */ f) => f.path).sort(), expected.sort());
   });
 });

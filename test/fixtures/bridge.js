@@ -5,7 +5,7 @@
 import { createHash } from "node:crypto";
 
 import { networks } from "@dusk-network/networks";
-import { duskEvmContracts, encodeDepositArgs } from "@dusk-network/networks/duskevm";
+import { duskEvmContracts, encodeDepositArgs } from "@dusk-network/app-core/duskevm";
 
 import { ETH_BRIDGE_FINALIZED_TOPIC, TRANSFER_TOPIC } from "../../src/bridge.js";
 import { TRANSFER_CONTRACT } from "../../src/history.js";
@@ -372,3 +372,16 @@ export function withRoutes(net, { migrations = {}, services = {} }) {
     },
   };
 }
+
+// Testnet's stopped Sepolia routes from networks v0.3.2. Matching old
+// transfers still needs their original fee and missing payout endpoints.
+export const SEPOLIA = {
+  ...networks.testnet,
+  routes: {
+    ...networks.testnet.routes,
+    migrations: [{ id: "ethereum-to-dusk", chain: "ethereum", contract: "0x7B1FF96D7edC07D8d83eC2A4da99EF8215a7366B", payoutAccount: null, typicalSeconds: null, running: false }],
+    services: [{ id: "dusk-to-ethereum", chain: "ethereum", account: "25z9o6qCaVk1ReyHjmB4pyXcE3D1vRu4FVV1rR8ChYcosdTSktkANLDHq9GD6B4985Q1S2KrDZYBRrohWAjrNmACFUb3UMSRyYctJRzh3d28R1ZNC1ZyKm1HwXL4FF5Etftt", payoutAddress: null, feeLux: "1000000000", typicalSeconds: null, running: false }],
+  },
+};
+export const PAYOUT = `0x${"77".repeat(20)}`;
+export const PAID_SEPOLIA = withRoutes(SEPOLIA, { services: { "dusk-to-ethereum": { payoutAddress: PAYOUT } } });

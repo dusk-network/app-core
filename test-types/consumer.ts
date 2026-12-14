@@ -818,7 +818,7 @@ import { stDuskWorth, sozuFacts, sozuPosition, sozuRate, sozuRateLine, sozuYear,
 import type { ActivityRow as ReadRow } from "@dusk-network/app-core/activity";
 
 declare const readRows: ReadRow[];
-declare const sozuStatus: import("@dusk-network/networks/sozu").SozuStatus;
+declare const sozuStatus: import("@dusk-network/app-core/sozu").SozuStatus;
 const sozuRead: Promise<Map<string, SozuFact>> = sozuFacts({ account: "a", archive, cache: new Map(), rows: readRows });
 const positionFromStatus: SozuPosition = sozuPosition({ complete: true, rows: readRows, status: sozuStatus });
 const earnedSoFar: bigint | null = positionFromStatus.earned;
@@ -937,3 +937,20 @@ import { STATUS_MAX_AGE_MS, bridgeStatus, type BridgeStatus } from "@dusk-networ
 const routeStatus: Promise<BridgeStatus> = bridgeStatus({ archive, cache: new Map(), fetch, maxAgeMs: STATUS_MAX_AGE_MS, network: 1, nodeUrl: "https://node", now: 1, route: "dusk-to-bsc", rpcUrl: "https://rpc", timeoutMs: 1 });
 const statusWords = routeStatus.then(({ canPay, gas, lastPayout, limit, paying, readAt, readSince, requests, running, waitingSince }) => [canPay, gas?.wei, lastPayout?.amount, limit, paying, readAt, readSince, requests, running, waitingSince]);
 void statusWords;
+
+import { isAddress, isAccount, identifierKind, isEvmAddress, accountToRawKey } from "@dusk-network/app-core/account";
+import { formatTime, formatEvmAddress } from "@dusk-network/app-core/format";
+import { depositCall, decodeBridgeCall, type BridgeCall } from "@dusk-network/app-core/duskevm";
+import { parseJsonExact, readContract } from "@dusk-network/app-core/history";
+import { readSozuStatus, nativeRateEstimate, type SozuRead, type SozuStatus } from "@dusk-network/app-core/sozu";
+import { TRANSFER_GAS, SOZU_GAS, withdrawalGasLimit } from "@dusk-network/app-core/gas";
+
+declare const identifier: unknown;
+const idKind: "address" | "account" | null = identifierKind(identifier);
+const evmId: `0x${string}` | null = isEvmAddress(identifier) ? formatEvmAddress(identifier) : null;
+const binaryRead: SozuRead = (contractId, fnName, args) => readContract({ nodeUrl: networks.testnet.urls.node, contractId, fnName, args });
+const poolStatus: Promise<SozuStatus> = readSozuStatus({ read: binaryRead, contracts: networks.testnet.sozu! });
+const decodedCall: BridgeCall | null = decodeBridgeCall(2, { contractId: "", fnName: "", args: "" });
+const gasLimits: bigint[] = [TRANSFER_GAS.limit, SOZU_GAS.sozu_stake.limit, withdrawalGasLimit()];
+void [idKind, evmId, isAccount(identifier), isAddress(identifier), accountToRawKey("a"), parseJsonExact("0"), formatTime(0),
+  poolStatus, decodedCall, depositCall(2, { amountLux: 1n, to: "0x0" }), gasLimits, nativeRateEstimate({ provisioners: [], tipHeight: 0 })];

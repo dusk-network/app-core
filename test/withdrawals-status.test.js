@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { evmAddressOf } from "@dusk-network/networks/duskevm";
+import { evmAddressOf } from "@dusk-network/app-core/duskevm";
 import { encodeAbiParameters, keccak256, toRlp } from "viem";
 
 import { WithdrawalError, createWithdrawals } from "../src/duskevm-withdrawals.js";

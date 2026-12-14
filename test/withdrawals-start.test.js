@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { duskRecipientOf } from "@dusk-network/networks/duskevm";
+import { duskRecipientOf } from "@dusk-network/app-core/duskevm";
 import { decodeFunctionData, parseAbi } from "viem";
 
 import { WITHDRAWAL_MIN_GAS_LIMIT, withdrawalCall } from "../src/duskevm-withdrawals.js";
