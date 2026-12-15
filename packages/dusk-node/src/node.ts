@@ -16,11 +16,12 @@ import {
   type TxHash,
 } from "@dusk-network/primitives";
 
-import { createQuery, isJsonObject, type JsonObject, type Query } from "./graphql.js";
-import { LONGEST_MS, ask, faultOf, limitOf, within, wordsOf, type Fetch, type ReadOptions } from "./http.js";
-import { countOf, fieldOf, parseJsonExact } from "./json.js";
-import { acceptedBlockOf, listen, receiptOf, type AcceptedBlock, type Listener, type Subscription, type TxReceipt } from "./rues.js";
+import { createQuery, isJsonObject, type JsonObject, type Query } from "./graphql.ts";
+import { LONGEST_MS, ask, faultOf, limitOf, within, wordsOf, type Fetch, type ReadOptions } from "./http.ts";
+import { countOf, fieldOf, parseJsonExact } from "./json.ts";
+import { acceptedBlockOf, listen, receiptOf, type AcceptedBlock, type Listener, type Subscription, type TxReceipt } from "./rues.ts";
 
+/** Configuration for creating a {@link DuskNode} client. */
 export type DuskNodeOptions = {
   /** The node's base URL: https, or http on this machine. */
   url: string;
@@ -31,6 +32,7 @@ export type DuskNodeOptions = {
   timeoutMs?: number | undefined;
 };
 
+/** Options for binary contract read calls, including feeder mode selection. */
 export type ContractReadOptions = ReadOptions & {
   /**
    * Whether the function feeds its results one by one, as an iteration over
@@ -50,6 +52,7 @@ export type AccountStatus = Readonly<{
   nextNonce: bigint | null;
 }>;
 
+/** Basic network identity and version metadata returned by `/on/node/info`. */
 export type NodeInfo = Readonly<{
   /** The chain's ID, 0 to 255, or null where the node doesn't give one: then it's on no known network. */
   chainId: number | null;
@@ -61,8 +64,10 @@ export type NodeInfo = Readonly<{
 /** What the transactions waiting in the mempool pay for gas, in lux. */
 export type GasPrices = Readonly<{ average: bigint; max: bigint; median: bigint; min: bigint }>;
 
+/** Summary of a single transaction currently waiting in the node mempool. */
 export type PendingTransaction = Readonly<{ hash: TxHash; gasLimit: bigint; gasPrice: bigint }>;
 
+/** Latest accepted block header coordinates (hash, height, and Unix timestamp in seconds). */
 export type BlockTip = Readonly<{
   hash: string;
   height: number;
@@ -90,6 +95,7 @@ export type NodeTransaction = Readonly<{
   json: unknown;
 }>;
 
+/** Read-only client for a Dusk Rusk node's HTTP, GraphQL, contract, and RUES endpoints. */
 export type DuskNode = Readonly<{
   /** The base URL, without a slash at its end. */
   url: string;

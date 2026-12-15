@@ -27,6 +27,7 @@ export type PopupMethod = Exclude<
   "dusk_getCapabilities" | "dusk_chainId" | "dusk_profiles" | "dusk_getPublicBalance" | "dusk_estimateGas"
 >;
 
+/** Metadata describing connection, pinning, popup routing, and completion semantics for an RPC method. */
 export type RpcMethodDescriptor = Readonly<{
   /** Whether only a site the wallet is connected to gets an answer. */
   needsConnection: boolean;
@@ -99,6 +100,7 @@ const codes = {
 /** The codes of a wallet's errors: EIP-1193's, and JSON-RPC's. */
 export const RPC_ERROR_CODES: Readonly<typeof codes> = Object.freeze(codes);
 
-/** The page events by which a dApp finds the wallets installed. */
+/** Page event name dispatched by dApps to request Dusk wallet provider announcements. */
 export const REQUEST_PROVIDER_EVENT = "dusk:requestProvider";
+/** Page event name dispatched by wallets to announce a Dusk provider. */
 export const ANNOUNCE_PROVIDER_EVENT = "dusk:announceProvider";

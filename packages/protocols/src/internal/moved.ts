@@ -9,7 +9,7 @@
  * @module
  */
 
-import type { ActivityRow } from "../activity.js";
+import type { ActivityRow } from "../activity.ts";
 
 /** What a row moved for its transfer, in lux: its value, less a gas refund its transaction paid to another account. */
 export function movedBy(row: ActivityRow): bigint {

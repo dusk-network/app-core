@@ -55,11 +55,11 @@ import {
 } from "@dusk-network/contracts/codecs";
 import type { Network } from "@dusk-network/networks";
 
-import { readContract } from "../history.js";
-import type { FactCache } from "../internal/cache.js";
-import { prop } from "../internal/util.js";
-import { addressHex, hexOf } from "./core.js";
-import type { DuskEvmClient, Hex } from "./types.js";
+import { readContract } from "../history.ts";
+import type { FactCache } from "../internal/cache.ts";
+import { prop } from "../internal/util.ts";
+import { addressHex, hexOf } from "./core.ts";
+import type { DuskEvmClient, Hex } from "./types.ts";
 
 /** A JSON-RPC call to DuskEVM: its result, as the RPC gives it. */
 export type Rpc = (method: string, params?: unknown[]) => Promise<unknown>;

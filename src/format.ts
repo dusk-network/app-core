@@ -1,4 +1,8 @@
-/** The `./format` entry, from `@dusk-network/primitives`. @module */
+/**
+ * The `./format` entry, from `@dusk-network/primitives`.
+ *
+ * @module
+ */
 
 export {
   aboutTime,

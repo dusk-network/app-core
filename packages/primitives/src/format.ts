@@ -5,8 +5,8 @@
  * @module
  */
 
-import { checksumAddress } from "./evm.js";
-import { parseContractId } from "./hex.js";
+import { checksumAddress } from "./evm.ts";
+import { parseContractId } from "./hex.ts";
 
 const ELLIPSIS = "…";
 

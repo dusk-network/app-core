@@ -4,11 +4,11 @@
  * @module
  */
 
-import { accountToRawKey, decodeBase58, parseMoonlightKey, parsePhoenixAddress, parseSchnorrKey } from "./account.js";
-import type { ContractId, EvmAddress, MoonlightKey, PhoenixAddress, SchnorrKey } from "./brands.js";
-import { checksumAddress, parseEvmAddress } from "./evm.js";
-import { fromHex, parseContractId, toHex } from "./hex.js";
-import { keccak256 } from "./keccak.js";
+import { accountToRawKey, decodeBase58, parseMoonlightKey, parsePhoenixAddress, parseSchnorrKey } from "./account.ts";
+import type { ContractId, EvmAddress, MoonlightKey, PhoenixAddress, SchnorrKey } from "./brands.ts";
+import { checksumAddress, parseEvmAddress } from "./evm.ts";
+import { fromHex, parseContractId, toHex } from "./hex.ts";
+import { keccak256 } from "./keccak.ts";
 
 /**
  * Who an identifier names, checked. An account, a Schnorr key and a contract
@@ -23,6 +23,7 @@ export type Principal =
   | Readonly<{ kind: "contract"; value: ContractId }>
   | Readonly<{ kind: "evm"; value: EvmAddress }>;
 
+/** Discriminant naming the kind of a parsed {@link Principal} identifier. */
 export type IdentifierKind = Principal["kind"];
 
 /** The most characters an identifier has: 96 bytes in base58. Longer text isn't decoded. */

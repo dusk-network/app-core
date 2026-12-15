@@ -1,4 +1,3 @@
-/* @ts-self-types="./index.d.ts" */
 /**
  * Dusk's networks for the Dusk apps: each network's endpoints, contract IDs,
  * bridge routes, labels and recipient blocklist. Find a network by the chain
@@ -22,10 +21,10 @@
  * @module
  */
 
-export { compileDeployment } from "./deployment.js";
-export type { ChainOverrides, Deployment, DeploymentOverrides, DeploymentRef, DuskEvmOverrides, RouteOverrides } from "./deployment.js";
-export { blockedReason, isBlocked, labelFor, routeForAccount, routes } from "./lookups.js";
-export { networkFor, networks } from "./networks.js";
+export { compileDeployment } from "./deployment.ts";
+export type { ChainOverrides, Deployment, DeploymentOverrides, DeploymentRef, DuskEvmOverrides, RouteOverrides } from "./deployment.ts";
+export { blockedReason, isBlocked, labelFor, routeForAccount, routes } from "./lookups.ts";
+export { networkFor, networks } from "./networks.ts";
 export type {
   ChainFields,
   ChainRoute,
@@ -41,7 +40,7 @@ export type {
   RouteBase,
   RouteChain,
   RouteState,
-} from "./types.js";
+} from "./types.ts";
 
 /**
  * A Dusk contract ID: 64 lower-case hex digits, without 0x.

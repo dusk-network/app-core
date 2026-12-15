@@ -6,9 +6,9 @@
  * @module
  */
 
-import type { ActivityRow } from "./activity.js";
-import { memoTextOf, movedBy } from "./internal/moved.js";
-import { MAX_MEMO_BYTES, recipientKind } from "./payment-links.js";
+import type { ActivityRow } from "./activity.ts";
+import { memoTextOf, movedBy } from "./internal/moved.ts";
+import { MAX_MEMO_BYTES, recipientKind } from "./payment-links.ts";
 
 /**
  * A request as a wallet keeps it: `lux` as a decimal string, null for any

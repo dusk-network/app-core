@@ -23,8 +23,8 @@ import {
   type AmountRead,
 } from "@dusk-network/primitives";
 
-import { prop } from "./internal/util.js";
-import { looksAlike } from "./names.js";
+import { prop } from "./internal/util.ts";
+import { looksAlike } from "./names.ts";
 
 /** The longest memo the network takes, in bytes. */
 export const MAX_MEMO_BYTES = 512;

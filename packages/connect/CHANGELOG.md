@@ -2,7 +2,7 @@
 
 All notable changes to `@dusk-network/connect` are documented in this file.
 
-## [0.1.0] - Workspace Consolidation (Unreleased)
+## [0.7.0] - Workspace Consolidation (Unreleased)
 
 `@dusk-network/connect` now lives in the `app-core` workspace and delegates shared wire, node, contract-driver, network, and primitive logic to `@dusk-network/provider-wire`, `@dusk-network/dusk-node`, `@dusk-network/contracts`, `@dusk-network/networks`, and `@dusk-network/primitives`.
 

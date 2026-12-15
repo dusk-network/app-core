@@ -24,10 +24,10 @@ export {
   migrationPayouts,
   serviceArrivals,
   serviceTransferOf,
-} from "./bridge/arrivals.js";
-export { CREDIT_WINDOW_MS, ETH_BRIDGE_FINALIZED_TOPIC, EXPLORER_PAGES, TRANSFER_TOPIC, WAIT_MS } from "./bridge/common.js";
-export { APPROVAL_TOPIC, bridgeSenders, bridgedTo, migrationApprovals, migrationFacts, migrationsOf } from "./bridge/evm.js";
-export { depositArrivalsFromExplorer } from "./bridge/explorer.js";
-export { transferLedger } from "./bridge/ledger.js";
-export { STATUS_MAX_AGE_MS, bridgeStatus } from "./bridge/status.js";
-export type * from "./bridge/types.js";
+} from "./bridge/arrivals.ts";
+export { CREDIT_WINDOW_MS, ETH_BRIDGE_FINALIZED_TOPIC, EXPLORER_PAGES, TRANSFER_TOPIC, WAIT_MS } from "./bridge/common.ts";
+export { APPROVAL_TOPIC, bridgeSenders, bridgedTo, migrationApprovals, migrationFacts, migrationsOf } from "./bridge/evm.ts";
+export { depositArrivalsFromExplorer } from "./bridge/explorer.ts";
+export { transferLedger } from "./bridge/ledger.ts";
+export { STATUS_MAX_AGE_MS, bridgeStatus } from "./bridge/status.ts";
+export type * from "./bridge/types.ts";

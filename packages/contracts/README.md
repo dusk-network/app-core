@@ -10,6 +10,18 @@ Pure TypeScript binary (`rkyv`) codecs for Dusk's core contract families plus a 
 - **Native Stake & Transfer** (`stake.ts`): `get_stake`, `get_stake_keys`, native `reward` events, and `contract_balance` args.
 - **WASM Data Driver FFI** (`driver.ts`): SHA-256 pinned loader & cache (`loadWasmDataDriver`, `fetchWasmDataDriver`, `createDriverCache`, `createDriverLoader`) with lossless exact-integer JSON decoding (`parseJsonExact`), bounded 64 KiB -> 2 MiB output growth, guaranteed deallocation, and `encodeProveWithdrawalTransactionWithDriver` (which verifies decoded fields and zero-filled alignment padding).
 
+## Example
+
+```ts
+import { encodeDepositETHToWithValue, encodeHubContract } from "@dusk-network/contracts/codecs";
+
+const hubArgs = encodeHubContract("pool");
+const depositArgs = encodeDepositETHToWithValue({
+  amountLux: 1_000_000_000n,
+  to: "0x1111111111111111111111111111111111111111",
+});
+```
+
 ## License
 
 MPL-2.0

@@ -9,8 +9,8 @@
 import { networkFor, type Network, type Route, type RouteChain } from "@dusk-network/networks";
 import { isAccount, isEvmAddress, luxOf, msOf } from "@dusk-network/primitives";
 
-import { isObject, prop } from "../internal/util.js";
-import type { Arrival, BridgeNetwork, Deposit, FetchLike, Scan } from "./types.js";
+import { isObject, prop } from "../internal/util.ts";
+import type { Arrival, BridgeNetwork, Deposit, FetchLike, Scan } from "./types.ts";
 
 export { luxOf, msOf };
 export { WEI_PER_LUX, messageOf } from "@dusk-network/primitives";
@@ -38,11 +38,16 @@ export const topicOf = (address: string): string => `0x${address.slice(2).toLowe
 
 export const hex = (n: bigint | number): string => `0x${n.toString(16)}`;
 
+/** Tolerance window (in ms) before a bridge credit is matched to a prior send. */
 export const CREDIT_WINDOW_MS = 120_000;
+/** Default upper-bound wait window (7 days in ms) before an unmatched bridge transfer is marked expired. */
 export const WAIT_MS: number = 7 * 24 * 60 * 60_000;
+/** Maximum number of explorer result pages scanned per bridge arrival lookup. */
 export const EXPLORER_PAGES = 5;
 
+/** ERC-20 `Transfer(address,address,uint256)` event topic0 hash. */
 export const TRANSFER_TOPIC = "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef";
+/** OP Stack `ETHBridgeFinalized(address,address,uint256,bytes)` event topic0 hash. */
 export const ETH_BRIDGE_FINALIZED_TOPIC = "0x31b2166ff604fc5672ea5df08a78081d2bc6d746cadce880747f3643d819e83d";
 // What an RPC says when it won't search that many blocks at once.
 export const RANGE_REFUSED: RegExp = /limit|range|too many|exceed/i;

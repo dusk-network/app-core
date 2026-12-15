@@ -10,9 +10,9 @@ import type { Archive } from "@dusk-network/archive";
 import { networks } from "@dusk-network/networks";
 import { formatEvmAddress, memoText } from "@dusk-network/primitives";
 
-import type { ActivityRow } from "../activity.js";
-import { memoTextOf } from "../internal/moved.js";
-import { isObject, listOf, oneOf, prop } from "../internal/util.js";
+import type { ActivityRow } from "../activity.ts";
+import { memoTextOf } from "../internal/moved.ts";
+import { isObject, listOf, oneOf, prop } from "../internal/util.ts";
 import {
   EVM_HASH,
   RANGE_REFUSED,
@@ -30,8 +30,8 @@ import {
   urlOf,
   type MigrationRoute,
   type Reader,
-} from "./common.js";
-import type { ApprovalsRead, BridgeNetwork, FactCache, FetchLike, MigrationApproval, MigrationEvm } from "./types.js";
+} from "./common.ts";
+import type { ApprovalsRead, BridgeNetwork, FactCache, FetchLike, MigrationApproval, MigrationEvm } from "./types.ts";
 
 /** An ERC-20 token's `Approval(owner, spender, value)`. */
 export const APPROVAL_TOPIC = "0x8c5be1e5ebec7d5bd14f71427d1e84f3dd0314c0f7b2291e5b200ac8c7c3b925";

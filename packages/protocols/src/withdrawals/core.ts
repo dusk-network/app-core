@@ -11,10 +11,10 @@ import type { Network, NetworkRef } from "@dusk-network/networks";
 import { archivedVec, isAccount, isEvmAddress, toHex } from "@dusk-network/primitives";
 import { decodeEventLog, encodeAbiParameters, fromRlp, keccak256, parseAbi, toRlp } from "viem";
 
-import { PROOF_NODES_AT, PROVE_ROOT, decodeBridgeCall, decodeWithdrawal, evmAddressOf, type ClaimCall, type DuskRecipient, type ProveCall, type WithdrawalFacts } from "../duskevm.js";
-import { resolveNetwork } from "../internal/network.js";
-import { listOf, prop } from "../internal/util.js";
-import type { Hex, L2Withdrawal, OutputProof, ReceiptWithdrawal, WaitReason, WithdrawalErrorCode, WithdrawalStatus } from "./types.js";
+import { PROOF_NODES_AT, PROVE_ROOT, decodeBridgeCall, decodeWithdrawal, evmAddressOf, type ClaimCall, type DuskRecipient, type ProveCall, type WithdrawalFacts } from "../duskevm.ts";
+import { resolveNetwork } from "../internal/network.ts";
+import { listOf, prop } from "../internal/util.ts";
+import type { Hex, L2Withdrawal, OutputProof, ReceiptWithdrawal, WaitReason, WithdrawalErrorCode, WithdrawalStatus } from "./types.ts";
 
 /** `MessagePassed(uint256,address,address,uint256,uint256,bytes,bytes32)`: DuskEVM's message passer recording a withdrawal. */
 export const MESSAGE_PASSED_TOPIC = "0x02a52367d10742d8032712c1bb8e0144ff1ec5ffda1ed7d70bb05a2744955054";

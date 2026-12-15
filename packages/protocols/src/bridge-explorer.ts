@@ -7,5 +7,5 @@
  * @module
  */
 
-export { depositArrivalsFromExplorer } from "./bridge/explorer.js";
-export type { Arrival, BridgeNetwork, Deposit, ExplorerDepositOptions, FetchLike, NetworkSettings, Scan, UnknownReason } from "./bridge/types.js";
+export { depositArrivalsFromExplorer } from "./bridge/explorer.ts";
+export type { Arrival, BridgeNetwork, Deposit, ExplorerDepositOptions, FetchLike, NetworkSettings, Scan, UnknownReason } from "./bridge/types.ts";

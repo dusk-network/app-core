@@ -12,11 +12,16 @@ import {
 
 // The SDK accepts dynamic request names and enforces typed state hints consistently across
 // both `@dusk-network/connect/popup` and `createWebPopupProvider`.
+/** SDK request envelope accepting dynamic method strings validated before encoding. */
 export type PopupReqMessage = Omit<WireRequest, "method"> & { method: string };
+/** SDK response envelope with strongly typed {@link PopupWalletStateHint} validation. */
 export type PopupResMessage = WireResponse & { state?: PopupWalletStateHint };
+/** Union of all valid SDK popup envelopes. */
 export type PopupEnvelope = Exclude<WireEnvelope, WireRequest | WireResponse> | PopupReqMessage | PopupResMessage;
+/** Result returned by {@link parsePopupEnvelope}, carrying either a validated envelope or a structured refusal. */
 export type ParsePopupEnvelopeResult = Extract<WireResult, { ok: false }> | { ok: true; msg: PopupEnvelope };
 
+/** Validate and serialize a popup protocol envelope to JSON text. */
 export function encodePopupEnvelope(message: PopupEnvelope): string {
   if (message.type !== "REQ") return encode(message);
   const { method } = message;
@@ -47,6 +52,7 @@ function hasTypedState(message: WireResponse): message is PopupResMessage {
   );
 }
 
+/** Parse and strictly validate a raw popup envelope string, including typed `RES.state` hints. */
 export function parsePopupEnvelope(raw: unknown): ParsePopupEnvelopeResult {
   const parsed = parse(raw);
   if (!parsed.ok) return parsed;

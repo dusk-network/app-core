@@ -1,7 +1,7 @@
-import { isDuskError } from "../errors.js";
-import type { ConnectOptions, DuskProviderInfo, DuskWalletState } from "../types.js";
-import type { DuskWallet } from "../wallet.js";
-import { DCONNECT_UI_BASE_CSS } from "./styles.js";
+import { isDuskError } from "../errors.ts";
+import type { ConnectOptions, DuskProviderInfo, DuskWalletState } from "../types.ts";
+import type { DuskWallet } from "../wallet.ts";
+import { DCONNECT_UI_BASE_CSS } from "./styles.ts";
 
 /** Optional wallet installation link rendered when no wallets are available. */
 export type DuskWalletInstallTarget = Readonly<{

@@ -13,10 +13,10 @@ import { DETAILS_BATCH, TRANSFER_CONTRACT, historyRange, type Archive, type Hist
 import type { EvmAddress } from "@dusk-network/networks";
 import { evmAddressOf, isAccount, memoText, parseContractId, parseJsonExact } from "@dusk-network/primitives";
 
-import { BRIDGE_FUNCTIONS } from "../duskevm.js";
-import { fetchTxDetails } from "../history.js";
-import { bytesOf, depositArgsOf } from "../internal/deposit-args.js";
-import { isObject, listOf, prop } from "../internal/util.js";
+import { BRIDGE_FUNCTIONS } from "../duskevm.ts";
+import { fetchTxDetails } from "../history.ts";
+import { bytesOf, depositArgsOf } from "../internal/deposit-args.ts";
+import { isObject, listOf, prop } from "../internal/util.ts";
 import {
   CREDIT_WINDOW_MS,
   ETH_BRIDGE_FINALIZED_TOPIC,
@@ -67,8 +67,8 @@ import {
   type Queued,
   type Reader,
   type ServiceRoute,
-} from "./common.js";
-import { depositArrivalsFromExplorer } from "./explorer.js";
+} from "./common.ts";
+import { depositArrivalsFromExplorer } from "./explorer.ts";
 import type {
   Arrival,
   BlockTimes,
@@ -85,7 +85,7 @@ import type {
   ServiceArrivalOptions,
   ServiceTransfer,
   ServiceTransferFacts,
-} from "./types.js";
+} from "./types.ts";
 
 /** How long before its transfer's block a credit still counts: Dusk's clock and the other chain's can differ. 2 minutes, in milliseconds. */
 export const CLOCK_SLACK_MS = 120_000;

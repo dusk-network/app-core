@@ -1,7 +1,7 @@
-import type { ConnectOptions, DuskWalletState } from "../types.js";
-import { createDuskWallet, type DuskWallet, type DuskWalletOptions } from "../wallet.js";
-import { createDuskConnectModal, deriveStatus, networkLabel, shortenMiddle, type DuskConnectModal } from "./modal.js";
-import { DCONNECT_UI_BASE_CSS } from "./styles.js";
+import type { ConnectOptions, DuskWalletState } from "../types.ts";
+import { createDuskWallet, type DuskWallet, type DuskWalletOptions } from "../wallet.ts";
+import { createDuskConnectModal, deriveStatus, networkLabel, shortenMiddle, type DuskConnectModal } from "./modal.ts";
+import { DCONNECT_UI_BASE_CSS } from "./styles.ts";
 
 /** Default custom-element tag registered by {@link defineDuskConnectButton}. */
 export const DUSK_CONNECT_BUTTON_TAG = "dusk-connect-button";

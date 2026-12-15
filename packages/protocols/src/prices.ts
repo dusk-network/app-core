@@ -9,8 +9,8 @@
 import { networkFor, networks, type NetworkRef } from "@dusk-network/networks";
 import { amountLocale } from "@dusk-network/primitives";
 
-import type { FactCache } from "./internal/cache.js";
-import { prop } from "./internal/util.js";
+import type { FactCache } from "./internal/cache.ts";
+import { prop } from "./internal/util.ts";
 
 export type { FactCache };
 

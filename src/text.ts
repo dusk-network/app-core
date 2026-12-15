@@ -1,4 +1,8 @@
-/** The `./text` entry, from `@dusk-network/primitives`. @module */
+/**
+ * The `./text` entry, from `@dusk-network/primitives`.
+ *
+ * @module
+ */
 
 export {
   displayText,

@@ -45,9 +45,9 @@ import {
   evmAddressOf as primitiveEvmAddressOf,
 } from "@dusk-network/primitives";
 
-import { bytesOf, depositArgsOf } from "./internal/deposit-args.js";
-import { networkOf } from "./internal/network.js";
-import { prop } from "./internal/util.js";
+import { bytesOf, depositArgsOf } from "./internal/deposit-args.ts";
+import { networkOf } from "./internal/network.ts";
+import { prop } from "./internal/util.ts";
 
 type Account = string;
 type ContractId = string;

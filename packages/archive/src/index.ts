@@ -6,9 +6,9 @@
  * @module
  */
 
-export * from "./account-history.js";
-export * from "./archive.js";
-export * from "./coverage.js";
+export * from "./account-history.ts";
+export * from "./archive.ts";
+export * from "./coverage.ts";
 export {
   ENTRY_KIND,
   STAKE_CONTRACT,
@@ -25,6 +25,6 @@ export {
   type ProtocolReaders,
   type ReadDetails,
   type ReadEntry,
-} from "./entries.js";
-export * from "./history.js";
-export { DETAILS_BATCH, FIRST_WINDOW, PAGE, fetchTxDetails, fetchTxNonce, historyRange, type CallFacts, type DetailsOptions, type RangeOptions } from "./reads.js";
+} from "./entries.ts";
+export * from "./history.ts";
+export { DETAILS_BATCH, FIRST_WINDOW, PAGE, fetchTxDetails, fetchTxNonce, historyRange, type CallFacts, type DetailsOptions, type RangeOptions } from "./reads.ts";

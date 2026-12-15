@@ -11,7 +11,7 @@
 import { ENTRY_KIND, STAKE_CONTRACT, TRANSFER_CONTRACT, type Direction, type EntryKind } from "@dusk-network/archive";
 import { errorText, isTxHash, positiveBigInt as countOf, toHex as hex, u64 } from "@dusk-network/primitives";
 
-import { isObject, oneOf, prop } from "./internal/util.js";
+import { isObject, oneOf, prop } from "./internal/util.ts";
 
 /** A leaf of the note tree, as its stream gives it: the note, then the block height it entered the tree at. */
 export const LEAF_BYTES = 736;

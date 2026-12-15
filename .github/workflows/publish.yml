@@ -23,7 +23,7 @@ jobs:
     timeout-minutes: 20
     permissions:
       contents: write # the GitHub release
-      id-token: write # npm authenticates this repository through OIDC
+      id-token: write # JSR and npm authenticate this repository through OIDC
     steps:
       - name: Run only on a release tag
         if: github.ref_type != 'tag'
@@ -44,6 +44,11 @@ jobs:
           # Our steps pin npm themselves; auto-caching would run the runner's npm here first.
           package-manager-cache: false
 
+      - name: Setup Deno
+        uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed # v2.0.5
+        with:
+          deno-version: "2.7.8"
+
       - name: Validate package release ages
         uses: dusk-network/.github/actions/verify-package-release-ages@ed1d64a0017f28a8b9abc85b0345763e56a4b07c
         with:
@@ -53,7 +58,7 @@ jobs:
         run: npm install --global npm@11.18.0 --ignore-scripts
         working-directory: ${{ runner.temp }}
 
-      - name: Check the tag matches package.json and workspace manifests
+      - name: Check the tag matches package.json, deno.json, and workspace manifests
         run: node scripts/check-versions.js "$GITHUB_REF_NAME"
 
       - name: Take the release notes from CHANGELOG.md
@@ -71,6 +76,25 @@ jobs:
           npm test
           npm run typecheck
           npm run check:pack
+          npm run check:jsr
+
+      # JSR trusts this workflow (OIDC), so no token is needed.
+      # Publish workspace packages in strict topological dependency order before the root facade;
+      # each already-published package@version is skipped so a partial run can be retried safely.
+      - name: Publish workspace packages and @dusk/app-core to JSR
+        run: |
+          for dir in packages/primitives packages/networks packages/provider-wire packages/dusk-node packages/archive packages/contracts packages/protocols packages/connect .; do
+            manifest="${dir}/jsr.json"
+            [ "${dir}" = "." ] && manifest="deno.json"
+            name=$(node -p "require('./${manifest}').name")
+            version=$(node -p "require('./${manifest}').version")
+            if curl -sfo /dev/null "https://jsr.io/${name}/${version}_meta.json"; then
+              echo "JSR already has ${name}@${version}"
+            else
+              echo "Publishing ${name}@${version} to JSR from ${dir}"
+              (cd "${dir}" && deno publish)
+            fi
+          done
 
       # npm trusts this workflow (trusted publishing), so no token is needed.
       # Publish workspace packages in strict topological dependency order before the root facade;

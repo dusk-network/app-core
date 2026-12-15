@@ -22,7 +22,7 @@ export class NoArchiveError extends Fault {
   /** The node's URL. */
   readonly url: string;
 
-  constructor(url: string, message = `${url} has no archive`, cause?: unknown) {
+  constructor(url: string, message: string = `${url} has no archive`, cause?: unknown) {
     super(message, { cause, code: "unsupported", phase: "read" });
     this.url = url;
   }
@@ -56,6 +56,7 @@ export type RefusalStore = {
  */
 export type GraphqlCaller = (text: string) => Promise<unknown>;
 
+/** Configuration options for creating a Dusk archive GraphQL client. */
 export type ArchiveOptions = {
   /** The archive's base URL, a path under it kept: https, or http on this machine. With `query`, only the name refusals are kept under. */
   url: string;

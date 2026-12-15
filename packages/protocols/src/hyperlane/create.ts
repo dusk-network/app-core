@@ -29,7 +29,7 @@ import type { Hyperlane, HyperlaneToken } from "@dusk-network/networks";
 import { U64_MAX, checksumAddress, fromHex, isMoonlightKey, toHex, type EvmAddress } from "@dusk-network/primitives";
 import { decodeEventLog, decodeFunctionResult, encodeFunctionData, numberToHex, toEventSelector } from "viem";
 
-import { listOf, prop } from "../internal/util.js";
+import { listOf, prop } from "../internal/util.ts";
 import {
   DELIVERY_HEIGHTS,
   EVM_TRANSFER_GAS_FALLBACK,
@@ -44,7 +44,7 @@ import {
   isNative,
   paddedAddress,
   type Hex,
-} from "./core.js";
+} from "./core.ts";
 
 /** What of the Dusk node the routes need: a `DuskNode` from `@dusk-network/dusk-node` has it all. */
 export type HyperlaneNode = {
@@ -59,6 +59,7 @@ export type HyperlaneNode = {
 /** A JSON-RPC request to the EVM chain: the app's wallet while it's on that chain, or its RPC. */
 export type EvmRpc = (method: string, params: readonly unknown[]) => Promise<unknown>;
 
+/** Configuration for creating a {@link HyperlaneRoutes} client. */
 export type HyperlaneOptions = {
   /** The deployment's routes: `compileDeployment(…).hyperlane`. */
   hyperlane: Hyperlane;
@@ -109,6 +110,7 @@ export type EvmState = {
 /** A transfer back to Dusk, simulated, for the EVM wallet to send. */
 export type InboundRequest = { from: EvmAddress; to: EvmAddress; data: Hex; value: bigint };
 
+/** Client for reading, quoting, and building Hyperlane warp transfers between Dusk and EVM chains. */
 export type HyperlaneRoutes = Readonly<{
   hyperlane: Hyperlane;
   /** Whether the route is the one the deployment names, both ways, before anything is signed. Throws "route-not-as-booked". */

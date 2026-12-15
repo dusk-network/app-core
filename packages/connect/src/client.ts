@@ -1,7 +1,7 @@
 import { createDuskNode, isJsonObject } from "@dusk-network/dusk-node";
 import { networkFor } from "@dusk-network/networks";
 import { Fault } from "@dusk-network/primitives";
-import type { AccountId, ByteLike, GasPriceStats, PublicBalanceResult, TxReceipt, WaitForTxOptions } from "./types.js";
+import type { AccountId, ByteLike, GasPriceStats, PublicBalanceResult, TxReceipt, WaitForTxOptions } from "./types.ts";
 import {
   accountToHex,
   normalizeBalance,
@@ -10,7 +10,7 @@ import {
   normalizeNodeUrl,
   normalizeTxHash,
   toBytes,
-} from "./rpc.js";
+} from "./rpc.ts";
 
 /** Options for low-level read-only contract calls through Rusk HTTP. */
 export type ContractCallOptions = {

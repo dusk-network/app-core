@@ -4,7 +4,9 @@
  * @module
  */
 
+/** Maximum unsigned 64-bit integer (`2^64 - 1`). */
 export const U64_MAX: bigint = (1n << 64n) - 1n;
+/** Maximum unsigned 32-bit integer (`2^32 - 1`). */
 export const U32_MAX: bigint = (1n << 32n) - 1n;
 
 /** DUSK has 9 decimals on Dusk and 18 on EVM chains. */

@@ -1,6 +1,6 @@
 import { createDriverCache, encodeDriverJson, type DuskDataDriver, type DuskDriverCache } from "@dusk-network/contracts";
-import { DuskError, ERROR_CODES, asNotSent, changedError, invalidParams, toDuskError } from "./errors.js";
-import { createDuskNodeClient, type ContractCallOptions, type DuskNodeClient } from "./client.js";
+import { DuskError, ERROR_CODES, asNotSent, changedError, invalidParams, toDuskError } from "./errors.ts";
+import { createDuskNodeClient, type ContractCallOptions, type DuskNodeClient } from "./client.ts";
 import type {
   ByteLike,
   ContractCallDisplay,
@@ -13,9 +13,9 @@ import type {
   TxGas,
   TxHandle,
   WaitForTxOptions,
-} from "./types.js";
-import { bytesToHex, normalizeContractId, normalizeExpectedContext } from "./rpc.js";
-import { createDuskWallet, type DuskWallet, type DuskWalletOptions } from "./wallet.js";
+} from "./types.ts";
+import { bytesToHex, normalizeContractId, normalizeExpectedContext } from "./rpc.ts";
+import { createDuskWallet, type DuskWallet, type DuskWalletOptions } from "./wallet.ts";
 
 /** Transaction overrides for contract writes. */
 export type ContractWriteOptions = {

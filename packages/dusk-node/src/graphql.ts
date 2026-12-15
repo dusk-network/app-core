@@ -6,12 +6,13 @@
 
 import { Fault, messageOf } from "@dusk-network/primitives";
 
-import { ask, faultOf, limitOf, ruskWordsOf, type ReadOptions, type TextFetch } from "./http.js";
-import { fieldOf, parseJsonExact } from "./json.js";
+import { ask, faultOf, limitOf, ruskWordsOf, type ReadOptions, type TextFetch } from "./http.ts";
+import { fieldOf, parseJsonExact } from "./json.ts";
 
 /** An object of parsed JSON, whose fields are to be checked. */
 export type JsonObject = Readonly<Record<string, unknown>>;
 
+/** Type guard checking whether `value` is a non-null, non-array JSON object. */
 export const isJsonObject = (value: unknown): value is JsonObject => value !== null && typeof value === "object" && !Array.isArray(value);
 
 /** Sends a GraphQL document and gives its data. */

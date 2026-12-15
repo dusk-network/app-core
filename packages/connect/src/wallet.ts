@@ -4,7 +4,7 @@ import {
   DUSK_SELECTED_PROVIDER_STORAGE_KEY,
   isDuskProvider,
   subscribeDuskProviders,
-} from "./discovery.js";
+} from "./discovery.ts";
 import {
   DEFAULT_OUTCOME_UNKNOWN_MESSAGE,
   DuskError,
@@ -17,9 +17,9 @@ import {
   plainRecord,
   toDuskError,
   type DuskErrorReason,
-} from "./errors.js";
-import { createDuskNodeClient, type DuskNodeClient } from "./client.js";
-import { isWebPopupProvider, type DuskWebPopupProvider, type PrepareFromGestureOptions } from "./popup/provider.js";
+} from "./errors.ts";
+import { createDuskNodeClient, type DuskNodeClient } from "./client.ts";
+import { isWebPopupProvider, type DuskWebPopupProvider, type PrepareFromGestureOptions } from "./popup/provider.ts";
 import {
   ProviderRegistry,
   chooseProvider,
@@ -27,7 +27,7 @@ import {
   writeStoredPreference,
   type RegisteredProvider,
   type StoredPreference,
-} from "./registry.js";
+} from "./registry.ts";
 import type {
   AccountId,
   ChainId,
@@ -56,7 +56,7 @@ import type {
   SwitchChainParams,
   TxResult,
   WatchAssetParams,
-} from "./types.js";
+} from "./types.ts";
 import {
   RPC,
   normalizeBalance,
@@ -69,7 +69,7 @@ import {
   normalizeWalletParams,
   normalizeTxHash,
   trimmed,
-} from "./rpc.js";
+} from "./rpc.ts";
 
 /** Configuration options for {@link DuskWallet} / {@link createDuskWallet}. */
 export type DuskWalletOptions = {

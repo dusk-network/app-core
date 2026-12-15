@@ -9,7 +9,7 @@
 
 import { displayText, lettersOf, nameSkeleton, ownerOf, plainChar, shortAccount } from "@dusk-network/primitives";
 
-import { prop } from "./internal/util.js";
+import { prop } from "./internal/util.ts";
 
 export { nameSkeleton };
 

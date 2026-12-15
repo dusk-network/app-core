@@ -78,7 +78,14 @@ describe("the package", () => {
     for (const name of Object.keys(pkg.dependencies)) {
       assert.deepEqual(packages[`node_modules/${name}`], { link: true, resolved: `packages/${name.split("/")[1]}` });
     }
-    assert.equal(existsSync(new URL("../jsr.json", import.meta.url)), false);
+    const deno = JSON.parse(source("deno.json"));
+
+    assert.equal(deno.name, "@dusk/app-core");
+    assert.equal(deno.version, pkg.version);
+    assert.deepEqual(Object.keys(deno.exports), ENTRIES);
+    for (const member of deno.workspace) {
+      assert.ok(existsSync(new URL(`../${member}/jsr.json`, import.meta.url)), `${member}/jsr.json`);
+    }
   });
 
   it("exports each entry point with its types", async () => {

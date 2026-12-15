@@ -26,7 +26,7 @@ export {
   type Hex,
   type HyperlaneErrorCode,
   type TransferRemoteArgs,
-} from "./hyperlane/core.js";
+} from "./hyperlane/core.ts";
 export {
   createHyperlane,
   type DuskRequest,
@@ -39,5 +39,5 @@ export {
   type HyperlaneOptions,
   type HyperlaneRoutes,
   type InboundRequest,
-} from "./hyperlane/create.js";
+} from "./hyperlane/create.ts";
 export { duskRecipientHash } from "@dusk-network/contracts/codecs";

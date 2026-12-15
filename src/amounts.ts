@@ -1,4 +1,8 @@
-/** The `./amounts` entry, from `@dusk-network/primitives`. @module */
+/**
+ * The `./amounts` entry, from `@dusk-network/primitives`.
+ *
+ * @module
+ */
 
 export {
   type AmountChoice,

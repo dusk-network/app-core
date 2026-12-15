@@ -1,6 +1,6 @@
-import type { DuskWalletState } from "../types.js";
-import { createDuskWallet, type DuskWallet, type DuskWalletOptions } from "../wallet.js";
-import { createDuskConnectModal, type DuskConnectModal, type DuskConnectModalOptions } from "./modal.js";
+import type { DuskWalletState } from "../types.ts";
+import { createDuskWallet, type DuskWallet, type DuskWalletOptions } from "../wallet.ts";
+import { createDuskConnectModal, type DuskConnectModal, type DuskConnectModalOptions } from "./modal.ts";
 
 /** Options for {@link createDuskConnectKit}. */
 export type DuskConnectKitOptions = {

@@ -7,8 +7,8 @@
 import type { DuskDataDriver } from "@dusk-network/contracts/driver";
 import type { Network, NetworkRef } from "@dusk-network/networks";
 
-import type { ClaimCall, ClaimDate, DuskTip, ProveCall, WithdrawalFacts } from "../duskevm.js";
-import type { FactCache } from "../internal/cache.js";
+import type { ClaimCall, ClaimDate, DuskTip, ProveCall, WithdrawalFacts } from "../duskevm.ts";
+import type { FactCache } from "../internal/cache.ts";
 
 export type { FactCache };
 

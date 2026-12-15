@@ -7,6 +7,7 @@
 
 const LOCAL_HTTP_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
 
+/** Options controlling which origins are allowed to exchange popup wire messages. */
 export type PopupOriginPolicyOptions = {
   /** The page's own origin, which never takes part in a cross-origin popup. */
   selfOrigin?: string | undefined;

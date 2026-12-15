@@ -1,5 +1,12 @@
+/**
+ * Dusk Connect SDK: wallet discovery, multi-transport wallet client, Rusk node
+ * client, smart contract helpers, and typed-data / error utilities.
+ *
+ * @module
+ */
+
 // Core wallet & discovery
-export { DuskWallet, createDuskWallet, type DuskWalletOptions } from "./wallet.js";
+export { DuskWallet, createDuskWallet, type DuskWalletOptions } from "./wallet.ts";
 export {
   DUSK_REQUEST_PROVIDER_EVENT,
   DUSK_ANNOUNCE_PROVIDER_EVENT,
@@ -10,7 +17,7 @@ export {
   subscribeDuskProviders,
   type RequestDuskProvidersOptions,
   type DuskProviderDiscoveryListener,
-} from "./discovery.js";
+} from "./discovery.ts";
 
 // Popup transport (convenience re-exports; full wire protocol lives on `@dusk-network/connect/popup`)
 export {
@@ -24,7 +31,7 @@ export {
   type WebPopupProviderOptions,
   type DuskWebPopupProvider,
   type DuskWebPopupProviderDetail,
-} from "./popup/provider.js";
+} from "./popup/provider.ts";
 
 // Errors
 export {
@@ -36,10 +43,10 @@ export {
   type DuskErrorReason,
   type DuskSubmissionState,
   type DuskErrorOptions,
-} from "./errors.js";
+} from "./errors.ts";
 
 // Node, WASM data-driver & Contract/App
-export * from "./client.js";
+export * from "./client.ts";
 export {
   createDriverCache,
   encodeDriverJson,
@@ -49,7 +56,7 @@ export {
   type DuskDriverCache,
   type DuskDriverOptions,
 } from "@dusk-network/contracts";
-export * from "./contract.js";
+export * from "./contract.ts";
 
 // Canonical values & codecs
 export {
@@ -69,12 +76,12 @@ export {
   parseDuskToLux,
   formatLuxToDusk,
   formatLuxShort,
-} from "./rpc.js";
+} from "./rpc.ts";
 
-export type * from "./types.js";
+export type * from "./types.ts";
 
 // Short entry points for workspace consumers.
-export { createDuskWallet as createWalletClient, connect } from "./wallet.js";
-export { requestDuskProviders as discoverWallets } from "./discovery.js";
-export { createDuskContract as createContract } from "./contract.js";
+export { createDuskWallet as createWalletClient, connect } from "./wallet.ts";
+export { requestDuskProviders as discoverWallets } from "./discovery.ts";
+export { createDuskContract as createContract } from "./contract.ts";
 export { fetchWasmDataDriver as loadDriver } from "@dusk-network/contracts";

@@ -10,11 +10,11 @@ import { ENTRY_KIND, TRANSFER_CONTRACT, type BridgeFacts, type Direction, type E
 import { routeForAccount, type NetworkRef, type Route } from "@dusk-network/networks";
 import { isAccount, msOf as timeOf, parseContractId, u64 as lux } from "@dusk-network/primitives";
 
-import { BRIDGE_FUNCTIONS, isBridgeContract } from "./duskevm.js";
-import { resolveNetwork } from "./internal/network.js";
-import { isObject, oneOf, prop } from "./internal/util.js";
-import type { ShieldedEntry } from "./shielded.js";
-import { SOZU_FN, isSozuCall } from "./sozu.js";
+import { BRIDGE_FUNCTIONS, isBridgeContract } from "./duskevm.ts";
+import { resolveNetwork } from "./internal/network.ts";
+import { isObject, oneOf, prop } from "./internal/util.ts";
+import type { ShieldedEntry } from "./shielded.ts";
+import { SOZU_FN, isSozuCall } from "./sozu.ts";
 
 /** How long a send the chain's histories don't have yet stays pending, unless the node has it in its queue: 15 minutes, in milliseconds. */
 export const PENDING_MS = 900_000;

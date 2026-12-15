@@ -26,9 +26,9 @@ import {
   type ClaimDate,
   type DuskTip,
   type GameRules,
-} from "../duskevm.js";
-import type { FactCache } from "../internal/cache.js";
-import { isObject, listOf, prop } from "../internal/util.js";
+} from "../duskevm.ts";
+import type { FactCache } from "../internal/cache.ts";
+import { isObject, listOf, prop } from "../internal/util.ts";
 import {
   MESSAGE_PASSER,
   WithdrawalError,
@@ -57,8 +57,8 @@ import {
   withdrawalInput,
   withdrawalNetwork,
   type Settled,
-} from "./core.js";
-import { createReads, evmRpc, type GameReads, type GameStatus, type ProvenRecord, type SearchedGame } from "./reads.js";
+} from "./core.ts";
+import { createReads, evmRpc, type GameReads, type GameStatus, type ProvenRecord, type SearchedGame } from "./reads.ts";
 import type {
   DataDriver,
   DriverSource,
@@ -75,7 +75,7 @@ import type {
   WithdrawalTiming,
   Withdrawals,
   WithdrawalsOptions,
-} from "./types.js";
+} from "./types.ts";
 
 /** How many of the newest games a proof is looked for among, by default. */
 export const GAME_SEARCH_DEPTH = 64;

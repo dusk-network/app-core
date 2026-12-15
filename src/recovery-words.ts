@@ -1,4 +1,8 @@
-/** The `./recovery-words` entry, from `@dusk-network/primitives`. @module */
+/**
+ * The `./recovery-words` entry, from `@dusk-network/primitives`.
+ *
+ * @module
+ */
 
 export {
   isRecoveryWord,

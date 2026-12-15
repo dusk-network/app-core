@@ -16,6 +16,7 @@
     "noUnusedParameters": true,
     "verbatimModuleSyntax": true,
     "isolatedDeclarations": true,
+    "rewriteRelativeImportExtensions": true,
     "forceConsistentCasingInFileNames": true,
     "composite": true,
     "declaration": true,

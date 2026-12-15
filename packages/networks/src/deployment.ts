@@ -19,12 +19,12 @@ import {
 } from "@dusk-network/primitives";
 
 import testnetSepolia from "../hyperlane/testnet-sepolia.json" with { type: "json" };
-import { isBlocked } from "./lookups.js";
-import { deepFreeze, networkFor, networks } from "./networks.js";
-import type { DuskEvm, Hyperlane, HyperlaneRoute, Network, RouteState } from "./types.js";
+import { isBlocked } from "./lookups.ts";
+import { deepFreeze, networkFor, networks } from "./networks.ts";
+import type { DuskEvm, Hyperlane, HyperlaneRoute, Network, RouteState } from "./types.ts";
 
 /** Hyperlane's routes, by the network they're on. */
-const HYPERLANE: Readonly<Partial<Record<Network["name"], Hyperlane>>> = { testnet: testnetSepolia };
+const HYPERLANE: Readonly<Partial<Record<Network["name"], Hyperlane>>> = { testnet: testnetSepolia as unknown as Hyperlane };
 
 /** A network by its name, "testnet", or by its chain ID as `networkFor` takes it. */
 export type DeploymentRef = string | number | bigint;
@@ -47,8 +47,10 @@ export type Deployment = Network &
 /** The fields of T that may be left out, or undefined, for the file's own. */
 type Optional<T> = { readonly [K in keyof T]?: T[K] | undefined };
 
+/** Per-chain RPC, explorer, and token overrides for a compiled deployment. */
 export type ChainOverrides = Optional<{ rpcUrl: string; explorerUrl: string; token: string }>;
 
+/** DuskEVM endpoint and contract overrides for a compiled deployment. */
 export type DuskEvmOverrides = Optional<{
   rpcUrl: string;
   explorerUrl: string;

@@ -5,7 +5,7 @@
  * @module
  */
 
-import { messageOf } from "./values.js";
+import { messageOf } from "./values.ts";
 
 /**
  * Whether the transaction an error is about reached the network:
@@ -60,6 +60,7 @@ export type FaultCode =
 /** Facts beside the message, for code to read: a status, a hash. Never a secret. */
 export type FaultDetail = Readonly<Record<string, string | number | boolean | null>>;
 
+/** Structured fields passed to construct a {@link Fault}. */
 export type FaultOptions = {
   code: FaultCode;
   phase: FaultPhase;

@@ -27,10 +27,10 @@ import {
 import { networks, type NetworkRef } from "@dusk-network/networks";
 import { U64_MAX, amountLocale, fromHex, isContractId, luxOf, parseContractId, positiveBigInt } from "@dusk-network/primitives";
 
-import type { ActivityRow } from "./activity.js";
-import type { FactCache } from "./internal/cache.js";
-import { networkOf } from "./internal/network.js";
-import { isObject, prop } from "./internal/util.js";
+import type { ActivityRow } from "./activity.ts";
+import type { FactCache } from "./internal/cache.ts";
+import { networkOf } from "./internal/network.ts";
+import { isObject, prop } from "./internal/util.ts";
 
 export { SOZU_GAS } from "@dusk-network/primitives";
 

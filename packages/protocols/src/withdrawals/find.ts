@@ -10,12 +10,12 @@ import type { Network, NetworkRef } from "@dusk-network/networks";
 import { U32_MAX, U64_MAX, WEI_PER_LUX, accountToRawKey, wholeOf, type EvmAddress } from "@dusk-network/primitives";
 import { decodeAbiParameters, decodeFunctionData, encodeFunctionData, pad, parseAbi, toHex } from "viem";
 
-import { STAGE } from "./create.js";
-import { WITHDRAWAL_MIN_GAS_LIMIT, duskRecipientOf, type DuskRecipient } from "../duskevm.js";
-import { isObject, listOf, prop } from "../internal/util.js";
-import { asError, evmAddress, hexOf, isHex, withdrawalNetwork } from "./core.js";
-import { evmRpc, type Rpc } from "./reads.js";
-import type { DuskEvmClient, ExplorerWithdrawal, FoundWithdrawal, Hex, WithdrawalCallInput, WithdrawalScan, WithdrawalStage } from "./types.js";
+import { STAGE } from "./create.ts";
+import { WITHDRAWAL_MIN_GAS_LIMIT, duskRecipientOf, type DuskRecipient } from "../duskevm.ts";
+import { isObject, listOf, prop } from "../internal/util.ts";
+import { asError, evmAddress, hexOf, isHex, withdrawalNetwork } from "./core.ts";
+import { evmRpc, type Rpc } from "./reads.ts";
+import type { DuskEvmClient, ExplorerWithdrawal, FoundWithdrawal, Hex, WithdrawalCallInput, WithdrawalScan, WithdrawalStage } from "./types.ts";
 
 /** The blocks one search of DuskEVM's logs asks for at first. */
 export const L2_WINDOW = 100_000;

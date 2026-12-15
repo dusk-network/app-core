@@ -16,7 +16,7 @@
 import { fieldOf } from "@dusk-network/dusk-node";
 import { Fault } from "@dusk-network/primitives";
 
-import { FIRST_WINDOW, PAGE, listOf } from "./reads.js";
+import { FIRST_WINDOW, PAGE, listOf } from "./reads.ts";
 
 /** A transaction an account's history lists: its block's height, and its hash. */
 type Entry = { height: number; origin: string };
@@ -32,6 +32,7 @@ export type AccountHistoryReader<T> = {
   getTransactionsById: (ids: string[]) => Promise<T[]>;
 };
 
+/** Cursor-based newest-first pager over a Dusk account's public transaction history. */
 export type AccountHistory<T> = Readonly<{
   /** The next `size` transactions, newest first, and whether they were the last; one call at a time. */
   next(size: number): Promise<{ transactions: T[]; done: boolean }>;

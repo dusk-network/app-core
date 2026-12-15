@@ -6,9 +6,9 @@
  * @module
  */
 
-import { COMPRESSED_BYTES, type Point, compress, decompress, fromRaw, toRaw } from "./bls.js";
-import type { MoonlightKey, PhoenixAddress, SchnorrKey } from "./brands.js";
-import { isPhoenixPoint } from "./jubjub.js";
+import { COMPRESSED_BYTES, type Point, compress, decompress, fromRaw, toRaw } from "./bls.ts";
+import type { MoonlightKey, PhoenixAddress, SchnorrKey } from "./brands.ts";
+import { isPhoenixPoint } from "./jubjub.ts";
 
 const ALPHABET = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
 const DIGITS: ReadonlyMap<string, bigint> = new Map(Array.from(ALPHABET, (character, digit) => [character, BigInt(digit)]));

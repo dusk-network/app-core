@@ -6,8 +6,8 @@
  * @module
  */
 
-import { DUSK_ASSET } from "./asset.js";
-import { U64_MAX } from "./values.js";
+import { DUSK_ASSET } from "./asset.ts";
+import { U64_MAX } from "./values.ts";
 
 const LUX_DECIMALS = DUSK_ASSET.decimals;
 const LUX_PER_DUSK = 10n ** BigInt(LUX_DECIMALS);

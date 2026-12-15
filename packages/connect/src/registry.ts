@@ -1,6 +1,6 @@
 import { isJsonObject } from "@dusk-network/dusk-node";
-import { isDuskProviderDetail, normalizeDuskProviderDetail } from "./discovery.js";
-import type { DuskProvider, DuskProviderDetail, DuskProviderInfo } from "./types.js";
+import { isDuskProviderDetail, normalizeDuskProviderDetail } from "./discovery.ts";
+import type { DuskProvider, DuskProviderDetail, DuskProviderInfo } from "./types.ts";
 
 /** Private provenance of a registered provider candidate. */
 export type ProviderSource = "discovered" | "configured";

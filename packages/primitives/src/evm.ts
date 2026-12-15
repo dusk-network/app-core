@@ -4,8 +4,8 @@
  * @module
  */
 
-import type { EvmAddress } from "./brands.js";
-import { keccak256 } from "./keccak.js";
+import type { EvmAddress } from "./brands.ts";
+import { keccak256 } from "./keccak.ts";
 
 const EVM_ADDRESS = /^0x[0-9a-fA-F]{40}$/;
 

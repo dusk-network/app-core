@@ -9,10 +9,10 @@
 import type { NetworkRef } from "@dusk-network/networks";
 import { isAccount, messageOf } from "@dusk-network/primitives";
 
-import { StaleHistoryError, type Archive } from "./archive.js";
-import { addCoverage, shownDownTo, topGap } from "./coverage.js";
-import { historyEntry, keptOf, resolveNetwork, toKept, uniqueByHash, type HistoryEntry, type KeptEntry, type ProtocolReaders, type ReadDetails, type ReadEntry } from "./entries.js";
-import { DETAILS_BATCH, FIRST_WINDOW, HEAD_QUERY, fetchTxDetails, nextWindow, readBlockPage, readHead, readRange, type CallFacts, type Head } from "./reads.js";
+import { StaleHistoryError, type Archive } from "./archive.ts";
+import { addCoverage, shownDownTo, topGap } from "./coverage.ts";
+import { historyEntry, keptOf, resolveNetwork, toKept, uniqueByHash, type HistoryEntry, type KeptEntry, type ProtocolReaders, type ReadDetails, type ReadEntry } from "./entries.ts";
+import { DETAILS_BATCH, FIRST_WINDOW, HEAD_QUERY, fetchTxDetails, nextWindow, readBlockPage, readHead, readRange, type CallFacts, type Head } from "./reads.ts";
 
 /** Blocks under the last finalized one that a sync doesn't count as covered yet: the archive may not have indexed them. */
 export const FINALITY_MARGIN = 10;
@@ -103,6 +103,7 @@ export type SyncOptions = {
   onStep?: ((state: HistoryState) => void) | undefined;
 };
 
+/** Summary returned by one incremental history sync pass. */
 export type SyncResult = { state: HistoryState; requests: number; added: number; detailsError?: Error };
 
 /** One account's history on one network. */

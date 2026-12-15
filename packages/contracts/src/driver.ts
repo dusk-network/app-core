@@ -1,10 +1,12 @@
 /**
  * Rust `ConvertibleContract` WASM data-driver bindings and self-evicting cache.
+ *
+ * @module
  */
 
 import { parseJsonExact, toHex } from "@dusk-network/primitives";
-import { addressBytes, encodeU256, view, type Bytes } from "./bytes.js";
-import { decodeProveWithdrawalTransaction, hasZeroProofPadding, type ProveWithdrawalArgs } from "./duskevm.js";
+import { addressBytes, encodeU256, view, type Bytes } from "./bytes.ts";
+import { decodeProveWithdrawalTransaction, hasZeroProofPadding, type ProveWithdrawalArgs } from "./duskevm.ts";
 
 /**
  * Contract data-driver interface for RKYV calls. Built-in WASM decoders and
@@ -22,6 +24,7 @@ export type DuskDataDriver = {
   getVersion: () => string;
 };
 
+/** Options for fetching and verifying a contract's WebAssembly data driver. */
 export type DuskDriverOptions = {
   fetch?: typeof fetch;
   init?: RequestInit;

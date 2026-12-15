@@ -1,6 +1,7 @@
 import { isJsonObject } from "@dusk-network/dusk-node";
 import { RPC_ERROR_CODES } from "@dusk-network/provider-wire";
 
+/** Standard EIP-1193 and JSON-RPC numeric error codes used across Dusk Connect. */
 export const ERROR_CODES: typeof RPC_ERROR_CODES = RPC_ERROR_CODES;
 
 /** Semantic classification of every error raised or normalized by `@dusk-network/connect`. */

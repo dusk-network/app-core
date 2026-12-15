@@ -6,7 +6,7 @@
  */
 
 import { isJsonObject } from "@dusk-network/dusk-node";
-import { isDuskProviderTransport } from "../discovery.js";
+import { isDuskProviderTransport } from "../discovery.ts";
 import {
   DuskError,
   ERROR_CODES,
@@ -15,7 +15,7 @@ import {
   outcomeUnknownError,
   rpcError,
   toDuskError,
-} from "../errors.js";
+} from "../errors.ts";
 import type {
   ChainId,
   DuskNodePayload,
@@ -26,8 +26,8 @@ import type {
   DuskProviderListener,
   DuskRpcRequest,
   ExpectedContext,
-} from "../types.js";
-import { RPC, normalizeExpectedContext, normalizeProfiles, normalizeWalletParams } from "../rpc.js";
+} from "../types.ts";
+import { RPC, normalizeExpectedContext, normalizeProfiles, normalizeWalletParams } from "../rpc.ts";
 import {
   POPUP_INTERACTIVE_METHODS,
   POPUP_KNOWN_CHAIN_IDS,
@@ -45,10 +45,13 @@ import {
   isPopupMethod,
   isRpcMethod,
 } from "@dusk-network/provider-wire";
-import { parsePopupEnvelope } from "./envelope.js";
+import { parsePopupEnvelope } from "./envelope.ts";
 
+/** Default reverse-DNS identifier for the Dusk Web Wallet popup provider. */
 export const DEFAULT_WEB_WALLET_RDNS = "network.dusk.web-wallet";
+/** Default human-readable display name for the Dusk Web Wallet popup provider. */
 export const DEFAULT_WEB_WALLET_NAME = "Dusk Web Wallet";
+/** Default `window.open` feature string used for the web-wallet popup window. */
 export const DEFAULT_POPUP_FEATURES = "popup=yes,width=430,height=680";
 
 const LOCAL_READ_METHODS = Object.keys(RPC_METHODS).filter((key) => isRpcMethod(key) && RPC_METHODS[key].popup === "page");
@@ -70,6 +73,7 @@ const CLOSE_POLL_MS = 250;
 const WEB_POPUP_BRAND: unique symbol = Symbol.for("dusk.connect.webPopupProvider");
 const WIRE_HEADER = { protocol: POPUP_PROTOCOL_ID, v: POPUP_PROTOCOL_VERSION } as const;
 
+/** Recovery context passed to `onPopupBlocked` when `window.open` is blocked by the browser. */
 export type PopupBlockedContext = Readonly<{
   connectUrl: string;
   method: string;
@@ -81,11 +85,13 @@ export type PopupBlockedContext = Readonly<{
   readonly signal: AbortSignal;
 }>;
 
+/** Options for synchronously opening a popup window inside a user click/tap handler. */
 export type PrepareFromGestureOptions = {
   /** Keep the popup open across sequential non-terminal requests (e.g. connect -> ensureChain -> send). */
   keepOpenForFlow?: boolean;
 };
 
+/** Configuration for creating a cross-origin web-wallet popup provider. */
 export type WebPopupProviderOptions = {
   /** Absolute URL to the standalone web wallet's isolated `/connect.html` document. */
   connectUrl: string;
@@ -102,6 +108,7 @@ export type WebPopupProviderOptions = {
   windowRef?: Window;
 };
 
+/** Cross-origin Dusk provider communicating with a web-wallet popup window via `postMessage`. */
 export interface DuskWebPopupProvider extends DuskProvider {
   readonly [WEB_POPUP_BRAND]: true;
   readonly walletOrigin: string;

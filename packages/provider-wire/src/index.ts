@@ -6,6 +6,6 @@
  * @module
  */
 
-export * from "./methods.js";
-export * from "./origin.js";
-export * from "./popup.js";
+export * from "./methods.ts";
+export * from "./origin.ts";
+export * from "./popup.ts";

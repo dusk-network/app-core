@@ -10,8 +10,8 @@ import { createArchive, type Archive, type HistoryEntry } from "@dusk-network/ar
 import type { Route } from "@dusk-network/networks";
 import { fromHex } from "@dusk-network/primitives";
 
-import { fetchTxDetails, parseHistoryEntry } from "../history.js";
-import { isObject, listOf, oneOf, prop } from "../internal/util.js";
+import { fetchTxDetails, parseHistoryEntry } from "../history.ts";
+import { isObject, listOf, oneOf, prop } from "../internal/util.ts";
 import {
   ETH_BRIDGE_FINALIZED_TOPIC,
   EVM_ADDRESS,
@@ -31,8 +31,8 @@ import {
   urlOf,
   type BridgeNet,
   type Reader,
-} from "./common.js";
-import type { BridgeStatus, BridgeStatusOptions } from "./types.js";
+} from "./common.ts";
+import type { BridgeStatus, BridgeStatusOptions } from "./types.ts";
 
 /** How long a status is kept before it's read again: 10 minutes. */
 export const STATUS_MAX_AGE_MS: number = 10 * 60_000;

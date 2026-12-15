@@ -4,7 +4,7 @@
  * @module
  */
 
-import type { ContractId, TxHash } from "./brands.js";
+import type { ContractId, TxHash } from "./brands.ts";
 
 const HEX_32 = /^[0-9a-f]{64}$/;
 

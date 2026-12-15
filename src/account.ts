@@ -1,4 +1,8 @@
-/** The `./account` entry, from `@dusk-network/primitives`. @module */
+/**
+ * The `./account` entry, from `@dusk-network/primitives`.
+ *
+ * @module
+ */
 
 export {
   accountToRawKey,

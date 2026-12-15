@@ -9,7 +9,7 @@ import { duskChainId } from "@dusk-network/primitives";
 import devnet from "../networks/devnet.json" with { type: "json" };
 import mainnet from "../networks/mainnet.json" with { type: "json" };
 import testnet from "../networks/testnet.json" with { type: "json" };
-import type { Network } from "./types.js";
+import type { Network } from "./types.ts";
 
 export function deepFreeze<T>(value: T): T {
   if (value && typeof value === "object" && !Object.isFrozen(value)) {
@@ -21,7 +21,11 @@ export function deepFreeze<T>(value: T): T {
 }
 
 /** Every network there's a file for, by name. */
-export const networks: Readonly<{ mainnet: Network; testnet: Network; devnet: Network }> = deepFreeze({ mainnet, testnet, devnet });
+export const networks: Readonly<{ mainnet: Network; testnet: Network; devnet: Network }> = deepFreeze({
+  mainnet: mainnet as unknown as Network,
+  testnet: testnet as unknown as Network,
+  devnet: devnet as unknown as Network,
+});
 
 /**
  * The network with this chain ID, or null: a number, the same as a string, or

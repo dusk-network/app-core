@@ -73,13 +73,6 @@ describe("the package", () => {
     assert.equal(schema.title, "A Dusk network");
   });
 
-  it("points Deno at the declarations npm uses", () => {
-    const { default: file, types } = pkg.exports["."];
-    const first = readFileSync(new URL(`../${file}`, import.meta.url), "utf8").split("\n")[0];
-
-    assert.equal(first, `/* @ts-self-types="./${types.split("/").pop()}" */`);
-  });
-
   it("packs only the code, the data, the types and the docs", () => {
     // npm 11 prints an array of packages, newer npm an object keyed by name.
     const report = JSON.parse(

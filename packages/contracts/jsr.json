@@ -1,0 +1,17 @@
+{
+  "name": "@dusk/contracts",
+  "version": "0.1.0",
+  "license": "MPL-2.0",
+  "exports": {
+    ".": "./src/index.ts",
+    "./codecs": "./src/codecs.ts",
+    "./driver": "./src/driver.ts"
+  },
+  "publish": {
+    "include": [
+      "LICENSE",
+      "README.md",
+      "src"
+    ]
+  }
+}

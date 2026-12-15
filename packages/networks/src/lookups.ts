@@ -4,8 +4,8 @@
  * @module
  */
 
-import { deepFreeze, networkOf } from "./networks.js";
-import type { NetworkRef, Route, RouteChain } from "./types.js";
+import { deepFreeze, networkOf } from "./networks.ts";
+import type { NetworkRef, Route, RouteChain } from "./types.ts";
 
 /** What the explorer and Activity call a contract or an account, or null. */
 export function labelFor(net: NetworkRef, id: string): string | null {

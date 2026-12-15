@@ -1,4 +1,8 @@
-/** The `./gas` entry, from `@dusk-network/primitives`. @module */
+/**
+ * The `./gas` entry, from `@dusk-network/primitives`.
+ *
+ * @module
+ */
 
 export {
   BLOCK_GAS,

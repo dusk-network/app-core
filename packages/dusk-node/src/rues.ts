@@ -7,8 +7,8 @@
 
 import { Fault, messageOf, toFault, type FaultCode, type TxHash } from "@dusk-network/primitives";
 
-import { isJsonObject } from "./graphql.js";
-import { countOf, fieldOf, parseJsonExact } from "./json.js";
+import { isJsonObject } from "./graphql.ts";
+import { countOf, fieldOf, parseJsonExact } from "./json.ts";
 
 /** An event the node sent. */
 export type RuesEvent = Readonly<{
@@ -142,6 +142,7 @@ export function acceptedBlockOf({ location, payload }: RuesEvent): AcceptedBlock
   return Object.freeze({ hash, height, timestamp, transactions: Array.isArray(transactions) ? transactions.length : 0 });
 }
 
+/** Callbacks and abort signal for receiving live RUES subscription events. */
 export type Listener = {
   onEvent: (event: RuesEvent) => void;
   /** Hears once that no more events come: the node refused the topic, the socket closed, or `signal` stopped it. Not after `close()`. */
@@ -149,6 +150,7 @@ export type Listener = {
   signal?: AbortSignal | undefined;
 };
 
+/** Handle for cancelling an active RUES event subscription. */
 export type Subscription = Readonly<{ close: () => void }>;
 
 /** Opens a socket, subscribes its session with `subscribe`, and hears its events until it closes. Never throws: what fails goes to `onClose`, after this returns. */

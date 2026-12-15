@@ -3,7 +3,9 @@ import {
   toHex, wholeOf, type ContractId, type EvmAddress, type MoonlightKey,
 } from "@dusk-network/primitives";
 
+/** Whole non-negative integer input accepted by contract encoders (number, bigint, or decimal string). */
 export type Integer = number | bigint | string;
+/** ArrayBuffer-backed byte buffer returned by contract encoders. */
 export type Bytes = Uint8Array<ArrayBuffer>;
 
 export function unsigned(value: Integer, bits: 32 | 64 | 256): bigint {
@@ -28,26 +30,31 @@ export function tag(value: number | undefined): boolean {
   return value === 1;
 }
 
+/** Decode a 1-byte rkyv boolean (`0` or `1`). */
 export function decodeBool(bytes: Uint8Array): boolean {
   return tag(view(bytes, 1).getUint8(0));
 }
 
+/** Encode an unsigned 32-bit integer in little-endian rkyv layout. */
 export function encodeU32(value: Integer): Bytes {
   const bytes = new Uint8Array(4);
   view(bytes).setUint32(0, Number(unsigned(value, 32)), true);
   return bytes;
 }
 
+/** Decode a 4-byte little-endian unsigned 32-bit integer. */
 export function decodeU32(bytes: Uint8Array): number {
   return view(bytes, 4).getUint32(0, true);
 }
 
+/** Encode an unsigned 64-bit integer in little-endian rkyv layout. */
 export function encodeU64(value: Integer): Bytes {
   const bytes = new Uint8Array(8);
   view(bytes).setBigUint64(0, unsigned(value, 64), true);
   return bytes;
 }
 
+/** Decode an 8-byte little-endian unsigned 64-bit integer. */
 export function decodeU64(bytes: Uint8Array): bigint {
   return view(bytes, 8).getBigUint64(0, true);
 }
@@ -58,15 +65,18 @@ export function positiveAmount(value: Integer): Bytes {
   return encodeU64(n);
 }
 
+/** Encode an unsigned 256-bit integer in 32-byte big-endian layout. */
 export function encodeU256(value: Integer): Bytes {
   return fromHex(unsigned(value, 256).toString(16).padStart(64, "0"));
 }
 
+/** Decode a 32-byte big-endian unsigned 256-bit integer. */
 export function decodeU256(bytes: Uint8Array): bigint {
   view(bytes, 32);
   return BigInt(`0x${toHex(bytes)}`);
 }
 
+/** Encode a 32-byte contract ID or 32-byte hash as raw bytes. */
 export function contractBytes(id: string): Bytes {
   const hex = parseContractId(id);
   if (!hex) throw new TypeError("Expected a 32-byte ID");
@@ -79,6 +89,7 @@ export function contractAt(bytes: Uint8Array, at: number): ContractId {
   return id;
 }
 
+/** Encode a 20-byte EVM address as raw bytes. */
 export function addressBytes(address: string): Bytes {
   const checked = parseEvmAddress(address);
   if (!checked) throw new TypeError("Invalid EVM address");

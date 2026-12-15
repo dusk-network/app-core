@@ -7,10 +7,11 @@
  */
 
 import * as archive from "@dusk-network/archive";
+import type { NetworkRef } from "@dusk-network/networks";
 import { parseContractId } from "@dusk-network/primitives";
 
-import { decodeBridgeCall, isBridgeContract } from "./duskevm.js";
-import { isSozuCall } from "./sozu.js";
+import { decodeBridgeCall, isBridgeContract } from "./duskevm.ts";
+import { isSozuCall } from "./sozu.ts";
 
 export * from "@dusk-network/archive";
 export { parseJsonExact } from "@dusk-network/primitives";
@@ -25,10 +26,21 @@ export const protocols: archive.ProtocolReaders = Object.freeze({ decodeBridgeCa
 export const createHistory = (options: archive.HistoryOptions): archive.History => archive.createHistory({ protocols, ...options });
 
 /** `fetchTxDetails` of `@dusk-network/archive`, with this package's protocol readers. */
-export const fetchTxDetails: typeof archive.fetchTxDetails = (store, hashes, options = {}) => archive.fetchTxDetails(store, hashes, { protocols, ...options });
+export function fetchTxDetails(
+  store: archive.Archive,
+  hashes: readonly string[],
+  options: archive.DetailsOptions = {}
+): Promise<Map<string, archive.ReadDetails>> {
+  return archive.fetchTxDetails(store, hashes, { protocols, ...options });
+}
 
 /** `historyEntry` of `@dusk-network/archive`, with this package's protocol readers. */
-export const historyEntry: typeof archive.historyEntry = (row, options = {}) => archive.historyEntry(row, { protocols, ...options });
+export function historyEntry(
+  row: archive.KeptEntry,
+  options: { network?: NetworkRef | null | undefined; pools?: Iterable<string> | undefined; protocols?: archive.ProtocolReaders | undefined } = {}
+): archive.ReadEntry {
+  return archive.historyEntry(row, { protocols, ...options });
+}
 
 // Answers a request is sent again for, a quarter second, then half a second later.
 const RETRY_STATUSES: readonly number[] = [429, 502, 503, 504];

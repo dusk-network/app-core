@@ -6,7 +6,7 @@
  * @module
  */
 
-import { CONFUSABLES } from "./confusables.js";
+import { CONFUSABLES } from "./confusables.ts";
 
 let looksLike: Map<number, string> | null = null;
 

@@ -39,13 +39,13 @@
 import type { Archive } from "@dusk-network/archive";
 import { amountLocale, displayText, formatDuskPlain } from "@dusk-network/primitives";
 
-import type { ActivityRow } from "./activity.js";
-import { bridgeSenders, bridgedTo, migrationApprovals, migrationFacts, migrationsOf } from "./bridge/evm.js";
-import { networkOf, routesOf } from "./bridge/common.js";
-import type { BridgeNetwork, FactCache, FetchLike, MigrationApproval, MigrationEvm } from "./bridge/types.js";
-import { memoTextOf } from "./internal/moved.js";
-import { prop } from "./internal/util.js";
-import { sozuPointAt, sozuPosition, stDuskWorth, type SozuFact, type SozuStatusLike } from "./sozu.js";
+import type { ActivityRow } from "./activity.ts";
+import { bridgeSenders, bridgedTo, migrationApprovals, migrationFacts, migrationsOf } from "./bridge/evm.ts";
+import { networkOf, routesOf } from "./bridge/common.ts";
+import type { BridgeNetwork, FactCache, FetchLike, MigrationApproval, MigrationEvm } from "./bridge/types.ts";
+import { memoTextOf } from "./internal/moved.ts";
+import { prop } from "./internal/util.ts";
+import { sozuPointAt, sozuPosition, stDuskWorth, type SozuFact, type SozuStatusLike } from "./sozu.ts";
 
 /** The file's columns: Koinly's universal twelve, then what it ignores. */
 export const CSV_COLUMNS: ReadonlyArray<string> = Object.freeze([

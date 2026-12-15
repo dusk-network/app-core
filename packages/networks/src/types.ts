@@ -138,6 +138,7 @@ export type HyperlaneToken = Readonly<{
   routes: Readonly<{ in: HyperlaneRoute; out: HyperlaneRoute }>;
 }>;
 
+/** Directional Hyperlane route state identified by route ID. */
 export type HyperlaneRoute = RouteState & Readonly<{ id: string }>;
 
 /** The chain a route reaches, with its ID ("bsc", "ethereum", "dusk-evm"). */

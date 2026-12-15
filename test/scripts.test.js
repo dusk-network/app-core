@@ -16,16 +16,47 @@ import { countingFetch, readWhole } from "../scripts/measure-reads.js";
 import { releaseNotes } from "../scripts/release-notes.js";
 
 describe("the release scripts", () => {
-  it("validate workspace internal dependency ranges and the release tag", () => {
-    const root = { name: "@dusk-network/app-core", version: "0.22.0", dependencies: { "@dusk-network/primitives": "^0.1.0" }, peerDependencies: { "@dusk-network/networks": "^0.6.0" } };
+  it("validate workspace internal dependency ranges, JSR parity, and the release tag", () => {
+    const root = {
+      name: "@dusk-network/app-core",
+      version: "0.22.0",
+      license: "MPL-2.0",
+      exports: { "./amounts": { types: "./dist/amounts.d.ts", default: "./dist/amounts.js" }, "./package.json": "./package.json" },
+      dependencies: { "@dusk-network/primitives": "^0.1.0" },
+      peerDependencies: { "@dusk-network/networks": "^0.6.0", viem: "^2.55.2" },
+    };
     const packages = [
-      { name: "@dusk-network/primitives", version: "0.1.0" },
-      { name: "@dusk-network/networks", version: "0.6.0" },
+      { dir: "packages/primitives", name: "@dusk-network/primitives", version: "0.1.0", license: "MPL-2.0", exports: { ".": "./dist/index.js", "./package.json": "./package.json" } },
+      { dir: "packages/networks", name: "@dusk-network/networks", version: "0.6.0", license: "MPL-2.0", exports: { ".": "./dist/index.js", "./networks/*.json": "./networks/*.json", "./package.json": "./package.json" }, jsonFiles: ["mainnet", "testnet"] },
     ];
+    const jsr = {
+      root: {
+        name: "@dusk/app-core",
+        version: "0.22.0",
+        license: "MPL-2.0",
+        exports: { "./amounts": "./src/amounts.ts" },
+        workspace: ["./packages/primitives", "./packages/networks"],
+        imports: {
+          "@dusk-network/primitives": "jsr:@dusk/primitives@^0.1.0",
+          "@dusk-network/networks": "jsr:@dusk/networks@^0.6.0",
+          viem: "npm:viem@^2.55.2",
+        },
+      },
+      packages: [
+        { dir: "packages/primitives", name: "@dusk/primitives", version: "0.1.0", license: "MPL-2.0", exports: { ".": "./src/index.ts" } },
+        { dir: "packages/networks", name: "@dusk/networks", version: "0.6.0", license: "MPL-2.0", exports: { ".": "./src/index.ts", "./networks/mainnet.json": "./networks/mainnet.json", "./networks/testnet.json": "./networks/testnet.json" } },
+      ],
+    };
 
-    assert.equal(versionProblem({ packages, root, tag: "v0.22.0" }), null);
-    assert.match(versionProblem({ packages, root, tag: "v0.22.1" }) ?? "", /the tag is v0\.22\.1/);
+    assert.equal(versionProblem({ jsr, packages, root, tag: "v0.22.0" }), null);
+    assert.match(versionProblem({ jsr, packages, root, tag: "v0.22.1" }) ?? "", /the tag is v0\.22\.1/);
     assert.match(versionProblem({ packages: [{ name: "@dusk-network/primitives", version: "0.2.0" }, packages[1]], root }) ?? "", /requires @dusk-network\/primitives@\^0\.1\.0, workspace has 0\.2\.0/);
+    assert.match(versionProblem({ jsr: { ...jsr, root: { ...jsr.root, version: "0.21.0" } }, packages, root }) ?? "", /@dusk\/app-core version is 0\.21\.0/);
+    assert.match(versionProblem({ jsr: { ...jsr, packages: [{ ...jsr.packages[0], license: "MIT" }, jsr.packages[1]] }, packages, root }) ?? "", /@dusk\/primitives license is MIT/);
+    assert.match(versionProblem({ jsr: { ...jsr, packages: [jsr.packages[0], { ...jsr.packages[1], exports: { ".": "./src/index.ts" } }] }, packages, root }) ?? "", /@dusk\/networks exports/);
+    assert.match(versionProblem({ jsr: { ...jsr, root: { ...jsr.root, workspace: ["./packages/primitives"] } }, packages, root }) ?? "", /deno\.json workspace/);
+    assert.match(versionProblem({ jsr: { ...jsr, root: { ...jsr.root, imports: { ...jsr.root.imports, "@dusk-network/networks": "jsr:@dusk/networks@^0.5.0" } } }, packages, root }) ?? "", /deno\.json imports\[@dusk-network\/networks\]/);
+    assert.match(versionProblem({ jsr: { ...jsr, root: { ...jsr.root, imports: { ...jsr.root.imports, viem: "npm:viem@^2.0.0" } } }, packages, root }) ?? "", /deno\.json imports\[viem\]/);
   });
 
   it("take a version's section of the CHANGELOG, and nothing for an empty one", () => {

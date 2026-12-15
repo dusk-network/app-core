@@ -9,10 +9,10 @@
 import type { Route } from "@dusk-network/networks";
 import { amountLocale, formatAmount } from "@dusk-network/primitives";
 
-import type { ActivityRow } from "../activity.js";
-import { movedBy } from "../internal/moved.js";
-import { luxOf, networkOf, routesOf } from "./common.js";
-import type { LedgerInput, LedgerLine, TransferLedger } from "./types.js";
+import type { ActivityRow } from "../activity.ts";
+import { movedBy } from "../internal/moved.ts";
+import { luxOf, networkOf, routesOf } from "./common.ts";
+import type { LedgerInput, LedgerLine, TransferLedger } from "./types.ts";
 
 const LUX_DECIMALS = 9;
 const WEI_DECIMALS = 18;

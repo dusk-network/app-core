@@ -10,6 +10,18 @@ Official TypeScript SDK for connecting web dApps to Dusk wallets, discovering br
 
 See [`docs/typed-data-v1.md`](./docs/typed-data-v1.md) for typed-data signing and verification guidance, and [`CHANGELOG.md`](./CHANGELOG.md) for version history and behavior changes.
 
+## Example
+
+```ts
+import { createDuskWallet } from "@dusk-network/connect";
+
+const wallet = createDuskWallet({
+  webWallet: { connectUrl: "https://wallet.dusk.network/connect.html" },
+});
+const state = await wallet.connect();
+console.log(state.chainId, state.account);
+```
+
 ## License
 
 MIT

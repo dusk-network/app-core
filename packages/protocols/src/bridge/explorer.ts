@@ -7,7 +7,7 @@
  * @module
  */
 
-import { isObject, prop } from "../internal/util.js";
+import { isObject, prop } from "../internal/util.ts";
 import {
   CREDIT_WINDOW_MS,
   EXPLORER_PAGES,
@@ -30,8 +30,8 @@ import {
   type Credit,
   type DepositItem,
   type Reader,
-} from "./common.js";
-import type { Arrival, ExplorerDepositOptions } from "./types.js";
+} from "./common.ts";
+import type { Arrival, ExplorerDepositOptions } from "./types.ts";
 
 /** A Blockscout time ("2026-10-27T05:52:13.000000Z") in milliseconds. */
 const timeOf = (text: unknown): number => Date.parse(String(text ?? "").replace(/(\.\d{3})\d+/, "$1"));

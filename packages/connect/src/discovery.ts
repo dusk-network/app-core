@@ -1,7 +1,7 @@
 import { REQUEST_PROVIDER_EVENT, ANNOUNCE_PROVIDER_EVENT } from "@dusk-network/provider-wire";
 import { isJsonObject } from "@dusk-network/dusk-node";
-import type { DuskProvider, DuskProviderDetail, DuskProviderInfo, DuskProviderTransport } from "./types.js";
-import { trimmed } from "./rpc.js";
+import type { DuskProvider, DuskProviderDetail, DuskProviderInfo, DuskProviderTransport } from "./types.ts";
+import { trimmed } from "./rpc.ts";
 
 /** Window event name dApps dispatch to request Dusk provider announcements. */
 export const DUSK_REQUEST_PROVIDER_EVENT: typeof REQUEST_PROVIDER_EVENT = REQUEST_PROVIDER_EVENT;

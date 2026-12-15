@@ -16,7 +16,7 @@ import {
   U64_MAX,
   wholeOf,
 } from "@dusk-network/primitives";
-import { invalidParams, plainRecord } from "./errors.js";
+import { invalidParams, plainRecord } from "./errors.ts";
 import type {
   AccountId,
   ByteLike,
@@ -29,7 +29,7 @@ import type {
   LuxString,
   PublicBalanceResult,
   TxHash,
-} from "./types.js";
+} from "./types.ts";
 
 /** Number of Lux decimal places in one DUSK. */
 export const LUX_DECIMALS = 9;
@@ -148,17 +148,20 @@ export function normalizeContractId(value: ByteLike): ContractId {
   return toWireHex(id);
 }
 
+/** Validate and normalize a 32-byte transaction hash to lowercase 64-character hex. */
 export function normalizeTxHash(hash: string): TxHash {
   const id = parseTxHash(trimmed(hash));
   if (!id) throw new TypeError("Transaction hash must be 64 hex characters (optional 0x prefix)");
   return id;
 }
 
+/** Normalize a CAIP-2 Dusk chain ID (e.g. `"dusk:1"`), returning `null` for invalid or non-Dusk IDs. */
 export function normalizeChainId(value: unknown): ChainId | null {
   const id = trimmed(value).toLowerCase();
   return parseChainId(id)?.family === "dusk" ? id : null;
 }
 
+/** Validate and normalize a Dusk node base URL (`https://` or local loopback `http://`), or `null`. */
 export const normalizeNodeUrl: typeof parseServiceUrl = parseServiceUrl;
 
 /** Return canonical lowercase `.dusk` name, or `null` for anything else. */
@@ -197,6 +200,7 @@ export function parseDuskToLux(duskStr: string): LuxString {
   return parsed.atoms.toString();
 }
 
+/** Format a non-negative atomic Lux amount into an exact plain decimal DUSK string. */
 export function formatLuxToDusk(luxValue: LuxString | bigint | number): string {
   const lux = wholeOf(luxValue, "Lux amount");
   if (lux < 0n) throw new RangeError("Lux amount must be non-negative");

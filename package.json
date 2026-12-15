@@ -115,6 +115,7 @@
     "typecheck": "tsc -p test-types && tsc -p tsconfig.test-types.json",
     "check:versions": "node scripts/check-versions.js",
     "check:pack": "node scripts/check-pack.js",
+    "check:jsr": "node scripts/check-jsr.js",
     "generate:confusables": "node scripts/generate-confusables.js",
     "prefetch:drivers": "npm run build",
     "fetch:drivers": "node scripts/fetch-drivers.js",

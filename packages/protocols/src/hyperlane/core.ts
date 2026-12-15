@@ -12,12 +12,9 @@ import { U64_MAX, checksumAddress, fromHex, toHex, type EvmAddress, type Moonlig
 /** A 0x hex value, as the EVM chain writes one. */
 export type Hex = `0x${string}`;
 
-/**
- * The `state_version` each kind of route reports: WarpNative 5,
- * WarpDrc20Collateral 7 (a WarpDrc20 reports 8). The contracts can't be
- * upgraded, so another means another deployment.
- */
+/** Expected `state_version` reported by a WarpNative Hyperlane route contract (`5`). */
 export const WARP_NATIVE_STATE_VERSION = 5;
+/** Expected `state_version` reported by a WarpDrc20Collateral Hyperlane route contract (`7`). */
 export const WARP_COLLATERAL_STATE_VERSION = 7;
 
 /** The memory past which the Mailbox takes no new payer: 3 GiB, less what a new credit entry can allocate (13 pages of 65,536 bytes). */

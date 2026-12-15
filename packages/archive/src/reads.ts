@@ -9,8 +9,8 @@ import { fieldOf, parseJsonExact } from "@dusk-network/dusk-node";
 import type { NetworkRef } from "@dusk-network/networks";
 import { Fault, WEI_PER_LUX, errorText, luxOf } from "@dusk-network/primitives";
 
-import type { Archive } from "./archive.js";
-import { entriesOf, resolveNetwork, uniqueByHash, type BridgeFacts, type HistoryEntry, type KeptEntry, type ProtocolReaders, type ReadDetails } from "./entries.js";
+import type { Archive } from "./archive.ts";
+import { entriesOf, resolveNetwork, uniqueByHash, type BridgeFacts, type HistoryEntry, type KeptEntry, type ProtocolReaders, type ReadDetails } from "./entries.ts";
 
 /** Entries one history request gives per direction: the archive's page. */
 export const PAGE = 50;

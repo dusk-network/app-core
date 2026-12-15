@@ -1,6 +1,6 @@
 {
   "name": "@dusk-network/connect",
-  "version": "0.1.0",
+  "version": "0.7.0",
   "description": "Wallet discovery, popup transport, contract clients and optional UI for Dusk dApps.",
   "license": "MIT",
   "type": "module",

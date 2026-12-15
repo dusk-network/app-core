@@ -7,7 +7,7 @@
 
 import { Fault, messageOf, toFault } from "@dusk-network/primitives";
 
-import { fieldOf, parseJsonExact } from "./json.js";
+import { fieldOf, parseJsonExact } from "./json.ts";
 
 /** Minimal HTTP response needed by GraphQL/text callers (accepts both standard `Response` and lightweight mocks). */
 export type TextResponse = { ok: boolean; status: number; text(): Promise<string> };
@@ -18,6 +18,7 @@ export type TextFetch = (url: string, init: RequestInit) => Promise<TextResponse
 /** What a client sends its requests with: the page's `fetch`, or one that batches contract reads (`createMulticallFetch`). */
 export type Fetch = (url: string, init: RequestInit) => Promise<Response>;
 
+/** Per-request abort signal and timeout options for node HTTP calls. */
 export type ReadOptions = {
   /** Stops the read, which then throws a `Fault` "aborted" with the reason's message. */
   signal?: AbortSignal | undefined;

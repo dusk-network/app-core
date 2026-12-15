@@ -7,8 +7,8 @@
 import type { Archive, Direction, EntryKind } from "@dusk-network/archive";
 import type { Network, NetworkRef, Route } from "@dusk-network/networks";
 
-import type { ActivityRow } from "../activity.js";
-import type { FactCache } from "../internal/cache.js";
+import type { ActivityRow } from "../activity.ts";
+import type { FactCache } from "../internal/cache.ts";
 
 export type { FactCache };
 

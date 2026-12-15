@@ -10,15 +10,20 @@
  * @module
  */
 
-import { RPC_LIMITS, RPC_METHODS, isPopupMethod } from "./methods.js";
-import type { PopupMethod } from "./methods.js";
+import { RPC_LIMITS, RPC_METHODS, isPopupMethod } from "./methods.ts";
+import type { PopupMethod } from "./methods.ts";
 
+/** Protocol identifier carried on every `dusk.connect.popup` wire envelope. */
 export const POPUP_PROTOCOL_ID = "dusk.connect.popup";
+/** Major protocol version number carried on every popup wire envelope. */
 export const POPUP_PROTOCOL_VERSION = 1;
-/** In UTF-8. */
+/** Maximum encoded popup envelope size in UTF-8 bytes (256 KiB). */
 export const POPUP_MAX_ENVELOPE_BYTES: number = 256 * 1024;
+/** Maximum allowed nesting depth for parsed popup JSON payloads. */
 export const POPUP_MAX_JSON_DEPTH = 16;
+/** Maximum allowed key count for any single JSON object in a popup envelope. */
 export const POPUP_MAX_OBJECT_KEYS = 256;
+/** Maximum allowed element count for any single JSON array in a popup envelope. */
 export const POPUP_MAX_ARRAY_LENGTH = 1024;
 
 /** The limits a wallet advertises over this transport: the provider's. */
@@ -49,6 +54,7 @@ export type PopupWalletStateHint = Readonly<{
   profiles?: ReadonlyArray<Readonly<{ profileId: string; account: string; shieldedAddress?: string; name?: string }>>;
 }>;
 
+/** Structured JSON-RPC / EIP-1193 error object carried on a failed `RES` envelope. */
 export type PopupWireError = Readonly<{ code: number; message: string; data?: unknown }>;
 
 /** `boot` is new each time the wallet's window loads, so a reloaded one is noticed. */
@@ -56,16 +62,24 @@ type Base = Readonly<{ protocol: typeof POPUP_PROTOCOL_ID; v: typeof POPUP_PROTO
 type Session = Base & Readonly<{ sessionId: string }>;
 type Request = Session & Readonly<{ requestId: string }>;
 
+/** Handshake envelope sent by the wallet window once it is ready for requests. */
 export type PopupReadyMessage = Base & Readonly<{ type: "READY" }>;
+/** Request envelope sent by a dApp to invoke an interactive wallet RPC method. */
 export type PopupReqMessage = Request & Readonly<{ type: "REQ"; method: PopupMethod; params?: unknown; expected?: PopupExpectedContext }>;
+/** Response envelope sent by the wallet window carrying a result or error and optional state hints. */
 export type PopupResMessage = Request &
   Readonly<{ type: "RES"; state?: Readonly<Record<string, unknown>> }> &
   (Readonly<{ ok: true; result: unknown }> | Readonly<{ ok: false; error: PopupWireError }>);
+/** Liveness check envelope sent over an active popup session. */
 export type PopupPingMessage = Request & Readonly<{ type: "PING"; nonce: string }>;
+/** Liveness reply envelope echoing a `PING` nonce. */
 export type PopupPongMessage = Request & Readonly<{ type: "PONG"; nonce: string }>;
+/** Session termination envelope announcing why a popup channel is closing. */
 export type PopupCloseMessage = Session & Readonly<{ type: "CLOSE"; reason?: string }>;
 
+/** Union of all valid `dusk.connect.popup` v1 wire envelopes. */
 export type PopupEnvelope = PopupReadyMessage | PopupReqMessage | PopupResMessage | PopupPingMessage | PopupPongMessage | PopupCloseMessage;
+/** Discriminant naming the type of a {@link PopupEnvelope}. */
 export type PopupMessageType = PopupEnvelope["type"];
 
 /**
@@ -75,6 +89,7 @@ export type PopupMessageType = PopupEnvelope["type"];
  */
 export type PopupParseFailure = "invalid_envelope" | "invalid_method_type" | "unsupported_method";
 
+/** Result returned by {@link parsePopupEnvelope}, either a validated envelope or a structured refusal. */
 export type ParsePopupEnvelopeResult =
   | Readonly<{ ok: true; msg: PopupEnvelope }>
   | Readonly<{ ok: false; reasonCode: PopupParseFailure; reason: string }>;
