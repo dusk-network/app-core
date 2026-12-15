@@ -127,6 +127,16 @@ describe("json", () => {
     assert.equal(calls[1].body, `"${ACCOUNT}"`);
   });
 
+  it("keeps all number tokens verbatim and rejects ambiguous objects for integer fields", async () => {
+    const path = `/on/account:${ACCOUNT}/status`;
+    const options = { body: "{}", integerFields: true };
+    const { node } = nodeOf('{"balance":9007199254740993,"nonce":7,"extra":[-0,1.0,1e9]}');
+
+    assert.deepEqual(await node.json(path, options), { balance: "9007199254740993", nonce: "7", extra: ["-0", "1.0", "1e9"] });
+    await assert.rejects(nodeOf('{"nested":{"n":1,"n":2}}').node.json(path, options), fault({ code: "bad_response" }));
+    await assert.rejects(node.json("/on/transactions/propagate", options), fault({ code: "invalid_input" }));
+  });
+
   it("goes nowhere else, and never allows transaction submission endpoints", async () => {
     const { calls, node } = nodeOf("{}");
 

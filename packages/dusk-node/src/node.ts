@@ -95,8 +95,8 @@ export type DuskNode = Readonly<{
   url: string;
   /** Sends a GraphQL document and gives its data, unchecked. */
   query: Query;
-  /** Sends a request to one of Rusk's read-only JSON endpoints (e.g. "/on/node/provisioners", "/on/stats/tx_count", "/on/network/peers_location", or a JSON contract query) and gives its answer, unchecked. Never accepts transaction submission endpoints. `body` is JSON text. */
-  json: (path: string, options?: ReadOptions & { body?: string | undefined }) => Promise<unknown>;
+  /** Sends a request to one of Rusk's read-only JSON endpoints (e.g. "/on/node/provisioners", "/on/stats/tx_count", "/on/network/peers_location", or a JSON contract query) and gives its answer, unchecked. Never accepts transaction submission endpoints. `body` is JSON text. `integerFields` keeps every number as text and rejects duplicate and prototype keys. */
+  json: (path: string, options?: ReadOptions & { body?: string | undefined; integerFields?: boolean }) => Promise<unknown>;
   /** A contract's read-only function: rkyv bytes in and out. A refusal throws in the contract's words where the node passes them on. */
   readContract: (contractId: string, fnName: string, args?: Uint8Array, options?: ContractReadOptions) => Promise<Uint8Array<ArrayBuffer>>;
   account: (account: string, options?: ReadOptions) => Promise<AccountStatus>;
@@ -258,8 +258,11 @@ export function createDuskNode({
     }
   }
 
-  const json: DuskNode["json"] = async (path, { body, ...options } = {}) => {
-    const text = await textAt(jsonPathOf(path), options, body === undefined ? {} : { body, headers: { Accept: "application/json", "Content-Type": "application/json" } });
+  const json: DuskNode["json"] = async (path, { body, integerFields, ...options } = {}) => {
+    const endpoint = jsonPathOf(path);
+    const init = body === undefined ? {} : { body, headers: { Accept: "application/json", "Content-Type": "application/json" } };
+    if (integerFields) return fieldsAt(endpoint, "an answer", options, init);
+    const text = await textAt(endpoint, options, init);
 
     try {
       return parseJsonExact(text);
