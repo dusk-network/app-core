@@ -6,7 +6,7 @@ import { describe, it } from "node:test";
 
 import { toRlp } from "viem";
 
-import { createWithdrawals, withdrawalCall } from "../src/duskevm-withdrawals.js";
+import { createWithdrawals, withdrawalCall } from "@dusk-network/app-core/duskevm-withdrawals";
 import { like } from "./fixtures/helpers.js";
 import { BLOCK, LOG_1008, LOG_OFF_ROUTE, PAID, ROOT, SENT, STORAGE, SUBMITTER, TIP, TX, USER2, fakeChain, hexOf, jsonDriver, portalFixture, receiptOf, refused, u256, withdrawalsOn } from "./fixtures/withdrawals.js";
 
@@ -144,16 +144,18 @@ describe("where the apps differed", () => {
   });
 
   it("8. a call the driver encodes is read back before it's handed over, and refused when it says anything else (neither app did)", withDriver, async () => {
-    // A driver that writes the claim of another amount.
+    // A driver that writes the proof, or the claim, of another amount.
     const lying = {
       ...jsonDriver(portal),
       /** @param {string} fn @param {string} json */
-      encodeInputFn: (fn, json) =>
-        fn === "finalizeWithdrawalTransaction" ? portal.encodeInputFn(fn, json.replace(/"value":\[(\d+,){31}\d+\]/, `"value":[${u256(1n).join(",")}]`)) : jsonDriver().encodeInputFn(fn, json),
+      encodeInputFn: (fn, json) => portal.encodeInputFn(fn, json.replace(/"value":\[(\d+,){31}\d+\]/, `"value":[${u256(1n).join(",")}]`)),
     };
-    const chain = chainOf();
 
-    await refused(createWithdrawals(withdrawalsOn(chain, { drivers: { disputeGameFactory: jsonDriver(), optimismPortal: lying } })).claimCall(TX, { submitter: SUBMITTER }), "bad-call");
+    await refused(createWithdrawals(withdrawalsOn(chainOf({ games: true, provenAt: 0 }), { drivers: { optimismPortal: lying } })).prepareProof(TX, { submitter: SUBMITTER }), "bad-call");
+    // A claim is written by the Portal's own codec, never by a driver.
+    const claim = await createWithdrawals(withdrawalsOn(chainOf(), { drivers: { optimismPortal: lying } })).claimCall(TX, { submitter: SUBMITTER });
+
+    like(claim.decoded, { amountWei: 1_008n * 10n ** 18n, kind: "claim" });
   });
 
   it("9. a read the node answers busy is sent again, twice at most (the bridge site's node client)", async () => {

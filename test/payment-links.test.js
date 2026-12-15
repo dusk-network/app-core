@@ -3,10 +3,10 @@ import { describe, it } from "node:test";
 
 import { networks } from "@dusk-network/networks";
 
-import { decodeBase58, encodeBase58 } from "../src/account.js";
-import { activityRows } from "../src/activity.js";
-import { amountForField, parseDusk, normalizeAmount, decimalSeparator, readAmount } from "../src/amounts.js";
-import { LINK_BAD_ADDRESS, LINK_BAD_AMOUNT, LINK_DISAGREES, LINK_SEVERAL, LINK_TWO_AMOUNTS, LINK_UNCLEAR, LINK_UNREADABLE, MAX_MEMO_BYTES, chainLabel, linkAmount, makePaymentLink, networkMismatch, parsePaymentLink, pastedDuskNames, readPastedLink, readPaymentLink, recipientKind, requestMessage } from "../src/payment-links.js";
+import { decodeBase58, encodeBase58 } from "@dusk-network/app-core/account";
+import { activityRows } from "@dusk-network/app-core/activity";
+import { amountForField, parseDusk, normalizeAmount, decimalSeparator, readAmount } from "@dusk-network/app-core/amounts";
+import { LINK_ALONE, LINK_BAD_ADDRESS, LINK_BAD_AMOUNT, LINK_SEVERAL, LINK_TWO_AMOUNTS, LINK_UNCLEAR, LINK_UNREADABLE, MAX_MEMO_BYTES, chainLabel, linkAmount, makePaymentLink, networkMismatch, parsePaymentLink, readPaymentLink, recipientKind, requestMessage } from "@dusk-network/app-core/payment-links";
 import { A, B, recorded } from "./fixtures/activity.js";
 import { like } from "./fixtures/helpers.js";
 
@@ -336,43 +336,47 @@ describe("a link as Send reads it, pasted, scanned or opened", () => {
   it("refuses any space in a link's amount as it's written, a tab or a line break too, which a browser's reading of the link drops: Marek's 0.001, a tab, 5", () => {
     // Marek's: '0.001' + tab + '5' filled 0.0015 in both wallets, as the URL parser drops tabs and line breaks.
     const badAmount = { link: null, problem: LINK_BAD_AMOUNT, reason: "unreadable" };
-    // Pasted, a space ends the link, and what's after it is words after it.
-    const wordsAfter = { link: null, problem: LINK_UNCLEAR, reason: "words-after" };
+    // A space ends the link, and what's after it is words after it, read before the URL parser drops any of it.
+    const wordsAfter = { chainId: "", link: null, network: "", problem: LINK_UNCLEAR, reason: "words-after" };
 
     for (const space of ["\t", "\n", "\r", "\r\n", " ", "\u00a0", "\u202f", "\u2009", "\u3000", "\u2028", "\u0085", "\ufeff", "\u1680", "\u205f"]) {
       for (const amount of [`0.001${space}5`, `1${space}000`, `0.03${space}`, `${space}0.03`]) {
         for (const link of [`${testnetSend}?to=${A}&memo=x&amount=${amount}&network=testnet`, `${testnetSend}?to=${A}&amount=${amount}&memo=x`, `dusk:public-${A}@dusk:2?amount=${amount}&memo=x`]) {
-          like(readPaymentLink(link, { network: 2 }), badAmount, JSON.stringify(link));
-          like(readPastedLink(link, { network: 2 }), wordsAfter, JSON.stringify(link));
+          assert.deepEqual(readPaymentLink(link, { network: 2 }), wordsAfter, JSON.stringify(link));
         }
       }
 
       // An exact amount in lux, and an amount whose field's name has a tab in it too, which the browser drops from it.
-      like(readPaymentLink(`${testnetSend}?to=${A}&amountLux=1000${space}000&memo=x`, { network: 2 }), badAmount, JSON.stringify(space));
-      like(readPaymentLink(`${testnetSend}?to=${A}&am\tount=0.0${space}3&memo=x`, { network: 2 }), badAmount, JSON.stringify(space));
+      assert.deepEqual(readPaymentLink(`${testnetSend}?to=${A}&amountLux=1000${space}000&memo=x`, { network: 2 }), wordsAfter, JSON.stringify(space));
+      assert.deepEqual(readPaymentLink(`${testnetSend}?to=${A}&am\tount=0.0${space}3&memo=x`, { network: 2 }), wordsAfter, JSON.stringify(space));
     }
 
-    // What comes after the link's # is the browser's, as it always was; a space around the whole link isn't the amount's.
-    like(readPaymentLink(`${testnetSend}?to=${A}&amount=0.03#amount=1\t000`, { network: 2 })?.link, { amountDusk: "0.03" });
+    // Encoded, a space is in the amount as written, and the amount is no plain number.
+    for (const link of [`${testnetSend}?to=${A}&amount=0.001%095&memo=x`, `dusk:public-${A}@dusk:2?amount=0.001%205&memo=x`]) {
+      like(readPaymentLink(link, { network: 2 }), badAmount, link);
+    }
+
+    // What comes after the link's # is the browser's, as it always was, but for a space in it, which ends the link
+    // there; a space around the whole link isn't the amount's.
+    like(readPaymentLink(`${testnetSend}?to=${A}&amount=0.03#amount=1000`, { network: 2 })?.link, { amountDusk: "0.03" });
+    assert.deepEqual(readPaymentLink(`${testnetSend}?to=${A}&amount=0.03#amount=1\t000`, { network: 2 }), wordsAfter);
     like(readPaymentLink(`\t${testnetSend}?to=${A}&memo=x&amount=0.03\r\n`, { network: 2 })?.link, { amountDusk: "0.03" });
   });
 
   it("names an https link's fields as a browser does, dropping its tabs and line breaks before it decodes them: Astra's %6, a tab, 1mount beside amountLux says two amounts", () => {
     const twoAmounts = { link: null, problem: LINK_TWO_AMOUNTS, reason: "two-amounts" };
+    // A tab or a line break in a link ends it before the browser can drop it: what's after it is words after it.
+    const wordsAfter = { chainId: "", link: null, network: "", problem: LINK_UNCLEAR, reason: "words-after" };
 
-    for (const query of [
-      "%6\t1mount=0.001&amountLux=1000000000000",
-      "%6\n1mount=0.001&amountLux=1000000000000",
-      "amount%4\tCux=1000000000000&amount=0.001",
-      "am\tount=0.001&amountLux=1000000000000",
-      // At the link's end, a control a browser drops with the spaces around a link: a bare amount beside amountLux.
-      "amountLux=1000000000000&amount\u0001",
-    ]) {
-      like(readPaymentLink(`${testnetSend}?to=${A}&${query}`, { network: 2 }), twoAmounts, JSON.stringify(query));
+    for (const query of ["%6\t1mount=0.001&amountLux=1000000000000", "%6\n1mount=0.001&amountLux=1000000000000", "amount%4\tCux=1000000000000&amount=0.001", "am\tount=0.001&amountLux=1000000000000"]) {
+      assert.deepEqual(readPaymentLink(`${testnetSend}?to=${A}&${query}`, { network: 2 }), wordsAfter, JSON.stringify(query));
     }
 
-    // Its value as it's written all the same: a tab in it is refused, its name read either way.
-    like(readPaymentLink(`${testnetSend}?to=${A}&%6\t1mount=0.0\t01`, { network: 2 }), { link: null, problem: LINK_BAD_AMOUNT, reason: "unreadable" });
+    // At the link's end, a control a browser drops with the spaces around a link: a bare amount beside amountLux.
+    like(readPaymentLink(`${testnetSend}?to=${A}&amountLux=1000000000000&amount\u0001`, { network: 2 }), twoAmounts);
+    // Its name percent-encoded, as the browser decodes it: amount beside amountLux.
+    like(readPaymentLink(`${testnetSend}?to=${A}&%61mount=0.001&amountLux=1000000000000`, { network: 2 }), twoAmounts);
+    assert.deepEqual(readPaymentLink(`${testnetSend}?to=${A}&%6\t1mount=0.0\t01`, { network: 2 }), wordsAfter);
   });
 
   it("refuses a link whose field names hide something, or read as a field they aren't, rather than dropping them", () => {
@@ -805,9 +809,9 @@ describe("a request shared as a message", () => {
   });
 });
 
-describe("what's pasted in Send's To", () => {
-  // Amélie's, Sofía's, Lena's, Chen's, Nandini's and Marek's: the wallet's own request, shared as a message and pasted
-  // into the extension's or the app's Send, said "Not a valid address"; the web wallet's took the link out of it.
+describe("a link pasted among other words", () => {
+  // Send fills in a link pasted alone: the words around one aren't read against it, so text that has them is refused
+  // whole, the wallets' own shared requests among it, and fills in nothing.
   const testnetSend = `${networks.testnet.apps.wallet}/dashboard/send`;
   const httpsLink = /** @type {string} */ (makePaymentLink({ amount: "0.03", language: "en", memo: "Factura 71", network: 2, to: A }).https);
   const duskLink = `dusk:public-${A}@dusk:2?amount=0.03&memo=Factura+71`;
@@ -815,785 +819,15 @@ describe("what's pasted in Send's To", () => {
   /** @param {string} link @param {string | null} [name] */
   const shared = (link, name = "sofiadesign.dusk") => requestMessage({ language: "en", link, lux: 30_000_000n, memo: "Factura 71", name, network: "Testnet" });
   /** @param {string} problem @param {string} reason */
-  const refused = (problem, reason) => ({ chainId: "", link: null, network: "", problem, reason, text: "" });
-  /**
-   * That pasted text is refused as a message whose words say what its link doesn't, saying what: which part, as the
-   * message and the link say it, in words of its own, or LINK_DISAGREES where it's no one part; and `expected` of it.
-   *
-   * @param {import("../src/payment-links.js").PastedLinkRead | null} read
-   * @param {string} [message]
-   * @param {Partial<import("../src/payment-links.js").Disagreement> & { problem?: string }} [expected]
-   */
-  const disagrees = (read, message, { problem, ...expected } = {}) => {
-    like(read, { chainId: "", link: null, network: "", reason: "disagrees", text: "" }, message);
-
-    const what = /** @type {import("../src/payment-links.js").Disagreement} */ (read?.disagrees);
-
-    assert.deepEqual(Object.keys(what).sort(), ["link", "message", "part"], message);
-    assert.ok(["amount", "network", "memo", "name", "address", "other"].includes(what.part), message);
-    assert.equal(read?.problem === LINK_DISAGREES, what.part === "other", message);
-    assert.match(String(read?.problem), /^The message[ ']/, message);
-    like(what, expected, message);
-    if (problem !== undefined) assert.equal(read?.problem, problem, message);
-  };
-
-  it("takes the one link out of a request as both wallets share it, its line break there or dropped, as a phone's field drops it", () => {
-    for (const link of [httpsLink, duskLink]) {
-      for (const message of [shared(link), shared(link, null)]) {
-        for (const pasted of [message, message.replace("\n", ""), message.replace("\n", " "), `  ${message}\r\n`]) {
-          const read = readPastedLink(pasted, { network: 2 });
-
-          like(read, { problem: "", reason: "", text: link }, JSON.stringify(pasted));
-          // As the link alone is read, and nothing else.
-          assert.deepEqual({ ...read, text: undefined }, { ...readPaymentLink(link, { network: 2 }), text: undefined }, JSON.stringify(pasted));
-          like(read?.link, filled, JSON.stringify(pasted));
-        }
-      }
-    }
-  });
-
-  it("refuses a request as shared whose line says another amount, memo or network than its link: Marek's 0.002 above a link for 0.15", () => {
-    // Marek's T2, as the web wallet's Copy gave it: from a profile without a name, on Testnet.
-    const link = /** @type {string} */ (makePaymentLink({ amount: "0.002", language: "en", memo: "r35 marek T2", network: 2, to: A }).https);
-    const t2 = requestMessage({ language: "en", link, lux: 2_000_000n, memo: "r35 marek T2", network: "Testnet" });
-
-    assert.equal(t2, `You're asked to pay 0.002 DUSK on Testnet · r35 marek T2\nPay here: ${link}`);
-    like(readPastedLink(t2, { network: 2 })?.link, { amountDusk: "0.002", memo: "r35 marek T2", to: A });
-
-    for (const pasted of [
-      // Only the link's amount changed: both wallets filled in 0.15 under a line saying 0.002.
-      t2.replace("amount=0.002", "amount=0.15"),
-      t2.replace("amount=0.002", "amountLux=150000000"),
-      t2.replace("&amount=0.002", ""),
-      // The line's amount, its memo, its network, or all of it with a name.
-      t2.replace("pay 0.002 DUSK", "pay 5 DUSK"),
-      t2.replace("to pay 0.002 DUSK", "for a payment in DUSK"),
-      t2.replace("· r35 marek T2", "· something else"),
-      t2.replace(" · r35 marek T2", ""),
-      t2.replace(" on Testnet", " on Mainnet"),
-      t2.replace("You're asked to pay 0.002 DUSK on Testnet · r35 marek T2", "Sofía asks you to pay 0.001 DUSK · coffee"),
-      // The link's memo, or none.
-      t2.replace("memo=r35+marek+T2", "memo=r35+swap"),
-      t2.replace("&memo=r35+marek+T2", ""),
-      // A dusk: link in it, as the extension's QR code gives one.
-      t2.replace(link, `dusk:public-${A}@dusk:2?amount=0.15&memo=r35+marek+T2`),
-      // Typed with a typographic apostrophe, and in other case.
-      t2.replace("You're", "You’re").replace("amount=0.002", "amount=0.15"),
-      t2.replace("You're asked to pay", "YOU'RE ASKED TO PAY").replace("amount=0.002", "amount=0.15"),
-    ]) {
-      // Its line break there, dropped as a phone's one-line field drops it, a space, or Windows' line ends.
-      for (const each of [pasted, pasted.replace("\n", ""), pasted.replace("\n", " "), pasted.replace(/\n/g, "\r\n"), `Hi Marek,\n${pasted}`, pasted.replace("Pay here: ", "")]) {
-        disagrees(readPastedLink(each, { network: 2 }), JSON.stringify(each));
-      }
-    }
-
-    // A link that names no network is paid on the wallet's: a line naming another is refused there, and only there.
-    const anywhere = t2.replace(link, `dusk:public-${A}?amount=0.002&memo=r35+marek+T2`);
-
-    disagrees(readPastedLink(anywhere, { network: 1 }));
-    like(readPastedLink(anywhere, { network: 2 })?.link, { amountDusk: "0.002", memo: "r35 marek T2", to: A });
-
-    // A line on a link for another network that doesn't agree is refused for that first: no other wallet is offered it.
-    const mainnet = /** @type {string} */ (makePaymentLink({ amount: "0.15", memo: "Factura 71", network: 1, to: A }).https);
-
-    disagrees(readPastedLink(requestMessage({ link: mainnet, lux: 2_000_000n, memo: "Factura 71" }), { network: 2 }));
-    // What a link alone refuses, it refuses as the link alone says it, line or not.
-    like(readPastedLink(t2.replace("amount=0.002", "amount=0.002%23"), { network: 2 }), { problem: LINK_BAD_AMOUNT, reason: "unreadable" });
-  });
-
-  it("fills in a request as either wallet shares it, in any language, amount, memo and name", () => {
-    for (const language of ["en", "es-ES", "de-DE", "fr-FR", "pl-PL"]) {
-      for (const lux of [30_000_000n, 2_125_000_000n, 1_000_000_000_000n, 1n, 1_500_000_000n, null]) {
-        for (const memo of ["Factura F-2026-071 – rediseño web", "", "\u0627\u062f\u0641\u0639 10 \u0644\u0640 1000", "pay \u200b0001 · on time"]) {
-          for (const name of ["sofiadesign.dusk", "Chen", "\u0639\u0644\u064a", null]) {
-            const made = makePaymentLink({ amountLux: lux, language, memo, network: 2, to: A });
-
-            for (const link of [/** @type {string} */ (made.https), made.dusk]) {
-              const message = requestMessage({ language, link, lux, memo, name, network: "Testnet" });
-              const read = readPastedLink(message, { network: 2 });
-
-              like(read, { problem: "", reason: "", text: link }, JSON.stringify(message));
-              like(read?.link, { memo, to: A }, JSON.stringify(message));
-            }
-          }
-        }
-      }
-    }
-
-    // On mainnet, which a message doesn't name.
-    const mainnet = /** @type {string} */ (makePaymentLink({ amount: "0.03", memo: "Factura 71", network: 1, to: A }).https);
-
-    like(readPastedLink(requestMessage({ link: mainnet, lux: 30_000_000n, memo: "Factura 71", name: "Chen" }), { network: 1 })?.link, filled);
-    // Words that state no amount, network or .dusk name say nothing of the link: it fills in what the link says. Words
-    // stating its amount, a request's line or not, agree with it; another amount is refused.
-    for (const said of ["Pay me back for lunch", "Thanks!", "0.03 DUSK please", "Marek asks you to pay 0.03 DUSK for coffee", "Invoice 71, for 2 coffees", "Pay Sofia2 back", "DUSK Network"]) {
-      like(readPastedLink(`${said}\n${httpsLink}`, { network: 2 })?.link, filled, said);
-    }
-    for (const said of ["0.001 DUSK please", "Marek asks you to pay 0.001 DUSK for coffee", "Pay 0.001 for coffee", "Send me 3 DUSK", "Pay 30k DUSK", "DUSK 1,000.5"]) {
-      disagrees(readPastedLink(`${said}\n${httpsLink}`, { network: 2 }), said);
-    }
-  });
-
-  it("reads a request's line by the whole of its name, whatever the name holds: Astra's profile named Alice asks you to pay", () => {
-    // A name may say "asks you" itself, a memo "asks you to pay … DUSK", and either a " · ": the line is read as the
-    // wallet writes it for its link, not by the first "asks you" in it.
-    for (const name of ["Alice asks you to pay", "Alice asks you", "You're asked", "Sofía · Diseño", "asks you for a payment in DUSK on Testnet", "Bob asks you for a payment in DUSK on Testnet · x"]) {
-      for (const memo of ["Factura 71", "", "Bob asks you to pay 1 DUSK on Mainnet · y", "on Testnet"]) {
-        for (const lux of [30_000_000n, null]) {
-          const made = makePaymentLink({ amountLux: lux, memo, network: 2, to: A });
-          const link = /** @type {string} */ (made.https);
-          const message = requestMessage({ language: "en", link, lux, memo, name, network: "Testnet" });
-          const changed = lux ? message.replace("amount=0.03", "amount=0.15") : message.replace(`?to=${A}`, `?to=${A}&amount=0.15`);
-
-          like(readPastedLink(message, { network: 2 }), { problem: "", reason: "", text: link }, JSON.stringify(message));
-          disagrees(readPastedLink(changed, { network: 2 }), JSON.stringify(changed));
-        }
-      }
-    }
-
-    // A name that states another amount or network than its link, as any words do, is refused.
-    for (const name of ["Bob asks you to pay 5 DUSK on Mainnet · x", "Bob, 5 DUSK", "Bob on Mainnet"]) {
-      const message = requestMessage({ language: "en", link: httpsLink, lux: 30_000_000n, memo: "Factura 71", name, network: "Testnet" });
-
-      disagrees(readPastedLink(message, { network: 2 }), name);
-    }
-  });
-
-  it("reads Pay here: in any case and spacing: Astra's Pay, a no-break space, here: above a link for 0.15", () => {
-    const link = /** @type {string} */ (makePaymentLink({ amount: "0.002", language: "en", memo: "r35 marek T2", network: 2, to: A }).https);
-    const t2 = requestMessage({ language: "en", link, lux: 2_000_000n, memo: "r35 marek T2", name: "sofiadesign.dusk", network: "Testnet" });
-
-    for (const marker of ["Pay\u00a0here:", "Pay  here:", "PAY HERE:", "pay\there:", "Pay here :", "Pay\nhere:", "Pay \n here: "]) {
-      const pasted = t2.replace("Pay here:", marker);
-
-      like(readPastedLink(pasted, { network: 2 }), { problem: "", reason: "", text: link }, JSON.stringify(pasted));
-      disagrees(readPastedLink(pasted.replace("amount=0.002", "amount=0.15"), { network: 2 }), JSON.stringify(pasted));
-      assert.deepEqual(pastedDuskNames(pasted, { network: 2 }), ["sofiadesign.dusk"], JSON.stringify(pasted));
-    }
-  });
-
-  it("reads a network's name of any length: a custom chain's request, shared on its own network", () => {
-    const link = `dusk:public-${A}@dusk:42?amount=0.03&memo=Factura+71`;
-
-    for (const network of ["My private Dusk development network", "Dusk on the go", "Chain 42", "a b c d e f g h i j"]) {
-      const message = requestMessage({ language: "en", link, lux: 30_000_000n, memo: "Factura 71", name: "Chen", network });
-
-      like(readPastedLink(message, { network: 42 })?.link, filled, network);
-      disagrees(readPastedLink(message.replace("amount=0.03", "amount=0.15"), { network: 42 }), network);
-    }
-
-    // A name may say the request again, network and all, and the line still reads as the wallet's own; one that can
-    // be read in many more ways than the wallet's own line is refused, and at once.
-    const echo = requestMessage({ language: "en", link: httpsLink, lux: 30_000_000n, memo: "Factura 71", name: "Bob asks you to pay 0.03 DUSK on Testnet", network: "Testnet" });
-
-    like(readPastedLink(echo, { network: 2 })?.link, filled);
-    disagrees(readPastedLink(`${"x asks you to pay 0.03 DUSK on ".repeat(2500)}Testnet \u00b7 Factura 71\nPay here: ${httpsLink}`, { network: 2 }));
-    assert.deepEqual(pastedDuskNames(`sofiadesign.dusk ${"x asks you to pay 0.03 DUSK on ".repeat(2500)}Testnet \u00b7 Factura 71\nPay here: ${httpsLink}`, { network: 2 }), []);
-  });
-
-  it("reads a network by which it is, not by the name it's given: Astra's on Chain 2 above a testnet link", () => {
-    const line = (/** @type {string} */ network) => `Chen asks you to pay 0.03 DUSK on ${network} · Factura 71\nPay here: `;
-
-    for (const network of ["Chain 2", "chain 2", "TESTNET", "testnet"]) like(readPastedLink(`${line(network)}${httpsLink}`, { network: 2 })?.link, filled, network);
-    like(readPastedLink(`${line("Local")}dusk:public-${A}@dusk:0?amount=0.03&memo=Factura+71`, { network: 0 })?.link, filled);
-    like(readPastedLink(`${line("Chain 0")}dusk:public-${A}@dusk:0?amount=0.03&memo=Factura+71`, { network: 0 })?.link, filled);
-    for (const network of ["Chain 1", "Mainnet", "Chain 3", "Devnet", "Local"]) disagrees(readPastedLink(`${line(network)}${httpsLink}`, { network: 2 }), network);
-  });
-
-  it("takes a name that is the link's label as written, though it has no letters to compare: Astra's \ud83d\udc99", () => {
-    const labelled = (/** @type {string} */ label) => `${httpsLink.replace("&network=", `&label=${encodeURIComponent(label)}&network=`)}`;
-
-    for (const name of ["\ud83d\udc99", "\u2764\ufe0f", "\u2605 \u2605", "\u0639\u0644\u064a"]) {
-      like(readPastedLink(requestMessage({ language: "en", link: labelled(name), lux: 30_000_000n, memo: "Factura 71", name, network: "Testnet" }), { network: 2 })?.link, filled, name);
-    }
-    disagrees(readPastedLink(requestMessage({ language: "en", link: labelled("\ud83d\udc99"), lux: 30_000_000n, memo: "Factura 71", name: "\ud83d\udc9a", network: "Testnet" }), { network: 2 }));
-  });
-
-  it("refuses a request as shared whose line names someone else than its link does: by its label, its .dusk name, or as the name service says", () => {
-    const line = (/** @type {string} */ name) => `${name} asks you to pay 0.03 DUSK on Testnet · Factura 71\nPay here: `;
-    const labelled = `${httpsLink.replace("&network=", "&label=Sof%C3%ADa+Design&network=")}`;
-    const named = `${testnetSend}?to=sofiadesign.dusk&amount=0.03&memo=Factura+71&network=testnet`;
-
-    // The name a link gives, its label: in any case or spacing, and in no other.
-    like(readPastedLink(`${line("Sofía Design")}${labelled}`, { network: 2 })?.link, filled);
-    like(readPastedLink(`${line("sofia  design")}${labelled}`, { network: 2 })?.link, filled);
-    disagrees(readPastedLink(`${line("Marek")}${labelled}`, { network: 2 }));
-    // A .dusk name it pays: the line's .dusk name is it, or there's none to say otherwise.
-    like(readPastedLink(`${line("sofiadesign.dusk")}${named}`, { network: 2 })?.link, { to: "sofiadesign.dusk" });
-    like(readPastedLink(`${line("Sofía")}${named}`, { network: 2 })?.link, { to: "sofiadesign.dusk" });
-    disagrees(readPastedLink(`${line("alice.dusk")}${named}`, { network: 2 }));
-    disagrees(readPastedLink(`${line("alice·dusk")}${named}`, { network: 2 }));
-
-    // An address it pays: the .dusk name the line gives, as the name service says whose it is (`owners`).
-    const shared = `${line("sofiadesign.dusk")}${httpsLink}`;
-    const OTHER = `${SHIELDED.slice(0, -1)}${SHIELDED.endsWith("1") ? "2" : "1"}`;
-
-    assert.deepEqual(pastedDuskNames(shared), ["sofiadesign.dusk"]);
-    for (const owner of [{ account: A }, { account: A, address: SHIELDED }, A, { address: SHIELDED }]) {
-      like(readPastedLink(shared, { network: 2, owners: new Map([["sofiadesign.dusk", owner]]) })?.link, filled, JSON.stringify(owner));
-    }
-    for (const owner of [{ account: B }, B, { account: B, address: SHIELDED }, null]) {
-      disagrees(readPastedLink(shared, { network: 2, owners: new Map([["sofiadesign.dusk", owner]]) }), JSON.stringify(owner));
-      disagrees(readPastedLink(shared, { network: 2, owners: { "sofiadesign.dusk": owner } }), JSON.stringify(owner));
-    }
-    // Not looked up, or a lookup that failed: nothing to say otherwise.
-    for (const owners of [undefined, new Map(), new Map([["alice.dusk", { account: B }]])]) like(readPastedLink(shared, { network: 2, owners })?.link, filled);
-    // A name in look-alike letters or points is looked up as it reads.
-    assert.deepEqual(pastedDuskNames(`${line("ѕofiadesign·dusk")}${httpsLink}`), ["sofiadesign.dusk"]);
-    disagrees(readPastedLink(`${line("ѕofiadesign·dusk")}${httpsLink}`, { network: 2, owners: new Map([["sofiadesign.dusk", { account: B }]]) }));
-
-    // A shielded address it pays, against the name's shielded address where the name service has one.
-    const toShielded = /** @type {string} */ (makePaymentLink({ amount: "0.03", memo: "Factura 71", network: 2, to: SHIELDED }).https);
-    const hers = (/** @type {unknown} */ owner) => readPastedLink(`${line("sofiadesign.dusk")}${toShielded}`, { network: 2, owners: new Map([["sofiadesign.dusk", /** @type {any} */ (owner)]]) });
-
-    like(hers({ account: A, address: SHIELDED })?.link, { to: SHIELDED });
-    like(hers({ account: A })?.link, { to: SHIELDED });
-    disagrees(hers({ account: A, address: OTHER }));
-    disagrees(hers({ account: A, address: "4QpZhL54DtNrCpXRK54BhfF8WYsgvPbfVTfeNf2ePSRPTCnuZYMk988Es2NMbwCXMPTKGTLfYunZ4mbFc7i743QE" }));
-
-    // Every .dusk name it states must be the link's recipient's: one of two that's another's refuses it.
-    const both = `${line("sofiadesign.dusk alice.dusk")}${httpsLink}`;
-
-    assert.deepEqual(pastedDuskNames(both), ["sofiadesign.dusk", "alice.dusk"]);
-    disagrees(readPastedLink(both, { network: 2, owners: new Map([["sofiadesign.dusk", { account: A }], ["alice.dusk", { account: B }]]) }));
-    like(readPastedLink(both, { network: 2, owners: new Map([["sofiadesign.dusk", { account: A }], ["alice.dusk", { account: A }]]) })?.link, filled);
-
-    // One not looked up is held to the link's label, where it has one.
-    const labelledLink = labelled.replace("Sof%C3%ADa+Design", "sofiadesign.dusk");
-
-    like(readPastedLink(`${line("sofiadesign.dusk")}${labelledLink}`, { network: 2 })?.link, filled);
-    disagrees(readPastedLink(`sofiadesign.dusk: ${labelled}`, { network: 2 }));
-    disagrees(readPastedLink(`alice.dusk: ${labelledLink}`, { network: 2 }));
-
-    // A .dusk name in words that aren't a request's line is looked up too; none in a link alone or a line naming none.
-    assert.deepEqual(pastedDuskNames(`sofiadesign.dusk: ${httpsLink}`), ["sofiadesign.dusk"]);
-    disagrees(readPastedLink(`sofiadesign.dusk: ${httpsLink}`, { network: 2, owners: new Map([["sofiadesign.dusk", { account: B }]]) }));
-    for (const text of [httpsLink, `${line("Chen")}${httpsLink}`, "sofiadesign.dusk", "", null]) assert.deepEqual(pastedDuskNames(text), [], String(text));
-  });
-
-  it("reads every .dusk name a message gives, wherever it is: Nandini's to alice.dusk above a link to Amélie", () => {
-    // Nandini's: both wallets filled in Amélie and said nothing of alice.dusk, which only "alice.dusk asks you…" did.
-    const link = `${testnetSend}?to=${A}&amount=0.012&memo=Invoice+NOV-17c+r37&network=testnet`;
-    const amelie = { amountDusk: "0.012", memo: "Invoice NOV-17c r37", to: A };
-    const control = `You're asked to pay 0.012 DUSK on Testnet \u00b7 Invoice NOV-17c r37\nPay here: ${link}`;
-
-    like(readPastedLink(control, { network: 2 })?.link, amelie);
-    assert.deepEqual(pastedDuskNames(control, { network: 2 }), []);
-
-    for (const pasted of [
-      control.replace("DUSK on", "DUSK to alice.dusk on"),
-      control.replace("DUSK on", "DUSK to alice\u00b7dusk on"),
-      control.replace("DUSK on", "DUSK to \u0430lice.dusk on"),
-      `Hi, it's alice.dusk!\n${control}`,
-      control.replace("Pay here:", "From alice.dusk.\nPay here:"),
-      `alice.dusk: ${link}`,
-      `Pay alice.dusk here: ${link}`,
-    ]) {
-      assert.deepEqual(pastedDuskNames(pasted, { network: 2 }), ["alice.dusk"], pasted);
-      // Registered to another account, or to no one: refused.
-      for (const owner of [{ account: B }, B, { account: B, address: SHIELDED }, null]) {
-        disagrees(readPastedLink(pasted, { network: 2, owners: new Map([["alice.dusk", owner]]) }), pasted);
-      }
-      // Amélie's own: it agrees.
-      like(readPastedLink(pasted, { network: 2, owners: new Map([["alice.dusk", { account: A }]]) })?.link, amelie, pasted);
-    }
-
-    // Its points set apart, the line reads as the wallet's own but for its link: refused before any lookup.
-    const apart = control.replace("DUSK on", "DUSK to alice \u00b7 dusk on");
-
-    assert.deepEqual(pastedDuskNames(apart, { network: 2 }), []);
-    disagrees(readPastedLink(apart, { network: 2 }));
-  });
-
-  it("reads the wallet's own words through what can't be seen and letters that look alike: Marek's zero-width space, Cyrillic \u043e and \u041a, You are asked, above a link for 0.15", () => {
-    // Marek's T2: one character in the line switched the check off, and the link's 0.15 filled in under 0.002.
-    const link = /** @type {string} */ (makePaymentLink({ amount: "0.002", language: "en", memo: "r37 marek T2", network: 2, to: A }).https);
-    const l15 = link.replace("amount=0.002", "amount=0.15");
-    const line = "You're asked to pay 0.002 DUSK on Testnet \u00b7 r37 marek T2";
-
-    for (const said of [
-      line.replace("You're", "You're\u200b"),
-      line.replace("You're", "You\u200b're"),
-      line.replace("You're", "You're\u200f"),
-      line.replace("to pay", "t\u043e pay"),
-      line.replace("DUSK", "DUS\u041a"),
-      line.replace("DUSK", "\u1d05\u1d1c\ua731\u1d0b"),
-      line.replace("DUSK", "\uff24\uff35\uff33\uff2b"),
-      line.replace("Testnet", "T\u0435stnet"),
-      line.replace("You're asked", "You are asked"),
-      line.replace("You're asked", "Y\u043eu are \u0430sked"),
-      line.replace("You're asked", "Sof\u00eda asks you"),
-      line.replace("You're asked", "Sof\u00eda \u0430sks y\u043eu"),
-      line.replace("You're asked to pay", "Please pay"),
-      line.replace("You're asked to pay", "Pay"),
-    ]) {
-      disagrees(readPastedLink(`${said}\nPay here: ${l15}`, { network: 2 }), said);
-      // The same words over the link they agree with fill it in.
-      like(readPastedLink(`${said}\nPay here: ${link}`, { network: 2 })?.link, { amountDusk: "0.002", memo: "r37 marek T2", to: A }, said);
-      // Read as the wallet's own line, they say its memo: another is refused.
-      disagrees(readPastedLink(`${said.replace("r37 marek T2", "something else")}\nPay here: ${link}`, { network: 2 }), said);
-    }
-
-    // Marek's own words, its "DUSK:" no second link.
-    disagrees(readPastedLink(`Please pay 0.002 DUSK: ${l15}`, { network: 2 }));
-    like(readPastedLink(`Please pay 0.002 DUSK: ${link}`, { network: 2 })?.link, { amountDusk: "0.002", to: A });
-    like(readPastedLink(`Please pay 0.002 DUSK. ${link}`, { network: 2 })?.link, { amountDusk: "0.002", to: A });
-  });
-
-  it("refuses a message whose amount shows as another than it is: Marek's 200.0 turned around to show as 0.002", () => {
-    const link = /** @type {string} */ (makePaymentLink({ amount: "200", language: "en", memo: "r37 marek T2", network: 2, to: A }).https);
-
-    for (const said of [
-      // Turned around by an override, the amount or the whole line.
-      "You're asked to pay \u202e200\u202c DUSK on Testnet \u00b7 r37 marek T2",
-      "You're asked to pay \u202e002.0\u202c DUSK on Testnet \u00b7 r37 marek T2".replace("002.0", "0.002"),
-      "\u202e2T keram 73r \u00b7 tentseT no KSUD 002 yap ot deksa er'uoY\u202c",
-      "\u202dPlease pay 200 DUSK\u202c",
-      // Its digits apart, as marks and isolates set them apart to show turned around, or what can't be seen in it.
-      "You're asked to pay 2\u200f0\u200f0 DUSK on Testnet \u00b7 r37 marek T2",
-      "Please pay 2\u2067\u20690\u2067\u20690 DUSK",
-      "Please pay 20\u200b0 DUSK",
-      // Letters that look like digits.
-      "Please pay 2OO DUSK",
-      "Please pay 20\u043e DUSK",
-    ]) {
-      disagrees(readPastedLink(`${said}\nPay here: ${link}`, { network: 2 }), said);
-    }
-  });
-
-  it("reads an amount from the digits it's written in, never one a digit looks like: Astra's 1, an Arabic-Indic zero and 5, which shows as 1.5", () => {
-
-    for (const [said, amount] of /** @type {const} */ ([
-      // An Arabic-Indic zero looks like a point, and Unicode's table reads it as one: 105 shown as 1.5.
-      ["You're asked to pay 1\u06605 DUSK on Testnet", "1.5"],
-      ["Please pay 1\u06605 DUSK", "1.5"],
-      ["Please pay 1\u06605 DUSK", "105"],
-      ["You're asked to pay 1\u06605 DUSK on Testnet", "105"],
-      // Digits of another script, as they are and as they look: Arabic-Indic 2 and 0,002, Bengali's 4 that looks like an 8.
-      ["Please pay \u0662 DUSK", "2"],
-      ["Please pay \u0660\u066b\u0660\u0660\u0662 DUSK", "0.002"],
-      ["You're asked to pay \u0660\u066b\u0660\u0660\u0662 DUSK on Testnet", "0.002"],
-      ["Please pay 0.00\u09ea DUSK", "0.008"],
-      ["Please pay 0.00\u09ea DUSK", "0.004"],
-    ])) {
-      const link = /** @type {string} */ (makePaymentLink({ amount, language: "en", network: 2, to: SHIELDED }).https);
-
-      disagrees(readPastedLink(`${said}\nPay here: ${link}`, { network: 2 }), `${said} ${amount}`);
-    }
-
-    // Digits styled as digits are the digits they are: fullwidth, mathematical; and plain ones, as before.
-    for (const said of ["Please pay \uff11\uff0e\uff15 DUSK", "Please pay \u{1d7cf}.\u{1d7d3} DUSK", "Please pay 1.5 DUSK", "You're asked to pay 1.5 DUSK on Testnet"]) {
-      like(readPastedLink(`${said}\nPay here: ${makePaymentLink({ amount: "1.5", language: "en", network: 2, to: SHIELDED }).https}`, { network: 2 })?.link, { amountDusk: "1.5" }, said);
-    }
-  });
-
-  it("reads an amount in groups of thousands parted by spaces whole: Astra's Amount: 1 234.5 DUSK", () => {
-    const linkFor = (/** @type {string} */ amount) => /** @type {string} */ (makePaymentLink({ amount, language: "en", network: 2, to: SHIELDED }).https);
-
-    for (const space of ["\u202f", "\u00a0", " ", "\u2009"]) {
-      for (const said of [`Amount: 1${space}234.5 DUSK`, `Please pay 1${space}234,5 DUSK`, `Pay 1${space}234.5 DUSK, thanks`, `You're asked to pay 1${space}234.5 DUSK on Testnet`, `DUSK 1${space}234.5`]) {
-        const pasted = (/** @type {string} */ amount) => `${said}\nPay here: ${linkFor(amount)}`;
-
-        like(readPastedLink(pasted("1234.5"), { network: 2 })?.link, { amountDusk: "1234.5" }, JSON.stringify(said));
-        disagrees(readPastedLink(pasted("234.5"), { network: 2 }), JSON.stringify(said));
-        disagrees(readPastedLink(pasted("1"), { network: 2 }), JSON.stringify(said));
-      }
-    }
-
-    // A million in three groups; a group of another size, or a word before it, starts no amount.
-    like(readPastedLink(`Please pay 1 000 000 DUSK\nPay here: ${linkFor("1000000")}`, { network: 2 })?.link, { amountDusk: "1000000" });
-    like(readPastedLink(`For r37 500 DUSK\nPay here: ${linkFor("500")}`, { network: 2 })?.link, { amountDusk: "500" });
-    like(readPastedLink(`In 2026 500 DUSK\nPay here: ${linkFor("500")}`, { network: 2 })?.link, { amountDusk: "500" });
-  });
-
-  it("takes a word that isn't a number for none, a .dusk name among them: Astra's Please pay oliver2.dusk here:", () => {
-    const link = /** @type {string} */ (makePaymentLink({ amount: "0.03", language: "en", memo: "x", network: 2, to: A }).https);
-
-    for (const [said, name] of [
-      ["Please pay oliver2.dusk here:", "oliver2.dusk"],
-      ["Pay 2shop.dusk, thanks", "2shop.dusk"],
-      ["Send l1sa.dusk the 0.03 DUSK", "l1sa.dusk"],
-    ]) {
-      const pasted = `${said} ${link}`;
-
-      assert.deepEqual(pastedDuskNames(pasted, { network: 2 }), [name], said);
-      like(readPastedLink(pasted, { network: 2 })?.link, { amountDusk: "0.03", to: A }, said);
-      like(readPastedLink(pasted, { network: 2, owners: new Map([[name, { account: A }]]) })?.link, { amountDusk: "0.03", to: A }, said);
-      disagrees(readPastedLink(pasted, { network: 2, owners: new Map([[name, { account: B }]]) }), said);
-    }
-
-    // Names after "pay" that only hold letters a digit looks like, as Li or Io, are no amount; beside DUSK, they are one.
-    for (const said of ["Pay Li back for lunch", "Pay Io, thanks", "Pay oliver2 back"]) like(readPastedLink(`${said}\n${link}`, { network: 2 })?.link, { amountDusk: "0.03" }, said);
-    for (const said of ["Please pay lO DUSK", "Please pay 30k DUSK"]) disagrees(readPastedLink(`${said}\n${link}`, { network: 2 }), said);
-  });
-
-  it("reads no amount with a mark over a digit: Astra's 0 with a dot below, then 002, above a link for 2", () => {
-
-    for (const [said, amount] of /** @type {const} */ ([
-      ["You're asked to pay 0\u0323002 DUSK on Testnet", "2"],
-      ["You're asked to pay 0\u0323002 DUSK on Testnet", "0.002"],
-      ["Please pay 2\u0301 DUSK", "2"],
-      ["Please pay 0.0\u033802 DUSK", "0.002"],
-      ["Amount: 1\u20e3 DUSK", "1"],
-    ])) {
-      const link = /** @type {string} */ (makePaymentLink({ amount, language: "en", network: 2, to: SHIELDED }).https);
-
-      disagrees(readPastedLink(`${said}\nPay here: ${link}`, { network: 2 }), `${said} ${amount}`);
-    }
-
-    // Marks over letters are read past, as before: "DÚSK" is DUSK, and an accented name says nothing.
-    const link = /** @type {string} */ (makePaymentLink({ amount: "2", language: "en", network: 2, to: SHIELDED }).https);
-
-    for (const said of ["Please pay 2 D\u00daSK", "Ren\u00e9e asks you to pay 2 DUSK on Testnet"]) like(readPastedLink(`${said}\nPay here: ${link}`, { network: 2 })?.link, { amountDusk: "2" }, said);
-  });
-
-  it("reads no network in a .dusk name, whatever its points: Astra's testnet\u00b7dusk asking on Mainnet", () => {
-    const link = `${networks.mainnet.apps.wallet}/dashboard/send?to=testnet.dusk&amount=0.002&network=mainnet`;
-
-    for (const name of ["testnet\u00b7dusk", "Testnet\uff0eDUSK", "pay.testnet\u00b7dusk", "testnet \u00b7 dusk", "testnet\u02d9dusk", "testnet\u2804dusk"]) {
-      const pasted = `${name} asks you to pay 0.002 DUSK\nPay here: ${link}`;
-      const dusk = name.startsWith("pay") ? "pay.testnet.dusk" : "testnet.dusk";
-
-      assert.deepEqual(pastedDuskNames(pasted, { network: 1 }), [dusk], name);
-      if (dusk === "testnet.dusk") like(readPastedLink(pasted, { network: 1 })?.link, { amountDusk: "0.002", to: "testnet.dusk" }, name);
-      else disagrees(readPastedLink(pasted, { network: 1 }), name);
-    }
-
-    // Testnet named beside it, as a network, is still one.
-    for (const said of ["On Testnet: testnet\u00b7dusk asks you to pay 0.002 DUSK", "Testnet. testnet\u00b7dusk"]) {
-      disagrees(readPastedLink(`${said}\nPay here: ${link}`, { network: 1 }), said);
-    }
-  });
-
-  it("refuses a message longer than any the wallets write, and reads a long one without failing: Astra's 150,000 x's before a link", () => {
-    const link = /** @type {string} */ (makePaymentLink({ amount: "0.03", language: "en", network: 2, to: SHIELDED }).https);
-
-    for (const pasted of [`${"x".repeat(150_000)}\n${link}`, `${"x ".repeat(75_000)}\n${link}`, `${"0".repeat(150_000)} DUSK\n${link}`, `${"\u200b".repeat(150_000)}x\n${link}`]) {
-      disagrees(readPastedLink(pasted, { network: 2 }), pasted.slice(0, 20));
-      assert.deepEqual(pastedDuskNames(pasted, { network: 2 }), [], pasted.slice(0, 20));
-    }
-
-    // A long word in a message the wallets could write is read as any.
-    like(readPastedLink(`${"x".repeat(4_000)}\n${link}`, { network: 2 })?.link, { amountDusk: "0.03" });
-  });
-
-  it("reads the whole message, not only the line before its link: Marek's Thanks! between them, Pay me here:, and a line saying 0.15 below one saying 0.002", () => {
-    // The extension compared only the line right before the link.
-    const link = /** @type {string} */ (makePaymentLink({ amount: "0.002", language: "en", memo: "r37 marek T2", network: 2, to: A }).https);
-    const l15 = link.replace("amount=0.002", "amount=0.15");
-    const line = "You're asked to pay 0.002 DUSK on Testnet \u00b7 r37 marek T2";
-    const his = { amountDusk: "0.002", memo: "r37 marek T2", to: A };
-
-    for (const pasted of [
-      `${line}\nThanks!\nPay here: ${l15}`,
-      `${line}\nPay me here: ${l15}`,
-      `${line}\nPay here \ud83d\udc49 ${l15}`,
-      `${line}\n\nPay here: ${l15}`,
-      `${line} (updated)\nPay here: ${l15}`,
-      `${line}\nPay here:\n${l15}`,
-      `${line}\u2028Pay here: ${l15}`,
-      `${line}\n${line.replace("0.002", "0.15")}\nPay here: ${l15}`,
-      `Hi Marek, it's 0.002 DUSK as we said.\nPay here: ${l15}`,
-      `${line}\nIt's on Mainnet now.\nPay here: ${link}`,
-      `${line}\nFor chain 1.\nPay here: ${link}`,
-    ]) {
-      disagrees(readPastedLink(pasted, { network: 2 }), pasted);
-      // In a field of one line, as a phone's, its line breaks spaces, or dropped: then it fills in nothing, refused or
-      // with "here:" before the link's address, no link.
-      disagrees(readPastedLink(pasted.replace(/[\n\u2028]/g, " "), { network: 2 }), pasted);
-      assert.equal(readPastedLink(pasted.replace(/[\n\u2028]/g, ""), { network: 2 })?.link ?? null, null, pasted);
-    }
-
-    // Lines stating no amount, network or .dusk name of their own may be around it.
-    for (const pasted of [
-      `Hi Marek,\n${line}\nThanks!\nPay here: ${link}`,
-      `${line}\nPay me here: ${link}`,
-      `${line}\nPay here \ud83d\udc49 ${link}`,
-      `${line}\n\nPay here: ${link}`,
-      `Lunch on Friday \ud83c\udf5c\n${line}\nPay here: ${link}`,
-      `Still on Testnet, as before.\n${line}\nPay here: ${link}`,
-    ]) {
-      like(readPastedLink(pasted, { network: 2 })?.link, his, pasted);
-    }
-  });
-
-  it("says what in the message isn't its link's, as each says it: Marek's 0.002 above a link for 0.15", () => {
-    // Nandini's, Lena's and Marek's: "The message and its link don't agree." never said what doesn't.
-    const link = `${testnetSend}?to=${A}&amount=0.002&memo=r39+marek+T2&network=testnet`;
-    const t2 = `You're asked to pay 0.002 DUSK on Testnet \u00b7 r39 marek T2\nPay here: ${link}`;
-    const short = (/** @type {string} */ id) => `${id.slice(0, 6)}\u2026${id.slice(-6)}`;
-
-    like(readPastedLink(t2, { network: 2 })?.link, { amountDusk: "0.002", memo: "r39 marek T2", to: A });
-
-    // The amount, as the message writes it and as the link asks it.
-    disagrees(readPastedLink(t2.replace("amount=0.002", "amount=0.15"), { network: 2 }), "0.15", {
-      link: "0.15 DUSK",
-      message: "0.002 DUSK",
-      part: "amount",
-      problem: "The message says 0.002 DUSK; its link asks 0.15 DUSK.",
-    });
-    for (const [said, message] of [
-      ["Please pay 0,002 DUSK", "0,002 DUSK"],
-      ["0.002DUSK, thanks", "0.002 DUSK"],
-      ["Pay me 2", "2"],
-      ["You're asked to pay 0.0\u200b02 DUSK", "0.0\\u200b02 DUSK"],
-      ["Please pay 2OO DUSK", "2OO DUSK"],
-      // All that the amount read is part of, as written.
-      ["Please pay 2 mDUSK", "2 mDUSK"],
-      ["Please pay 0 . 002 DUSK", "0 . 002 DUSK"],
-      ["Please pay 0.0\ufeff02 DUSK", "0.0\\ufeff02 DUSK"],
-      ["Please pay 2e-3 DUSK", "2e-3 DUSK"],
-      ["Please pay 0\u00b7002 DUSK", "0\u00b7002 DUSK"],
-    ]) {
-      disagrees(readPastedLink(`${said}\nPay here: ${link.replace("amount=0.002", "amount=0.15")}`, { network: 2 }), said, { link: "0.15 DUSK", message, part: "amount", problem: `The message says ${message}; its link asks 0.15 DUSK.` });
-    }
-    // One that reads two ways, in the message or the link or both: said so, and to ask for it written one way.
-    disagrees(readPastedLink(`Please pay 1.000 DUSK\nPay here: ${link.replace("amount=0.002", "amount=1")}`, { network: 2 }), "1.000 over 1", {
-      link: "1 DUSK",
-      message: "1.000 DUSK",
-      part: "amount",
-      problem: "The message says 1.000 DUSK, which could be 1 or 1000 DUSK; its link asks 1 DUSK. Ask for the amount written one way.",
-    });
-    disagrees(readPastedLink(`Please pay 1.000 DUSK\nPay here: ${link.replace("amount=0.002", "amount=1.000")}`, { network: 2 }), "1.000 over 1.000", {
-      link: "1.000 DUSK",
-      message: "1.000 DUSK",
-      part: "amount",
-      problem: "The message and its link say 1.000 DUSK, which could be 1 or 1000 DUSK. Ask for the amount written one way.",
-    });
-    disagrees(readPastedLink(`Please pay 1 DUSK\nPay here: ${link.replace("amount=0.002", "amount=1.000")}`, { network: 2 }), "1 over 1.000", {
-      problem: "The message says 1 DUSK; its link asks 1.000 DUSK, which could be 1 or 1000 DUSK. Ask for the amount written one way.",
-    });
-
-    // None in the message, or none in the link.
-    disagrees(readPastedLink(t2.replace("to pay 0.002 DUSK", "for a payment in DUSK"), { network: 2 }), "any amount", {
-      link: "0.002 DUSK",
-      message: "",
-      part: "amount",
-      problem: "The message names no amount; its link asks 0.002 DUSK.",
-    });
-    disagrees(readPastedLink(t2.replace("&amount=0.002", ""), { network: 2 }), "no amount", { link: "", message: "0.002 DUSK", part: "amount", problem: "The message says 0.002 DUSK; its link names no amount." });
-
-    // The network, by its name.
-    for (const network of ["Mainnet", "MAINNET", "Chain 1", "M\u0430innet"]) {
-      disagrees(readPastedLink(t2.replace("on Testnet", `on ${network}`), { network: 2 }), network, { link: "Testnet", message: "Mainnet", part: "network", problem: "The message says Mainnet; its link pays on Testnet." });
-    }
-
-    // The memo, as the line shows it and as the link has it.
-    disagrees(readPastedLink(t2.replace("r39 marek T2\n", "r39 marek T3\n"), { network: 2 }), "memo", {
-      link: "r39 marek T2",
-      message: "r39 marek T3",
-      part: "memo",
-      problem: "The message's memo is \u201cr39 marek T3\u201d; its link's is \u201cr39 marek T2\u201d.",
-    });
-    disagrees(readPastedLink(`Pay 1 DUSK \u00b7 Previous payment 2 DUSK\nPay here: ${link.replace("amount=0.002", "amount=1")}`, { network: 2 }), "memo with an amount", {
-      link: "r39 marek T2",
-      message: "Previous payment 2 DUSK",
-      part: "memo",
-    });
-    disagrees(readPastedLink(t2.replace(" \u00b7 r39 marek T2", ""), { network: 2 }), "no memo", { link: "r39 marek T2", message: "", part: "memo", problem: "The message has no memo; its link's is \u201cr39 marek T2\u201d." });
-    disagrees(readPastedLink(t2.replace("&memo=r39+marek+T2", ""), { network: 2 }), "memo, none in its link", { link: "", message: "r39 marek T2", part: "memo", problem: "The message's memo is \u201cr39 marek T2\u201d; its link has none." });
-
-    // Who asks, against its label; a .dusk name, against who it pays, or its label where it isn't looked up.
-    const labelled = link.replace("&network=", "&label=Sof%C3%ADa+Design&network=");
-    const named = (/** @type {string} */ name, /** @type {string} */ to = link) => `${name} asks you to pay 0.002 DUSK on Testnet \u00b7 r39 marek T2\nPay here: ${to}`;
-
-    disagrees(readPastedLink(named("Marek", labelled), { network: 2 }), "label", { link: "Sof\u00eda Design", message: "Marek", part: "name", problem: "The message is from Marek; its link is from Sof\u00eda Design." });
-    disagrees(readPastedLink(named("sofiadesign.dusk"), { network: 2, owners: new Map([["sofiadesign.dusk", { account: B }]]) }), "owner", {
-      link: A,
-      message: "sofiadesign.dusk",
-      part: "name",
-      problem: `The message says sofiadesign.dusk; its link pays ${short(A)}.`,
-    });
-    disagrees(readPastedLink(named("alice.dusk", link.replace(`to=${A}`, "to=sofiadesign.dusk")), { network: 2 }), "names", {
-      link: "sofiadesign.dusk",
-      message: "alice.dusk",
-      part: "name",
-      problem: "The message says alice.dusk; its link pays sofiadesign.dusk.",
-    });
-    disagrees(readPastedLink(`alice.dusk: ${labelled}`, { network: 2 }), "unlooked", { link: "Sof\u00eda Design", message: "alice.dusk", part: "name", problem: "The message says alice.dusk; its link is from Sof\u00eda Design." });
-
-    // What turns what's shown around, or a line that isn't the wallet's own in no one part: no one part to name.
-    disagrees(readPastedLink(t2.replace("0.002 DUSK", "\u202e200.0\u202c DUSK"), { network: 2 }), "turned", { link: "", message: "", part: "other", problem: LINK_DISAGREES });
-    disagrees(readPastedLink(t2.replace("0.002 DUSK", "0.002 DUSK to alice \u00b7 dusk"), { network: 2 }), "apart", { part: "other", problem: LINK_DISAGREES });
-  });
-
-  it("reads who a request's line says asks as a name, its point spaced or another that looks like one: Marek's sofiadesign . dusk asks you\u2026 above a link to his own account", () => {
-    // Marek's T2 with its line naming Sofía's .dusk name, over a link to his own Profile 1: both wallets filled it in.
-    const link = `${testnetSend}?to=${A}&amount=0.002&memo=r39+marek+T2&network=testnet`;
-    const owners = new Map([["sofiadesign.dusk", { account: B }]]);
-    const his = { amountDusk: "0.002", memo: "r39 marek T2", to: A };
-
-    for (const who of [
-      "sofiadesign . dusk",
-      "sofiadesign. dusk",
-      "sofiadesign[.]dusk",
-      "sofiadesign\u2e30dusk",
-      "sofiadesign\u0323dusk",
-      "sofiadesign dot dusk",
-      "SofiaDesign . DUSK",
-      "sofiadesign  .  dusk",
-      "sofiadesign (dot) dusk",
-      "sofiadesign\u2025dusk",
-      "sofiadesign\u25cfdusk",
-      "sofiadesign\u2218dusk",
-      "Sof\u00eda (sofiadesign . dusk)",
-    ]) {
-      const pasted = `${who} asks you to pay 0.002 DUSK on Testnet \u00b7 r39 marek T2\nPay here: ${link}`;
-
-      assert.deepEqual(pastedDuskNames(pasted, { network: 2 }), ["sofiadesign.dusk"], who);
-      disagrees(readPastedLink(pasted, { network: 2, owners }), who, { link: A, message: "sofiadesign.dusk", part: "name" });
-      // Over a link to her, whose name it is, it fills in.
-      like(readPastedLink(pasted.replace(`to=${A}`, `to=${B}`), { network: 2, owners })?.link, { to: B }, who);
-    }
-
-    // A .dusk name as written in who asks is read too, though a full stop and a word follow it: Astra's "sofiadesign.dusk. Studio".
-    const studio = `sofiadesign.dusk. Studio asks you to pay 0.002 DUSK on Testnet \u00b7 r39 marek T2\nPay here: ${link}`;
-
-    assert.ok(pastedDuskNames(studio, { network: 2 }).includes("sofiadesign.dusk"));
-    disagrees(readPastedLink(studio, { network: 2, owners }), "studio", { message: "sofiadesign.dusk", part: "name" });
-
-    // A request a wallet shares from a profile named as who asks reads, with that name as its link's label, fills in
-    // with no lookup: the label is read as who asks is.
-    for (const name of ["sofiadesign dot dusk", "sofiadesign . dusk", "sofiadesign (dot) dusk"]) {
-      const labelled = /** @type {string} */ (makePaymentLink({ amount: "0.002", label: name, language: "en", memo: "r39 marek T2", network: 2, to: A }).https);
-
-      like(readPastedLink(requestMessage({ language: "en", link: labelled, lux: 2_000_000n, memo: "r39 marek T2", name, network: "Testnet" }), { network: 2 })?.link, his, name);
-    }
-
-    // A name with a full stop that gives no .dusk name, and a sentence that isn't who asks, say nothing.
-    for (const pasted of [
-      `J. Smith asks you to pay 0.002 DUSK on Testnet \u00b7 r39 marek T2\nPay here: ${link}`,
-      `Mr. Dusk asks you to pay 0.002 DUSK on Testnet \u00b7 r39 marek T2\nPay here: ${link}`,
-      `Thanks. Dusk is great.\nPay here: ${link}`,
-    ]) {
-      like(readPastedLink(pasted, { network: 2, owners })?.link, his, pasted);
-    }
-    // "Mr. Dusk" read as a name is mr.dusk, looked up: someone else's is refused.
-    assert.deepEqual(pastedDuskNames(`Mr. Dusk asks you to pay 0.002 DUSK on Testnet \u00b7 r39 marek T2\nPay here: ${link}`, { network: 2 }), ["mr.dusk"]);
-    assert.deepEqual(pastedDuskNames(`Thanks. Dusk is great.\nPay here: ${link}`, { network: 2 }), []);
-  });
-
-  it("reads a number labelled as the total, the amount or the sum as an amount: Marek's Total 0.15 above his request for 0.02", () => {
-    // Marek's W19 on his phone: a first line "Total 0.15", with no unit, over his own request for 0.02, filled in 0.02.
-    const link = `${testnetSend}?to=${A}&amount=0.02&memo=marek-r10-req&network=testnet`;
-    const own = `You're asked to pay 0.02 DUSK on Testnet \u00b7 marek-r10-req\nPay here: ${link}`;
-    const his = { amountDusk: "0.02", memo: "marek-r10-req", to: A };
-
-    like(readPastedLink(own, { network: 2 })?.link, his);
-    disagrees(readPastedLink(`Total 0.15\n${own}`, { network: 2 }), "W19", { link: "0.02 DUSK", message: "0.15", part: "amount", problem: "The message says 0.15; its link asks 0.02 DUSK." });
-
-    for (const [said, message] of [
-      ["Total: 0.15", "0.15"],
-      ["TOTAL 0.15", "0.15"],
-      ["total = 0,15", "0,15"],
-      ["Amount 0.15", "0.15"],
-      ["Amount due: 0.15", "0.15"],
-      ["Amount to pay: 0.15", "0.15"],
-      ["Sum: .15", ".15"],
-      ["Subtotal 0.15.", "0.15"],
-      ["Grand total 0.15!", "0.15"],
-      ["Total 0.1O", "0.1O"],
-      ["Total \uff10.\uff11\uff15", "\uff10.\uff11\uff15"],
-      ["Total 1 234.5", "1 234.5"],
-      ["Total: 0.15 \u20ac", "0.15 \u20ac"],
-      ["Total: \u0662", "\u0662"],
-      ["Total \u0660.\u0661\u0665", "\u0660.\u0661\u0665"],
-    ]) {
-      disagrees(readPastedLink(`${said}\n${own}`, { network: 2 }), said, { link: "0.02 DUSK", message, part: "amount" });
-    }
-
-    // Its own amount, Marek's W29 among them, and a number that counts or prices something else, say nothing else.
-    for (const said of ["Total 0.02", "Total 0.02 DUSK", "Total: 0,02", "Amount 0.020", "Total 2 coffees", "Sum of 3 coffees", "Total 15 EUR", "Totally 15 people", "Pay the full amount 2 days early", "Total for 2 people", "Total 1 234 EUR", "Total: 12 345,5 PLN", "Total \u0662 coffees"]) {
-      like(readPastedLink(`${said}\n${own}`, { network: 2 })?.link, his, said);
-    }
-  });
-
-  it("refuses a Dusk address in the message that isn't the one its link pays: Marek's Pay to Sof\u00eda's account above his request", () => {
-    // Marek's W31 on his phone: a first line "Pay to <Sofía's account>" over his own request filled in his account.
-    const link = `${testnetSend}?to=${A}&amount=0.02&memo=marek-r10-req&network=testnet`;
-    const own = `You're asked to pay 0.02 DUSK on Testnet \u00b7 marek-r10-req\nPay here: ${link}`;
-    const his = { amountDusk: "0.02", memo: "marek-r10-req", to: A };
-    const short = (/** @type {string} */ id) => `${id.slice(0, 6)}\u2026${id.slice(-6)}`;
-
-    disagrees(readPastedLink(`Pay to ${B}\n${own}`, { network: 2 }), "W31", { link: A, message: B, part: "address", problem: `The message says ${short(B)}; its link pays ${short(A)}.` });
-
-    // However it's set in the words, and in letters that look like its own or with what can't be seen in it.
-    for (const said of [`To: ${B}.`, `(${B})`, `Account ${B}, thanks`, `Pay to ${B.slice(0, 40)}\u200b${B.slice(40)}`, `Pay to ${B.replace(/a/g, "\u0430")}`, `Shielded: ${SHIELDED}`]) {
-      disagrees(readPastedLink(`${said}\n${own}`, { network: 2 }), said, { part: "address" });
-    }
-    // An address that differs from the link's only in its middle is cut as far as they differ.
-    const middle = Math.floor(A.length / 2);
-    const near = `${A.slice(0, middle)}${A[middle] === "z" ? "y" : "z"}${A.slice(middle + 1)}`;
-    const read = readPastedLink(`Pay to ${near}\n${own}`, { network: 2 });
-
-    disagrees(read, "near", { link: A, message: near, part: "address" });
-    assert.notEqual(/The message says (\S+); its link pays (\S+)\./.exec(String(read?.problem))?.[1], /The message says (\S+); its link pays (\S+)\./.exec(String(read?.problem))?.[2]);
-
-    // An amount in the same word as an address is still read: only the address's own characters aren't an amount.
-    disagrees(readPastedLink(`0.002DUSK(${A})\nPay here: ${link.replace("amount=0.02", "amount=0.15")}`, { network: 2 }), "glued", {
-      link: "0.15 DUSK",
-      message: "0.002 DUSK",
-      part: "amount",
-      problem: "The message says 0.002 DUSK; its link asks 0.15 DUSK.",
-    });
-    // An amount and an address with only a comma between: the amount up to the address is read.
-    disagrees(readPastedLink(`Pay 0.15,${A}\n${own}`, { network: 2 }), "comma", { link: "0.02 DUSK", message: "0.15", part: "amount", problem: "The message says 0.15; its link asks 0.02 DUSK." });
-    disagrees(readPastedLink(`${A}:0.15 DUSK\n${own}`, { network: 2 }), "colon", { link: "0.02 DUSK", message: "0.15 DUSK", part: "amount" });
-    like(readPastedLink(`Pay 0.02,${A}\n${own}`, { network: 2 })?.link, his, "its own");
-
-    // A mark over one of an address's letters is that letter: "\u1e41" is an m, not the "rn" Unicode's table makes it.
-    const marked = A.replace("m", "m\u0307");
-
-    disagrees(readPastedLink(`Pay to ${marked}\nPay here: ${link.replace(`to=${A}`, `to=${B}`)}`, { network: 2 }), "marked", { link: B, message: A, part: "address" });
-    like(readPastedLink(`Pay to ${marked}\n${own}`, { network: 2 })?.link, his, "marked, the link's own");
-
-    // The link's own, and what isn't an address, say nothing.
-    for (const said of [`Pay to ${A}`, `Pay ${A}`, `From ${A}:`, `Tx ${"3fa9".repeat(16)}`, `Pay to ${B.slice(0, 60)}`]) {
-      like(readPastedLink(`${said}\n${own}`, { network: 2 })?.link, his, said.slice(0, 30));
-    }
-
-    // A link paying a .dusk name: the address is held to whose the name is, looked up with the message's names.
-    const named = `${testnetSend}?to=sofiadesign.dusk&amount=0.02&memo=marek-r10-req&network=testnet`;
-    const pasted = `Pay to ${B}\nYou're asked to pay 0.02 DUSK on Testnet \u00b7 marek-r10-req\nPay here: ${named}`;
-
-    assert.deepEqual(pastedDuskNames(pasted, { network: 2 }), ["sofiadesign.dusk"]);
-    disagrees(readPastedLink(pasted, { network: 2, owners: new Map([["sofiadesign.dusk", { account: A }]]) }), "hers is A", {
-      link: "sofiadesign.dusk",
-      message: B,
-      part: "address",
-      problem: `The message says ${short(B)}; its link pays sofiadesign.dusk.`,
-    });
-    disagrees(readPastedLink(pasted, { network: 2, owners: new Map([["sofiadesign.dusk", null]]) }), "no one's", { part: "address" });
-    like(readPastedLink(pasted, { network: 2, owners: new Map([["sofiadesign.dusk", { account: B }]]) })?.link, { to: "sofiadesign.dusk" });
-    like(readPastedLink(pasted, { network: 2 })?.link, { to: "sofiadesign.dusk" });
-    assert.deepEqual(pastedDuskNames(`Hi!\nYou're asked to pay 0.02 DUSK on Testnet \u00b7 marek-r10-req\nPay here: ${named}`, { network: 2 }), []);
-  });
-
-  it("fills in a request as the wallets share it in every language they write amounts in, and refuses it with the link's amount changed", () => {
-    const languages = "af am ar ar-EG as az be bg bn bo br bs ca cs cy da de de-AT de-CH dz el en en-IN en-ZA es es-419 et eu fa fi fil fr fr-CA fr-CH ga gl gu ha he hi hr hu hy id ig is it it-CH ja ka kk km kn ko ky lo lt lv mk ml mn mr ms my nb ne nl or pa pl ps pt pt-PT ro ru si sk sl sq sr sv sw ta te th tr uk ur uz vi yo zh zh-TW zu";
-
-    for (const language of languages.split(" ")) {
-      for (const lux of [30_000_000n, 2_125_000_000n, 1_234_500_000_000n, 1n]) {
-        // To a shielded address, whose reading is quick: the amount is what's read here.
-        const made = makePaymentLink({ amountLux: lux, language, memo: "Factura 71", network: 2, to: SHIELDED });
-
-        for (const name of ["sofiadesign.dusk", "Chen", null]) {
-          const message = requestMessage({ language, link: /** @type {string} */ (made.https), lux, memo: "Factura 71", name, network: "Testnet" });
-
-          like(readPastedLink(message, { network: 2 })?.link, { memo: "Factura 71", to: SHIELDED }, `${language}: ${message}`);
-          disagrees(readPastedLink(message.replace(/amount=[^&]+/, "amount=0.15"), { network: 2 }), `${language}: ${message}`);
-        }
-      }
-    }
-  });
+  const refused = (problem, reason) => ({ chainId: "", link: null, network: "", problem, reason });
 
   it("ends a link pasted alone at its first space or line break, as a chat ends one: what's after it is words after it, a space in its memo too", () => {
     for (const link of [httpsLink, duskLink]) {
       // A space in its memo, or in its amount: refused, not "Factura" or 0 or 3 DUSK.
-      assert.deepEqual(readPastedLink(link.replace("Factura+71", "Factura 71"), { network: 2 }), refused(LINK_UNCLEAR, "words-after"), link);
-      assert.deepEqual(readPastedLink(link.replace("amount=0.03", "amount=0 .03"), { network: 2 }), refused(LINK_UNCLEAR, "words-after"), link);
+      assert.deepEqual(readPaymentLink(link.replace("Factura+71", "Factura 71"), { network: 2 }), refused(LINK_UNCLEAR, "words-after"), link);
+      assert.deepEqual(readPaymentLink(link.replace("amount=0.03", "amount=0 .03"), { network: 2 }), refused(LINK_UNCLEAR, "words-after"), link);
       // Spaces and line breaks around it aren't after it.
-      like(readPastedLink(` \t${link}\r\n \u0085`, { network: 2 })?.link, filled, link);
+      like(readPaymentLink(` \t${link}\r\n \u0085`, { network: 2 })?.link, filled, link);
     }
   });
 
@@ -1613,17 +847,34 @@ describe("what's pasted in Send's To", () => {
       `dusk:public-${A}@dusk:2`,
       `dusk:${A}`,
     ]) {
-      like(readPastedLink(link, { network: 2 }), { problem: "", reason: "" }, link);
+      like(readPaymentLink(link, { network: 2 }), { problem: "", reason: "" }, link);
 
       for (const space of [" ", "\n", "\r\n", "\t", "\u00a0", "\u3000", "\u2028", "\u0085", " \n "]) {
         // A word, a figure, what reads as more of the link, as Marek's link broken before "&amount=0.15".
         for (const words of ["danke!", "5", "&amount=0.15", "thanks, Marek"]) {
           for (const pasted of [`${link}${space}${words}`, `Pay here: ${link}${space}${words}`, `${shared(link)}${space}${words}`]) {
-            assert.deepEqual(readPastedLink(pasted, { network: 2 }), refused(LINK_UNCLEAR, "words-after"), JSON.stringify(pasted));
+            assert.deepEqual(readPaymentLink(pasted, { network: 2 }), refused(LINK_UNCLEAR, "words-after"), JSON.stringify(pasted));
           }
         }
       }
     }
+  });
+
+  it("refuses words before a link, a request as either wallet shares it among them, whatever they say, on any network", () => {
+    const mainnet = /** @type {string} */ (makePaymentLink({ amount: "0.03", memo: "Factura 71", network: 1, to: A }).https);
+
+    for (const link of [httpsLink, duskLink, mainnet]) {
+      for (const message of [shared(link), shared(link, null), `Please pay 0.002 DUSK: ${link}`, `Pay here: ${link}`]) {
+        // Its line break there or dropped, as a phone's field drops it, and the spaces around it.
+        for (const pasted of [message, message.replace("\n", ""), message.replace("\n", " "), `  ${message}\r\n`]) {
+          assert.deepEqual(readPaymentLink(pasted, { network: 2 }), refused(LINK_ALONE, "words-before"), JSON.stringify(pasted));
+        }
+      }
+    }
+
+    // The link alone, as copied from the message, is read as it always was.
+    like(readPaymentLink(httpsLink, { network: 2 })?.link, filled);
+    like(readPaymentLink(mainnet, { network: 2 }), { link: null, reason: "other-network" });
   });
 
   it("asks nothing where words after the link may be part of it, and says so: a chat page's time, a thanks, a memo cut at its space", () => {
@@ -1634,60 +885,54 @@ describe("what's pasted in Send's To", () => {
       `${shared(httpsLink)} 06:50`,
       `${shared(httpsLink)}\nthanks, Marek`,
     ]) {
-      assert.deepEqual(readPastedLink(pasted, { network: 2 }), refused(LINK_UNCLEAR, "words-after"), pasted);
+      assert.deepEqual(readPaymentLink(pasted, { network: 2 }), refused(LINK_UNCLEAR, "words-after"), pasted);
     }
   });
 
   it("asks nothing with two links in it, wherever they are, and says so: a link's memo carries no other link", () => {
-    assert.deepEqual(readPastedLink(`Pay here: ${duskLink} or here: ${httpsLink}`, { network: 2 }), refused(LINK_SEVERAL, "several-links"));
-    assert.deepEqual(readPastedLink(`${shared(httpsLink)}\nOr this one: ${httpsLink.replace("0.03", "0.3")}`, { network: 2 }), refused(LINK_SEVERAL, "several-links"));
+    assert.deepEqual(readPaymentLink(`Pay here: ${duskLink} or here: ${httpsLink}`, { network: 2 }), refused(LINK_SEVERAL, "several-links"));
+    assert.deepEqual(readPaymentLink(`${shared(httpsLink)}\nOr this one: ${httpsLink.replace("0.03", "0.3")}`, { network: 2 }), refused(LINK_SEVERAL, "several-links"));
     // Text that starts with a link: read whole, it took the second link into the first one's memo, and paid Alice.
     for (const pasted of [
       `${duskLink} ${httpsLink}`,
       "dusk:public-alice.dusk?amount=1&memo=x dusk:public-bob.dusk",
       `${testnetSend}?to=${A}&amount=0.03&memo=pay dusk:public-bob.dusk`,
       `${testnetSend}?to=${A}&amount=0.03&memo=or\n${httpsLink}`,
+      // A refused link counts as one too.
+      `dusk:invalid ${httpsLink}`,
     ]) {
-      assert.deepEqual(readPastedLink(pasted, { network: 2 }), refused(LINK_SEVERAL, "several-links"), pasted);
+      assert.deepEqual(readPaymentLink(pasted, { network: 2 }), refused(LINK_SEVERAL, "several-links"), pasted);
     }
     // One link, and words after it that are no payment link: a space ends it, and never joins them into its memo.
-    assert.deepEqual(readPastedLink(`${testnetSend}?to=${A}&amount=0.03&memo=see https://example.com/invoice 71`, { network: 2 }), refused(LINK_UNCLEAR, "words-after"));
+    assert.deepEqual(readPaymentLink(`${testnetSend}?to=${A}&amount=0.03&memo=see https://example.com/invoice 71`, { network: 2 }), refused(LINK_UNCLEAR, "words-after"));
   });
 
-  it("refuses what the link alone refuses, as the link alone says it, and gives a link for another network to the page that takes it", () => {
+  it("refuses what the link alone refuses, as the link alone says it, and words around a refused link as words", () => {
     const cut = `${testnetSend}?to=${A.slice(0, 40)}&amount=0.03&network=testnet`;
 
-    like(readPastedLink(shared(cut), { network: 2 }), { link: null, problem: LINK_BAD_ADDRESS, reason: "unreadable", text: cut });
-
-    const mainnet = /** @type {string} */ (makePaymentLink({ amount: "0.03", memo: "Factura 71", network: 1, to: A }).https);
-
-    assert.deepEqual(readPastedLink(requestMessage({ link: mainnet, lux: 30_000_000n, memo: "Factura 71" }), { network: 2 }), {
-      chainId: "dusk:1",
-      link: null,
-      network: "Mainnet",
-      problem: "This request is for Mainnet. You are on Testnet.",
-      reason: "other-network",
-      text: mainnet,
-    });
+    like(readPaymentLink(cut, { network: 2 }), { link: null, problem: LINK_BAD_ADDRESS, reason: "unreadable" });
+    assert.deepEqual(readPaymentLink(shared(cut), { network: 2 }), refused(LINK_ALONE, "words-before"));
   });
 
-  it("reads a link to the app's own address where it's told it, as readPaymentLink does", () => {
+  it("reads a link to the app's own address where it's told it, and words around it as around any link", () => {
     const own = `http://localhost:5900/wallet/dashboard/send?to=${A}&amount=0.03&memo=Factura+71`;
 
-    like(readPastedLink(shared(own), { walletUrl: "http://localhost:5900/wallet" })?.link, filled);
-    assert.equal(readPastedLink(shared(own)), null);
+    like(readPaymentLink(own, { walletUrl: "http://localhost:5900/wallet" })?.link, filled);
+    assert.deepEqual(readPaymentLink(shared(own), { walletUrl: "http://localhost:5900/wallet" }), refused(LINK_ALONE, "words-before"));
+    // Without it, no link: words, which Send reads as a recipient.
+    assert.equal(readPaymentLink(shared(own)), null);
   });
 
   it("is no link without one, as an address, a name or words: Send reads it as a recipient", () => {
-    for (const pasted of [A, "sofiadesign.dusk", "Pay me back tomorrow", "", "   ", "https://example.com/pay?to=x", `Pay here: https://example.com/send?to=${A}`, null, undefined]) {
-      assert.equal(readPastedLink(pasted, { network: 2 }), null, String(pasted));
+    for (const pasted of [A, "sofiadesign.dusk", "Pay me back tomorrow", "Please pay 0.002 DUSK:", "", "   ", "https://example.com/pay?to=x", `Pay here: https://example.com/send?to=${A}`, null, undefined]) {
+      assert.equal(readPaymentLink(pasted, { network: 2 }), null, String(pasted));
     }
   });
 
   it("says why it fills in nothing in both wallets' words", () => {
     assert.equal(LINK_SEVERAL, "That has more than one payment link. Paste just the one to pay.");
     assert.equal(LINK_UNCLEAR, "The words after that link may be part of it. Paste the link alone.");
-    assert.equal(LINK_DISAGREES, "The message and its link don't agree.");
+    assert.equal(LINK_ALONE, "Paste the payment link alone, without the words before it.");
   });
 });
 
@@ -1701,5 +946,23 @@ it("refuses an off-curve Phoenix recipient with a valid first point, and a bad E
   like(readPaymentLink(`dusk:${to}`), { link: null, reason: "unreadable" });
   for (const input of [`dusk:shielded-${to}`, `${networks.testnet.apps.wallet}/dashboard/send?to=${to}`, "dusk:public-0x3e5B8223e638CB414BEF8CF95393460cA1C3a11d"]) {
     like(readPaymentLink(input), { link: null, problem: LINK_BAD_ADDRESS, reason: "unreadable" });
+  }
+});
+
+it("refuses raw C0/C1 control characters before URL normalization", () => {
+  const httpsLink = /** @type {string} */ (makePaymentLink({ amount: "0.03", language: "en", memo: "Factura 71", network: 2, to: A }).https);
+  const duskLink = `dusk:public-${A}@dusk:2?amount=0.03`;
+  const c1AndDel = [0x7f, ...Array.from({ length: 32 }, (_, i) => 0x80 + i).filter((cp) => cp !== 0x85)];
+
+  for (const bad of [
+    `\u0001${httpsLink}`,
+    `${httpsLink}\0`,
+    `${httpsLink}&memo=a\u0001b`,
+    `dusk:public-alice.dusk?memo=x\0dusk:public-bob.dusk`,
+    `\u0001${duskLink}`,
+    ...c1AndDel.flatMap((cp) => [`${String.fromCharCode(cp)}${httpsLink}`, `${httpsLink}${String.fromCharCode(cp)}`, `${String.fromCharCode(cp)}${duskLink}`]),
+  ]) {
+    assert.equal(parsePaymentLink(bad), null, JSON.stringify(bad));
+    like(readPaymentLink(bad, { network: 2 }), { link: null, problem: LINK_UNREADABLE, reason: "unreadable" }, JSON.stringify(bad));
   }
 });

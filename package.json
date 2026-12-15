@@ -1,95 +1,100 @@
 {
   "name": "@dusk-network/app-core",
-  "version": "0.21.0",
+  "version": "0.22.0",
   "description": "Dusk’s headless JavaScript SDK for accounts, payments, history, staking and bridging.",
   "license": "MPL-2.0",
   "type": "module",
+  "workspaces": [
+    "packages/*"
+  ],
   "repository": {
     "type": "git",
     "url": "git+https://github.com/dusk-network/app-core.git"
   },
   "exports": {
     "./amounts": {
-      "types": "./src/amounts.d.ts",
-      "default": "./src/amounts.js"
+      "types": "./dist/amounts.d.ts",
+      "default": "./dist/amounts.js"
     },
     "./text": {
-      "types": "./src/text.d.ts",
-      "default": "./src/text.js"
+      "types": "./dist/text.d.ts",
+      "default": "./dist/text.js"
     },
     "./payment-links": {
-      "types": "./src/payment-links.d.ts",
-      "default": "./src/payment-links.js"
+      "types": "./dist/payment-links.d.ts",
+      "default": "./dist/payment-links.js"
     },
     "./requests": {
-      "types": "./src/requests.d.ts",
-      "default": "./src/requests.js"
+      "types": "./dist/requests.d.ts",
+      "default": "./dist/requests.js"
     },
     "./prices": {
-      "types": "./src/prices.d.ts",
-      "default": "./src/prices.js"
+      "types": "./dist/prices.d.ts",
+      "default": "./dist/prices.js"
     },
     "./gas": {
-      "types": "./src/gas.d.ts",
-      "default": "./src/gas.js"
+      "types": "./dist/gas.d.ts",
+      "default": "./dist/gas.js"
     },
     "./names": {
-      "types": "./src/names.d.ts",
-      "default": "./src/names.js"
+      "types": "./dist/names.d.ts",
+      "default": "./dist/names.js"
     },
     "./recovery-words": {
-      "types": "./src/recovery-words.d.ts",
-      "default": "./src/recovery-words.js"
+      "types": "./dist/recovery-words.d.ts",
+      "default": "./dist/recovery-words.js"
     },
     "./history": {
-      "types": "./src/history.d.ts",
-      "default": "./src/history.js"
+      "types": "./dist/history.d.ts",
+      "default": "./dist/history.js"
     },
     "./shielded": {
-      "types": "./src/shielded.d.ts",
-      "default": "./src/shielded.js"
+      "types": "./dist/shielded.d.ts",
+      "default": "./dist/shielded.js"
     },
     "./activity": {
-      "types": "./src/activity.d.ts",
-      "default": "./src/activity.js"
+      "types": "./dist/activity.d.ts",
+      "default": "./dist/activity.js"
     },
     "./export": {
-      "types": "./src/export.d.ts",
-      "default": "./src/export.js"
+      "types": "./dist/export.d.ts",
+      "default": "./dist/export.js"
     },
     "./sozu": {
-      "types": "./src/sozu.d.ts",
-      "default": "./src/sozu.js"
+      "types": "./dist/sozu.d.ts",
+      "default": "./dist/sozu.js"
     },
     "./bridge": {
-      "types": "./src/bridge.d.ts",
-      "default": "./src/bridge.js"
+      "types": "./dist/bridge.d.ts",
+      "default": "./dist/bridge.js"
     },
     "./bridge-explorer": {
-      "types": "./src/bridge-explorer.d.ts",
-      "default": "./src/bridge-explorer.js"
+      "types": "./dist/bridge-explorer.d.ts",
+      "default": "./dist/bridge-explorer.js"
     },
     "./duskevm-withdrawals": {
-      "types": "./src/duskevm-withdrawals.d.ts",
-      "default": "./src/duskevm-withdrawals.js"
+      "types": "./dist/duskevm-withdrawals.d.ts",
+      "default": "./dist/duskevm-withdrawals.js"
     },
     "./account": {
-      "types": "./src/account.d.ts",
-      "default": "./src/account.js"
+      "types": "./dist/account.d.ts",
+      "default": "./dist/account.js"
     },
     "./format": {
-      "types": "./src/format.d.ts",
-      "default": "./src/format.js"
+      "types": "./dist/format.d.ts",
+      "default": "./dist/format.js"
     },
     "./duskevm": {
-      "types": "./src/duskevm.d.ts",
-      "default": "./src/duskevm.js"
+      "types": "./dist/duskevm.d.ts",
+      "default": "./dist/duskevm.js"
     },
     "./package.json": "./package.json"
   },
   "files": [
-    "src/",
-    "CHANGELOG.md"
+    "dist/**/*.js",
+    "dist/**/*.d.ts",
+    "CHANGELOG.md",
+    "README.md"
   ],
   "engines": {
     "node": ">=20.10"
@@ -103,18 +108,27 @@
   },
   "allowScripts": {},
   "scripts": {
-    "test": "node --test test/*.test.js",
-    "typecheck": "npx --yes --package=typescript@5.9.3 -- tsc -p test-types",
+    "build": "tsc -b",
+    "pretest": "npm run build",
+    "test": "node --test test/*.test.js packages/*/test/*.test.js",
+    "pretypecheck": "npm run build",
+    "typecheck": "tsc -p test-types && tsc -p tsconfig.test-types.json",
     "check:versions": "node scripts/check-versions.js",
-    "check:jsr": "npx --yes jsr@0.14.3 publish --dry-run --allow-dirty",
+    "check:pack": "node scripts/check-pack.js",
+    "check:jsr": "node scripts/check-jsr.js",
     "generate:confusables": "node scripts/generate-confusables.js",
+    "prefetch:drivers": "npm run build",
     "fetch:drivers": "node scripts/fetch-drivers.js",
     "smoke:history": "node scripts/smoke-history.js",
     "smoke:bridge": "node scripts/smoke-bridge.js",
     "smoke:withdrawals": "node scripts/smoke-withdrawals.js"
   },
+  "dependencies": {
+    "@dusk-network/primitives": "^0.1.0",
+    "@dusk-network/protocols": "^0.1.0"
+  },
   "peerDependencies": {
-    "@dusk-network/networks": ">=0.4.0 <0.6.0",
+    "@dusk-network/networks": "^0.6.0",
     "viem": "^2.55.2"
   },
   "peerDependenciesMeta": {
@@ -123,7 +137,7 @@
     }
   },
   "devDependencies": {
-    "@dusk-network/networks": "0.4.0",
+    "typescript": "5.9.3",
     "viem": "2.55.2"
   },
   "sideEffects": false

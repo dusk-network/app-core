@@ -15,7 +15,7 @@ import {
   encodeDepositArgs,
   evmAddressOf,
   isBridgeContract,
-} from "../src/duskevm.js";
+} from "@dusk-network/app-core/duskevm";
 import { networks } from "@dusk-network/networks";
 
 // The calls the apps' tests decode, made with the bridge's encoder and its
@@ -56,7 +56,7 @@ const decode = (name, over = {}) => {
 /**
  * The facts as the fixture writes them: bigints as strings, the nonce in hex.
  *
- * @param {import("../src/duskevm.js").BridgeCall | null} out
+ * @param {import("@dusk-network/app-core/duskevm").BridgeCall | null} out
  */
 const asWritten = (out) =>
   out &&
@@ -422,7 +422,7 @@ describe("the bridge's calls", () => {
 describe("a withdrawal as DuskEVM recorded it", () => {
   // wallet-both.dusk's withdrawal 41, as DuskEVM's MessagePassed event gives it.
   const passed = fixtures.messagePassed;
-  const proof = /** @type {import("../src/duskevm.js").ProveCall} */ (decode("prove-wallet-both"));
+  const proof = /** @type {import("@dusk-network/app-core/duskevm").ProveCall} */ (decode("prove-wallet-both"));
   const { disputeGameIndex: _, kind: __, proofNodes: ___, ...facts } = proof;
 
   it("reads as its proof does, with its numbers in any form", () => {
@@ -513,8 +513,8 @@ describe("whom a withdrawal's extra data pays on Dusk", () => {
 });
 
 describe("bridgeEnvelopeOk", () => {
-  const deposit = /** @type {import("../src/duskevm.js").DepositCall} */ ({ amountLux: 100_000_000n, extraDataBytes: 0, kind: "deposit", minGasLimit: 200_000, recipient: "0x00" });
-  const prove = /** @type {import("../src/duskevm.js").ProveCall} */ (/** @type {unknown} */ ({ amountWei: 10n ** 18n, kind: "prove" }));
+  const deposit = /** @type {import("@dusk-network/app-core/duskevm").DepositCall} */ ({ amountLux: 100_000_000n, extraDataBytes: 0, kind: "deposit", minGasLimit: 200_000, recipient: "0x00" });
+  const prove = /** @type {import("@dusk-network/app-core/duskevm").ProveCall} */ (/** @type {unknown} */ ({ amountWei: 10n ** 18n, kind: "prove" }));
   const own = ["own-account", "own-address"];
 
   it("takes a deposit that moves its bridged amount as the deposit, and nothing else", () => {

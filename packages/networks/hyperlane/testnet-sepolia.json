@@ -1,0 +1,85 @@
+{
+  "chain": "ethereum",
+  "dusk": {
+    "domain": 1146442572,
+    "interchainGasPaymaster": "990f30ef9747782fe40bd355d74d044cc8103d6f403267e1b1c3af7c87c22e4b",
+    "mailbox": "d6948f7b67469a2223e16002560ce0f90730104054fd16aced9ec8d7b1613412"
+  },
+  "evm": {
+    "domain": 11155111,
+    "mailbox": "0xfFAEF09B3cd11D9b20d1a19bECca54EEC2884766"
+  },
+  "tokens": [
+    {
+      "symbol": "DUSK",
+      "name": "Dusk",
+      "decimals": 9,
+      "route": "979fb72774e1d45a07abd0d57479578513917ab855bb4027acdfd48ac8ee5a0b",
+      "token": null,
+      "evmToken": "0x213Fa2a0E69624C70C23156616B813919D040A54",
+      "routes": {
+        "in": {
+          "id": "sepolia-to-dusk",
+          "typicalSeconds": 60,
+          "running": true
+        },
+        "out": {
+          "id": "dusk-to-sepolia",
+          "typicalSeconds": 20,
+          "running": true
+        }
+      }
+    },
+    {
+      "symbol": "EURd",
+      "name": "Dusk Euro (testnet)",
+      "decimals": 6,
+      "route": "78ff6b1dcbccb55020655c0abccdaef3d81f97f5c376519fb3195deaa4d6aef8",
+      "token": "1f636d4fe3c7b0692e16f1a357a54ffadd6e5496c31908a9e093ef3d712ffd1a",
+      "evmToken": "0xcd283386E79006e8e03a8cb6734b14A70733aAcC",
+      "routes": {
+        "in": {
+          "id": "sepolia-to-dusk-eurd",
+          "typicalSeconds": 60,
+          "running": true
+        },
+        "out": {
+          "id": "dusk-to-sepolia-eurd",
+          "typicalSeconds": 20,
+          "running": true
+        }
+      }
+    },
+    {
+      "symbol": "USDd",
+      "name": "Dusk Dollar (testnet)",
+      "decimals": 6,
+      "route": "5399349f33a5b119d91ded159be4d7acfbf067b10dc5590696c129f92bec0998",
+      "token": "670e34d05c2f52cede5791ce206d139715babb2ac4fb3cafe92e889e7f595a24",
+      "evmToken": "0xc2d59C37D94Adf346faE6A4FE24f42caaFD8fcB6",
+      "routes": {
+        "in": {
+          "id": "sepolia-to-dusk-usdd",
+          "typicalSeconds": 60,
+          "running": true
+        },
+        "out": {
+          "id": "dusk-to-sepolia-usdd",
+          "typicalSeconds": 20,
+          "running": true
+        }
+      }
+    }
+  ],
+  "driver": {
+    "file": "hyperlane_dusk_data_driver.wasm",
+    "sha256": "bd4f3025efaf38135b1d72297d73f23e83c3ca7ebfdf29ea454d9f83c4c37eef",
+    "commit": "ef912e9ab5bf024227d82eee1b1a63b80cf99557"
+  },
+  "source": {
+    "repository": "https://github.com/dusk-network/hyperlane-dusk",
+    "record": "deploy/out/dusk-testnet-sepolia/deployment.json",
+    "sha256": "552be9e692a601b78dedfa09efcdf3161b4c40a504a0750588c544fd7af666a4",
+    "read": "2026-11-18"
+  }
+}

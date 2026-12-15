@@ -2,6 +2,25 @@
 
 All notable changes to this package are listed here. It follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/).
 
+## [0.22.0]
+
+### Added
+
+- Workspace packages published to both npm (`@dusk-network/*`) and JSR (`@dusk/*`): `primitives`, `networks`, `provider-wire`, `dusk-node`, `archive`, `contracts` (pure `./codecs` and optional `./driver` subpaths), `protocols` (including `./hyperlane` and `./domains`), and `connect` (`0.7.0`), alongside the root `@dusk-network/app-core` / `@dusk/app-core` (`0.22.0`) facade.
+- `/history`: `createAccountHistory` and `protocols`, from `@dusk-network/archive` and `@dusk-network/protocols`.
+
+### Changed
+
+- Every root entry point is a compiled TypeScript re-export of `@dusk-network/primitives` or `@dusk-network/protocols`, shipped from `dist/` for npm and native `.ts` via root `deno.json` + per-package `jsr.json` for JSR.
+- Root `peerDependencies` now requires `@dusk-network/networks@^0.6.0` (matching `@dusk-network/protocols` and `@dusk-network/archive`).
+- `/duskevm-withdrawals`: only `prepareProof` loads a data driver, the Portal's, from `drivers.optimismPortal` or the SHA-256-pinned file under `driversUrl`; both paths enforce canonical zero-filled alignment padding on encoded proof bytes.
+- `/payment-links`: `readPaymentLink` refuses words before a link (`LINK_ALONE`), words after it (`LINK_UNCLEAR`), a second link (`LINK_SEVERAL`), and raw C0/C1 control characters before URL normalization.
+- `/history`: the archive's failures are `Fault`s (`timeout`, `unreachable`, `invalid_input`), and `createArchive` requires `https:` or loopback `http:` URLs when using `fetch`.
+
+### Removed
+
+- `/payment-links`: `readPastedLink`, `pastedDuskNames`, `LINK_DISAGREES`, `Disagreement` and `PastedLinkRead`.
+
 ## [0.21.0]
 
 ### Added

@@ -3,7 +3,7 @@ import { describe, it } from "node:test";
 
 import { networks } from "@dusk-network/networks";
 
-import { ENTRY_KIND, STAKE_CONTRACT, TRANSFER_CONTRACT, addCoverage, historyEntry, parseHistoryEntry, shownDownTo, topGap } from "../src/history.js";
+import { ENTRY_KIND, STAKE_CONTRACT, TRANSFER_CONTRACT, addCoverage, historyEntry, parseHistoryEntry, shownDownTo, topGap } from "@dusk-network/app-core/history";
 import { NAME_CONTRACT, fixture, like } from "./fixtures/helpers.js";
 
 // Recorded on Testnet: A called a name contract twice and received two

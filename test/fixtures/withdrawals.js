@@ -1,9 +1,9 @@
 // What the withdrawal tests start from: testnet's own withdrawal records,
 // withdrawals built the way DuskEVM's bridge writes them, the Portal's and
 // the dispute game factory's data drivers as the network's file pins them,
-// and a chain whose contracts answer as a test says, read through one fetch
-// that sends the reads one task starts as one query, as Multicall for Dusk
-// does.
+// and a chain whose contracts answer as a test says, in their own binary
+// layouts, read through one fetch that sends the reads one task starts as
+// one query, as Multicall for Dusk does.
 
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -12,7 +12,7 @@ import { networks } from "@dusk-network/networks";
 import { accountToRawKey } from "@dusk-network/app-core/account";
 import { encodeAbiParameters, encodeEventTopics, encodeFunctionData, keccak256, parseAbi } from "viem";
 
-import { WithdrawalError } from "../../src/duskevm-withdrawals.js";
+import { WithdrawalError } from "@dusk-network/app-core/duskevm-withdrawals";
 import { like } from "./helpers.js";
 import { DRIVERS_URL, DriverMismatchError, fetchDrivers } from "../../scripts/fetch-drivers.js";
 
@@ -394,9 +394,9 @@ export async function pinnedDriver(name) {
 const CALLS = new Set(["proveWithdrawalTransaction", "finalizeWithdrawalTransaction"]);
 
 /**
- * A driver for a chain whose reads a test answers in JSON: reads in and out
- * as JSON text, and the Portal's two calls encoded by `real`, as a wallet
- * signs them.
+ * A driver whose Portal calls are encoded by `real`, as a wallet signs
+ * them, and anything else as its JSON text. Only a proof's encoding loads
+ * one: reads and claims are written by the contracts' own codecs.
  *
  * @param {{ encodeInputFn(fn: string, json: string): Uint8Array } | null} [real]
  */
@@ -425,16 +425,186 @@ function u64Le(value) {
 }
 
 /**
- * An answer as JSON: none (a check that passes, `()`) as null.
+ * @param {bigint | number} value
+ * @returns {number[]}
+ */
+const u32Le = (value) => Array.from(new Uint8Array(Uint32Array.of(Number(value)).buffer));
+
+/**
+ * Bytes as a test gives them: an array, a Uint8Array or hex; none as none.
  *
  * @param {unknown} value
+ * @returns {number[]}
  */
-const jsonBytes = (value) =>
-  encoder.encode(
-    value === undefined
-      ? "null"
-      : JSON.stringify(value, (_key, item) => (typeof item === "bigint" ? (Number.isSafeInteger(Number(item)) ? Number(item) : item.toString()) : item))
-  );
+const bytesOfValue = (value) =>
+  value === undefined || value === null ? [] : typeof value === "string" ? bytes(value) : Array.from(/** @type {ArrayLike<number>} */ (value));
+
+/**
+ * Exactly `size` bytes as a test gives them, zeros for none.
+ *
+ * @param {unknown} value
+ * @param {number} size
+ * @returns {number[]}
+ */
+function fixed(value, size) {
+  const out = value === undefined || value === null ? Array(size).fill(0) : bytesOfValue(value);
+
+  assert.equal(out.length, size, `A test's answer of ${size} bytes has ${out.length}`);
+
+  return out;
+}
+
+/**
+ * A whole number as a test gives it: a number, a bigint, or 32 big-endian bytes; none as 0.
+ *
+ * @param {unknown} value
+ * @returns {bigint}
+ */
+const wholeOfValue = (value) =>
+  value === undefined || value === null
+    ? 0n
+    : typeof value === "bigint" || typeof value === "number" || typeof value === "string"
+      ? BigInt(value)
+      : bytesOfValue(value).reduce((n, byte) => (n << 8n) | BigInt(byte), 0n);
+
+/**
+ * A struct's field, as a test gives it by name or as a tuple by position.
+ *
+ * @param {any} value
+ * @param {string} key
+ * @param {number} index
+ */
+const field = (value, key, index) => value?.[key] ?? value?.[index];
+
+/**
+ * A vector's header: its relative pointer from `at` to `start`, then its length.
+ *
+ * @param {number[]} out
+ * @param {number} at
+ * @param {number} start
+ * @param {number} length
+ */
+function vecHeader(out, at, start, length) {
+  const view = new DataView(new ArrayBuffer(8));
+
+  view.setInt32(0, start - at, true);
+  view.setUint32(4, length, true);
+  out.splice(at, 8, ...new Uint8Array(view.buffer));
+}
+
+/**
+ * A game's metadata as the factory writes it: its extra data, padded to 4,
+ * then its root claim, its block's hash, its DuskEVM block and the extra
+ * data's header.
+ *
+ * @param {any} value
+ * @returns {number[]}
+ */
+function metadataBytes(value) {
+  const extra = bytesOfValue(field(value, "extraData", 3));
+  const root = Math.ceil(extra.length / 4) * 4;
+  const out = [...extra, ...Array(root - extra.length + 104).fill(0)];
+
+  out.splice(root, 96, ...fixed(field(value, "rootClaim", 0), 32), ...fixed(field(value, "l2BlockHash", 1), 32), ...u256(wholeOfValue(field(value, "l2SequenceNumber", 2))));
+  vecHeader(out, root + 96, 0, extra.length);
+
+  return out;
+}
+
+/**
+ * Games as the factory's search writes them: their extra data, packed and
+ * padded to 8, then 112 bytes a game (index, ID, root claim, time, extra
+ * data's header), then the list's header.
+ *
+ * @param {any[]} games
+ * @returns {number[]}
+ */
+function latestGamesBytes(games) {
+  const extras = games.map((game) => bytesOfValue(field(game, "extra_data", 4)));
+  const packed = extras.flat();
+  const start = Math.ceil(packed.length / 8) * 8;
+  const out = [...packed, ...Array(start - packed.length + games.length * 112 + 8).fill(0)];
+  let next = 0;
+
+  games.forEach((game, i) => {
+    const record = start + i * 112;
+    const time = new Uint8Array(new BigUint64Array([wholeOfValue(field(game, "timestamp", 2))]).buffer);
+
+    out.splice(record, 104, ...u256(wholeOfValue(field(game, "index", 0))), ...fixed(field(game, "metadata", 1), 32), ...fixed(field(game, "root_claim", 3), 32), ...time);
+    vecHeader(out, record + 104, next, extras[i]?.length ?? 0);
+    next += extras[i]?.length ?? 0;
+  });
+  vecHeader(out, start + games.length * 112, start, games.length);
+
+  return out;
+}
+
+/**
+ * The Portal's or the factory's input as the tests read it, the way the
+ * apps' drivers once gave it: hashes, addresses and U256s as their bytes,
+ * game types as numbers, none as null.
+ *
+ * @param {string} fn
+ * @param {Uint8Array} body
+ */
+function inputOf(fn, body) {
+  const all = Array.from(body);
+  const view = new DataView(body.buffer, body.byteOffset, body.length);
+
+  switch (fn) {
+    case "provenWithdrawals":
+    case "checkWithdrawal":
+      return [all.slice(0, 32), all.slice(32, 52)];
+    case "proofSubmitters":
+      return [all.slice(0, 32), all.slice(32, 64)];
+    case "findLatestGames":
+      return [view.getUint32(32, true), all.slice(0, 32), all.slice(36, 68)];
+    case "virtualGameHubId":
+      return view.getUint32(0, true);
+    default:
+      return all.length ? all : null;
+  }
+}
+
+/**
+ * The Portal's or the factory's answer, as a test gives it, in the method's
+ * binary layout: what its contract writes and the apps read.
+ *
+ * @param {string} fn
+ * @param {any} value
+ * @returns {Uint8Array}
+ */
+function outputOf(fn, value) {
+  switch (fn) {
+    case "finalizedWithdrawals":
+    case "disputeGameBlacklist":
+      return Uint8Array.of(value ? 1 : 0);
+    case "numProofSubmitters":
+    case "proofMaturityDelaySeconds":
+    case "disputeGameFinalityDelaySeconds":
+    case "gameCount":
+      return Uint8Array.from(u256(wholeOfValue(value)));
+    case "respectedGameType":
+      return Uint8Array.from(u32Le(wholeOfValue(value)));
+    case "proofSubmitters":
+      return Uint8Array.from(fixed(value, 20));
+    case "provenWithdrawals":
+      return Uint8Array.of(...fixed(field(value, "disputeGameProxy", 0), 20), 0, 0, 0, 0, ...u64Le(wholeOfValue(field(value, "timestamp", 1))));
+    case "checkWithdrawal":
+      return new Uint8Array();
+    case "gameAtIndex":
+      return Uint8Array.of(...u64Le(wholeOfValue(field(value, "timestamp", 1))), ...u32Le(wholeOfValue(field(value, "gameType", 0))), ...fixed(field(value, "gameProxy", 2), 20));
+    case "gameMetadataAtIndex":
+      return Uint8Array.from(metadataBytes(value));
+    case "findLatestGames":
+      return Uint8Array.from(latestGamesBytes(Array.isArray(value) ? value : []));
+    case "gameContractId":
+    case "virtualGameHubId":
+      return Uint8Array.from(fixed(value, 32));
+    default:
+      throw new Error(`${fn} has no layout here`);
+  }
+}
 
 /**
  * @typedef {Record<string, (args: any, contractId: string) => unknown>} Handlers
@@ -445,8 +615,9 @@ const jsonBytes = (value) =>
 
 /**
  * A chain the test sets: the Portal and the factory answer as `portal` and
- * `dgf` say (in JSON), each game's hub and the registry as `hub` and
- * `registry` say (raw, as theirs are read), DuskEVM as `l2` says. The reads
+ * `dgf` say (their inputs read and their answers written in each method's
+ * binary layout), each game's hub and the registry as `hub` and `registry`
+ * say (raw, as theirs are read), DuskEVM as `l2` says. The reads
  * one task starts go as one query (`queries` keeps each one's function
  * names); `calls` keeps every read, `hubs` the hubs read, `rpc` the
  * DuskEVM requests and `tips` how often the latest block was read.
@@ -477,7 +648,7 @@ export function fakeChain({ dgf = {}, drivers = { disputeGameFactory: jsonDriver
   async function answer(id, fn, body) {
     const raw = id !== PORTAL && id !== FACTORY;
     const table = id === PORTAL ? portal : id === FACTORY ? dgf : id === REGISTRY ? registry : hub;
-    const args = raw ? Array.from(body) : JSON.parse(decoder.decode(body));
+    const args = raw ? Array.from(body) : inputOf(fn, body);
 
     if (id !== PORTAL && id !== FACTORY && id !== REGISTRY) hubs.push(id);
 
@@ -490,7 +661,7 @@ export function fakeChain({ dgf = {}, drivers = { disputeGameFactory: jsonDriver
     try {
       const value = await handler(args, id);
 
-      if (!raw) return new Response(jsonBytes(value));
+      if (!raw) return new Response(outputOf(fn, value));
       if (value instanceof Uint8Array) return new Response(value);
       if (typeof value === "boolean") return new Response(Uint8Array.of(value ? 1 : 0));
       if (fn === "statusForGame") return new Response(Uint8Array.of(Number(value)));

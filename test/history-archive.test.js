@@ -3,7 +3,7 @@ import { createServer } from "node:http";
 import { once } from "node:events";
 import { describe, it } from "node:test";
 
-import { NO_ARCHIVE_RETRY_MS, NoArchiveError, createArchive, parseJsonExact, readContract, historyArchiveUrl, historyRange } from "../src/history.js";
+import { NO_ARCHIVE_RETRY_MS, NoArchiveError, createArchive, parseJsonExact, readContract, historyArchiveUrl, historyRange } from "@dusk-network/app-core/history";
 import { fakeArchive, fixture } from "./fixtures/helpers.js";
 
 const TESTNET = "https://testnet.nodes.dusk.network";
@@ -107,7 +107,7 @@ describe("the archive's GraphQL", () => {
       new Promise((_resolve, reject) => init.signal.addEventListener("abort", () => reject(new DOMException("aborted", "AbortError"))));
     const archive = createArchive({ fetch, timeoutMs: 20, url: TESTNET });
 
-    await assert.rejects(archive.query("query { ok }"), /^Error: The archive didn't answer within /);
+    await assert.rejects(archive.query("query { ok }"), { code: "timeout", message: /^The archive didn't answer within /, name: "Fault" });
     await assert.rejects(createArchive({ fetch, timeoutMs: 8_000, url: TESTNET }).query("query { ok }", { timeoutMs: 300 }), {
       message: "The archive didn't answer within 0.3 s",
     });
@@ -117,7 +117,11 @@ describe("the archive's GraphQL", () => {
     const node = fakeArchive();
 
     node.down = true;
-    await assert.rejects(node.archiveClient().query("query { ok }"), { message: "fetch failed", name: "TypeError" });
+    await assert.rejects(node.archiveClient().query("query { ok }"), (/** @type {any} */ error) => {
+      assert.deepEqual([error.name, error.code, error.message], ["Fault", "unreachable", "fetch failed"]);
+      assert.deepEqual([error.cause?.name, error.cause?.message], ["TypeError", "fetch failed"]);
+      return true;
+    });
   });
 
   it("uses the global fetch when none is given", async () => {
@@ -137,8 +141,8 @@ describe("the archive's GraphQL", () => {
   });
 
   it("takes an http(s) URL, or any name with the app's own caller", () => {
-    assert.throws(() => createArchive({ url: "nodes.dusk.network" }), TypeError);
-    assert.throws(() => createArchive({ url: "" }), TypeError);
+    assert.throws(() => createArchive({ url: "nodes.dusk.network" }), { code: "invalid_input", name: "Fault" });
+    assert.throws(() => createArchive({ url: "" }), { code: "invalid_input", name: "Fault" });
     assert.equal(createArchive({ query: async () => ({}), url: "testnet node" }).url, "testnet node");
   });
 

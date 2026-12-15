@@ -101,7 +101,10 @@ import {
 
 const url: string = historyArchiveUrl({ archiveUrl: "", chainIdOf: () => 2, nodeUrl: "https://testnet.nodes.dusk.network" });
 const refusals: RefusalStore = { get: async () => null, put: async () => {} };
-const archive: Archive = createArchive({ fetch, now: Date.now, refusals, timeoutMs: 8_000, url });
+const minimalFetch = async () => ({ ok: true, status: 200, text: async () => "{}" });
+const archive: Archive = createArchive({ fetch: minimalFetch, now: Date.now, refusals, timeoutMs: 8_000, url });
+const standardArchive: Archive = createArchive({ fetch, now: Date.now, refusals, timeoutMs: 8_000, url });
+void standardArchive;
 const viaCaller: Archive = createArchive({ query: async (text: string) => ({ text }), url });
 const answer: Promise<any> = archive.query("query { pair: lastBlockPair { json } }", { timeoutMs: 1_000 });
 const checked: Promise<void> = viaCaller.assertArchive();
@@ -166,6 +169,8 @@ const read = history.read({ before: 10, limit: PAGE, pools: ["ab"] }).then(({ co
   const done: boolean = complete;
   const to: number | null = coveredTo;
   const window: number | undefined = kept?.window;
+  const requiredWindow: number = (kept as HistoryState).window;
+  void requiredWindow;
 
   if (bridge?.kind === "deposit") {
     const evm: `0x${string}` = bridge.to;
@@ -609,7 +614,7 @@ void makePaymentLink({ amount: "1" });
 import { LINK_BAD_ADDRESS, LINK_BAD_AMOUNT, LINK_MEMO_LINE_BREAK, LINK_TWO_AMOUNTS, LINK_UNREADABLE, linkAmount, readPaymentLink, type LinkRead } from "@dusk-network/app-core/payment-links";
 
 const sendRead: LinkRead | null = readPaymentLink("dusk:public-x@dusk:1", { network: 2, walletUrl: "https://wallet.example" });
-const sendReason: "" | "unreadable" | "two-amounts" | "other-network" | undefined = sendRead?.reason;
+const sendReason: "" | "unreadable" | "two-amounts" | "other-network" | "several-links" | "words-after" | "words-before" | undefined = sendRead?.reason;
 const sendFills: PaymentLink | null | undefined = sendRead?.link;
 const sendWords: string[] = [LINK_UNREADABLE, LINK_TWO_AMOUNTS, sendRead?.problem ?? "", sendRead?.network ?? "", sendRead?.chainId ?? ""];
 const badAddress: "This link's address isn't valid. Ask for a new one." = LINK_BAD_ADDRESS;
@@ -620,33 +625,17 @@ const asSendReads: { field: string; lux: bigint | null; problem: string | null }
 const linkChoices: AmountRead["choices"] = linkAmount(sendRead?.link, "pl-PL").choices;
 void [asSendReads, linkChoices, linkAmount(null), linkAmount(readLink)];
 
-// What's pasted in Send's To: a link alone, or a request as both wallets share it.
-import { LINK_DISAGREES, LINK_SEVERAL, LINK_UNCLEAR, pastedDuskNames, readPastedLink, type Disagreement, type PastedLinkRead } from "@dusk-network/app-core/payment-links";
+// What's pasted in Send's To: one payment link, read whole, or refused.
+import { LINK_ALONE, LINK_SEVERAL, LINK_UNCLEAR } from "@dusk-network/app-core/payment-links";
 
-const pastedRead: PastedLinkRead | null = readPastedLink("x asks you to pay 1 DUSK\nPay here: dusk:public-x", { network: 2, walletUrl: "https://wallet.example" });
-const pastedReason: "" | "unreadable" | "two-amounts" | "other-network" | "several-links" | "words-after" | "disagrees" | undefined = pastedRead?.reason;
-const pastedLinkText: string | undefined = pastedRead?.text;
-const pastedFills: PaymentLink | null | undefined = pastedRead?.link;
+const pastedRead: LinkRead | null = readPaymentLink("x asks you to pay 1 DUSK\nPay here: dusk:public-x", { network: 2, walletUrl: "https://wallet.example" });
+const pastedReason: "" | "unreadable" | "two-amounts" | "other-network" | "several-links" | "words-after" | "words-before" | undefined = pastedRead?.reason;
 const severalWords: "That has more than one payment link. Paste just the one to pay." = LINK_SEVERAL;
 const unclearWords: "The words after that link may be part of it. Paste the link alone." = LINK_UNCLEAR;
-const disagreeWords: "The message and its link don't agree." = LINK_DISAGREES;
-const pastedAsRead: Omit<LinkRead, "reason"> | null = pastedRead;
-void [pastedReason, pastedLinkText, pastedFills, severalWords, unclearWords, disagreeWords, pastedAsRead, readPastedLink(null)];
-// What disagrees, where it's refused for that: which part, and what the message and the link say of it.
-const disagreement: Disagreement | undefined = pastedRead?.disagrees;
-const disagreePart: "amount" | "network" | "memo" | "name" | "address" | "other" | undefined = disagreement?.part;
-const disagreeSays: [string, string] | undefined = disagreement && [disagreement.message, disagreement.link];
-void [disagreePart, disagreeSays];
-// @ts-expect-error a part it names, no other
-void ((part: Disagreement["part"]) => part)("label");
-// Its line's .dusk names, looked up as a profile's name's are.
-const pastedNames: string[] = pastedDuskNames("sofiadesign.dusk asks you to pay 1 DUSK\nPay here: dusk:public-x", { network: 2, walletUrl: "https://wallet.example" });
-const pastedOwners = new Map<string, { account?: string; address?: string } | null>(pastedNames.map((name) => [name, null]));
-void [readPastedLink("x", { network: 2, owners: pastedOwners }), readPastedLink("x", { owners: { "sofiadesign.dusk": "account" } }), pastedDuskNames(null)];
-// @ts-expect-error what the name service says is by name
-void readPastedLink("x", { owners: ["sofiadesign.dusk"] });
-// @ts-expect-error a link read alone is never refused for words after it
-void ((reason: LinkRead["reason"]) => reason)("words-after");
+const aloneWords: "Paste the payment link alone, without the words before it." = LINK_ALONE;
+void [pastedReason, severalWords, unclearWords, aloneWords];
+// @ts-expect-error a link is read alone: nothing is refused for disagreeing with a message
+void ((reason: LinkRead["reason"]) => reason)("disagrees");
 
 // A request shared as a message, the same from both wallets.
 import { requestMessage } from "@dusk-network/app-core/payment-links";

@@ -1,0 +1,29 @@
+{
+  "name": "@dusk/protocols",
+  "version": "0.1.0",
+  "license": "MPL-2.0",
+  "exports": {
+    "./sozu": "./src/sozu.ts",
+    "./duskevm": "./src/duskevm.ts",
+    "./duskevm-withdrawals": "./src/duskevm-withdrawals.ts",
+    "./bridge": "./src/bridge.ts",
+    "./bridge-explorer": "./src/bridge-explorer.ts",
+    "./hyperlane": "./src/hyperlane.ts",
+    "./domains": "./src/domains.ts",
+    "./payment-links": "./src/payment-links.ts",
+    "./requests": "./src/requests.ts",
+    "./activity": "./src/activity.ts",
+    "./shielded": "./src/shielded.ts",
+    "./export": "./src/export.ts",
+    "./names": "./src/names.ts",
+    "./prices": "./src/prices.ts",
+    "./history": "./src/history.ts"
+  },
+  "publish": {
+    "include": [
+      "LICENSE",
+      "README.md",
+      "src"
+    ]
+  }
+}

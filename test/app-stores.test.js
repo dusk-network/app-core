@@ -8,8 +8,8 @@ import { describe, it } from "node:test";
 import { networks } from "@dusk-network/networks";
 import { duskEvmContracts } from "@dusk-network/app-core/duskevm";
 
-import { FINALITY_MARGIN, createHistory, parseHistoryEntry } from "../src/history.js";
-import { shieldedHistory } from "../src/shielded.js";
+import { FINALITY_MARGIN, createHistory, parseHistoryEntry } from "@dusk-network/app-core/history";
+import { shieldedHistory } from "@dusk-network/app-core/shielded";
 import { StaleError, fakeArchive, fixture, like, readFixture } from "./fixtures/helpers.js";
 import { GROWN, MADE_LEAF_0, MADE_LEAF_1, SHIELD, UNSHIELD, blocksNode, noteTree, sentNotes, treeLeaves, valueOf } from "./fixtures/shielded.js";
 
@@ -57,7 +57,7 @@ function extensionStore(/** @type {Map<string, any>} */ rows, /** @type {{ value
   const toRow = (fields) =>
     "bridge" in fields ? { ...fields, bridgeTo: fields.bridge?.kind === "deposit" ? fields.bridge.to : fields.bridge === undefined ? undefined : null } : fields;
 
-  /** @type {import("../src/history.js").HistoryStore} */
+  /** @type {import("@dusk-network/app-core/history").HistoryStore} */
   const store = {
     clear: () => {
       rows.clear();
@@ -148,7 +148,7 @@ describe("the web wallet's kept history", () => {
     /** @type {Map<string, any>} */
     const rows = new Map();
     const meta = { value: /** @type {any} */ (null) };
-    /** @type {import("../src/history.js").HistoryStore} */
+    /** @type {import("@dusk-network/app-core/history").HistoryStore} */
     const store = {
       clear: () => rows.clear(),
       commit: (entries, update) => {
@@ -219,7 +219,7 @@ function bridgeSiteStore(/** @type {Map<string, string>} */ storage, /** @type {
     return null;
   };
 
-  /** @type {import("../src/history.js").HistoryStore} */
+  /** @type {import("@dusk-network/app-core/history").HistoryStore} */
   const store = {
     clear: () => void storage.delete(key),
     commit: (entries, update) => {
@@ -316,7 +316,7 @@ describe("the bridge site's kept history", () => {
 // entries and keep entries as rows, and pass over a history they can't keep
 // unless the wallet was reset since.
 describe("the wallets' kept shielded history", () => {
-  /** @param {import("../src/shielded.js").ShieldedEntry} e */
+  /** @param {import("@dusk-network/app-core/shielded").ShieldedEntry} e */
   const toRow = (e) => ({
     amount: e.direction === "self" ? undefined : e.value,
     blockHeight: e.blockHeight,
@@ -330,7 +330,7 @@ describe("the wallets' kept shielded history", () => {
     status: e.success ? "executed" : "failed",
     timestamp: e.timestamp ?? undefined,
   });
-  /** @param {any} row @returns {import("../src/shielded.js").ShieldedEntry} */
+  /** @param {any} row @returns {import("@dusk-network/app-core/shielded").ShieldedEntry} */
   const toEntry = (row) => ({
     blockHeight: row.blockHeight,
     direction: row.direction,
@@ -389,7 +389,7 @@ describe("the wallets' kept shielded history", () => {
     const resets = db.resets;
 
     return {
-      /** @type {import("../src/shielded.js").ShieldedStore} */
+      /** @type {import("@dusk-network/app-core/shielded").ShieldedStore} */
       store: {
         get: () => {
           const kept = db.records.get(KEY);
@@ -407,7 +407,7 @@ describe("the wallets' kept shielded history", () => {
           }
         },
       },
-      /** @type {import("../src/shielded.js").TreeHeightsStore} */
+      /** @type {import("@dusk-network/app-core/shielded").TreeHeightsStore} */
       treeHeights: {
         get: () => db.pools.get("testnet") ?? null,
         put: (kept) => void db.pools.set("testnet", { ...kept, at: 1, network: "testnet" }),

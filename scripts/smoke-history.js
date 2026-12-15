@@ -7,7 +7,7 @@
  *   node scripts/smoke-history.js [account]
  */
 
-import { FINALITY_MARGIN, createArchive, createHistory } from "../src/history.js";
+import { FINALITY_MARGIN, createArchive, createHistory } from "@dusk-network/app-core/history";
 
 const NODE = "https://testnet.nodes.dusk.network";
 // A testnet account with a few transfers and contract calls.
@@ -35,11 +35,11 @@ const archive = createArchive({
   url: NODE,
 });
 
-/** @type {import("../src/history.js").HistoryState | null} */
+/** @type {import("@dusk-network/app-core/history").HistoryState | null} */
 let state = null;
-/** @type {Map<string, import("../src/history.js").KeptEntry>} */
+/** @type {Map<string, import("@dusk-network/app-core/history").KeptEntry>} */
 const rows = new Map();
-/** @type {import("../src/history.js").HistoryStore} */
+/** @type {import("@dusk-network/app-core/history").HistoryStore} */
 const store = {
   clear: () => {
     state = null;

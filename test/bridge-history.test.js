@@ -8,7 +8,7 @@ import { describe, it } from "node:test";
 
 import { evmAddressOf } from "@dusk-network/app-core/duskevm";
 
-import { HISTORY_PAGES, depositArrivals, serviceArrivals } from "../src/bridge.js";
+import { HISTORY_PAGES, depositArrivals, serviceArrivals } from "@dusk-network/app-core/bridge";
 import { BRIDGE, DUSK, OTHER, PAID_SEPOLIA, PAYOUT, RECIPIENT, SENDER, SEPOLIA, TENTH, bridgeFinalized, depositEntry, details, dusk, evmHash, fakeChain, moonlight, second, sent, tokenTransfer, transferTx } from "./fixtures/bridge.js";
 import { fakeArchive, like } from "./fixtures/helpers.js";
 

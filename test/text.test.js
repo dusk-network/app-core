@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { nameSkeleton } from "../src/names.js";
-import { displayText, numbersNote, searchKey } from "../src/text.js";
+import { nameSkeleton } from "@dusk-network/app-core/names";
+import { displayText, numbersNote, searchKey } from "@dusk-network/app-core/text";
 
 describe("text a person must trust", () => {
   it("shows what a sign request's bytes say, not what its controls make them read as", () => {

@@ -3,7 +3,7 @@ import { describe, it } from "node:test";
 
 import { networks } from "@dusk-network/networks";
 
-import { PRICE_MAX_AGE_MS, PRICE_URL, duskPrice, inCurrency } from "../src/prices.js";
+import { PRICE_MAX_AGE_MS, PRICE_URL, duskPrice, inCurrency } from "@dusk-network/app-core/prices";
 import { readFixture } from "./fixtures/helpers.js";
 
 // CoinGecko's answer, as the web wallet read it on 13 November 2026.
@@ -19,7 +19,7 @@ const AT = Date.parse("2026-11-13T11:03:59.000Z");
 function source(body = answer, status = 200) {
   /** @type {{ url: string, init: any }[]} */
   const asked = [];
-  /** @type {import("../src/prices.js").FetchLike} */
+  /** @type {import("@dusk-network/app-core/prices").FetchLike} */
   const fetch = async (url, init) => {
     asked.push({ init, url });
 
@@ -70,7 +70,7 @@ describe("DUSK's price now", () => {
   });
 
   it("gives up on a source that doesn't answer in time", async () => {
-    /** @type {import("../src/prices.js").FetchLike} */
+    /** @type {import("@dusk-network/app-core/prices").FetchLike} */
     const silent = (_, init) => new Promise((_, reject) => init.signal.addEventListener("abort", () => reject(new Error("aborted"))));
 
     assert.equal(await duskPrice({ currency: "EUR", fetch: silent, network: 1, timeoutMs: 5 }), null);

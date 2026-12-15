@@ -1,0 +1,26 @@
+{
+  "name": "@dusk/networks",
+  "version": "0.6.0",
+  "license": "MPL-2.0",
+  "exports": {
+    ".": "./src/index.ts",
+    "./networks/mainnet.json": "./networks/mainnet.json",
+    "./networks/testnet.json": "./networks/testnet.json",
+    "./networks/devnet.json": "./networks/devnet.json",
+    "./schema.json": "./schema.json"
+  },
+  "publish": {
+    "include": [
+      "CHANGELOG.md",
+      "LICENSE",
+      "README.md",
+      "hyperlane",
+      "networks",
+      "schema.json",
+      "src"
+    ],
+    "exclude": [
+      "src/files.d.ts"
+    ]
+  }
+}

@@ -30,9 +30,9 @@ import { pathToFileURL } from "node:url";
 
 import { networks } from "@dusk-network/networks";
 
-import { depositArrivals, depositOf, serviceArrivals } from "../src/bridge.js";
-import { explorerWithdrawals, syncWithdrawals } from "../src/duskevm-withdrawals.js";
-import { createArchive, createHistory } from "../src/history.js";
+import { depositArrivals, depositOf, serviceArrivals } from "@dusk-network/app-core/bridge";
+import { explorerWithdrawals, syncWithdrawals } from "@dusk-network/app-core/duskevm-withdrawals";
+import { createArchive, createHistory } from "@dusk-network/app-core/history";
 
 const testnet = networks.testnet;
 const duskEvm = /** @type {NonNullable<typeof testnet.duskEvm>} */ (testnet.duskEvm);

@@ -16,8 +16,8 @@ import {
   proveNowText,
   provingAfterSending,
   wallTime,
-} from "../src/duskevm.js";
-import { formatTime } from "../src/format.js";
+} from "@dusk-network/app-core/duskevm";
+import { formatTime } from "@dusk-network/app-core/format";
 
 // The test vectors both apps run for when a DuskEVM withdrawal can be
 // claimed (the bridge's claim-date.test.js, the web wallet's

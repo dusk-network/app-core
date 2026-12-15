@@ -4,11 +4,11 @@
 
 import { networks } from "@dusk-network/networks";
 
-import { historyEntry, parseHistoryEntry } from "../../src/history.js";
+import { historyEntry, parseHistoryEntry } from "@dusk-network/app-core/history";
 import { NAME_CONTRACT, fixture } from "./helpers.js";
 
-/** @typedef {import("../../src/history.js").ReadEntry} ReadEntry */
-/** @typedef {import("../../src/activity.js").NameFacts} NameFacts */
+/** @typedef {import("@dusk-network/app-core/history").ReadEntry} ReadEntry */
+/** @typedef {import("@dusk-network/app-core/activity").NameFacts} NameFacts */
 
 // Recorded on Testnet: A called a name contract twice and received two
 // transfers; B has years of transfers, contract calls, a shield, stake
@@ -38,7 +38,7 @@ export const hash = (n) => n.toString(16).padStart(2, "0").repeat(32);
  * @returns {ReadEntry}
  */
 export function entryFrom(account, raw, tx, extra = {}, { network = 2 } = {}) {
-  const parsed = /** @type {import("../../src/history.js").HistoryEntry} */ (parseHistoryEntry(account, raw));
+  const parsed = /** @type {import("@dusk-network/app-core/history").HistoryEntry} */ (parseHistoryEntry(account, raw));
 
   return historyEntry(
     {

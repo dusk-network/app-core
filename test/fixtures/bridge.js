@@ -7,8 +7,8 @@ import { createHash } from "node:crypto";
 import { networks } from "@dusk-network/networks";
 import { duskEvmContracts, encodeDepositArgs } from "@dusk-network/app-core/duskevm";
 
-import { ETH_BRIDGE_FINALIZED_TOPIC, TRANSFER_TOPIC } from "../../src/bridge.js";
-import { TRANSFER_CONTRACT } from "../../src/history.js";
+import { ETH_BRIDGE_FINALIZED_TOPIC, TRANSFER_TOPIC } from "@dusk-network/app-core/bridge";
+import { TRANSFER_CONTRACT } from "@dusk-network/app-core/history";
 
 export const DUSK = 1_000_000_000n;
 export const TENTH = 100_000_000n;

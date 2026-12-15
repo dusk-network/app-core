@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { NoArchiveError, STAKE_CONTRACT, TRANSFER_CONTRACT, createArchive } from "../src/history.js";
-import { HEIGHTS_PER_REQUEST, NOTE_BYTES, fetchShieldedBlocks, shieldedEntries } from "../src/shielded.js";
+import { NoArchiveError, STAKE_CONTRACT, TRANSFER_CONTRACT, createArchive } from "@dusk-network/app-core/history";
+import { HEIGHTS_PER_REQUEST, NOTE_BYTES, fetchShieldedBlocks, shieldedEntries } from "@dusk-network/app-core/shielded";
 import { DUSK, FIRST, L492, L493, L494, L495, NODE, NULLIFIERS, SHIELD, UNSHIELD, blocksNode, leafAt, phoenix, recordedBlocks } from "./fixtures/shielded.js";
 
 /** @param {Uint8Array} bytes */

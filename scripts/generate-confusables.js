@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 /**
- * Unicode's confusables (UTS #39, confusables.txt) as src/confusables.js has
- * them for /names: each character that looks like another, and the characters
- * it looks like. The file is the pinned version's, checked against its hash
+ * Unicode's confusables (UTS #39, confusables.txt) as
+ * packages/primitives/src/confusables.ts has them for name checks: each
+ * character that looks like another, and the characters it looks like. The file is the pinned version's, checked against its hash
  * before anything is written: fetched from unicode.org, or read from a copy.
  *
  *   node scripts/generate-confusables.js [path/to/confusables.txt]
@@ -83,7 +83,7 @@ export const CONFUSABLES_VERSION = ${JSON.stringify(source.version)};
  * Each character that looks like another, and what it looks like, as hex code
  * points: "source target…", the entries joined by ";", ${entries.length} of them.
  */
-export const CONFUSABLES = [
+export const CONFUSABLES: string = [
 ${lines.join("\n")}
 ].join(";");
 `;
@@ -103,9 +103,9 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     console.error(`${from ?? SOURCE.url} isn't Unicode ${SOURCE.version}'s confusables.txt: its SHA-256 differs`);
     process.exitCode = 1;
   } else {
-    const out = new URL("../src/confusables.js", import.meta.url);
+    const out = new URL("../packages/primitives/src/confusables.ts", import.meta.url);
 
     writeFileSync(out, confusablesModule(text));
-    console.log(`src/confusables.js: ${parseConfusables(text).length} entries of Unicode ${SOURCE.version}`);
+    console.log(`packages/primitives/src/confusables.ts: ${parseConfusables(text).length} entries of Unicode ${SOURCE.version}`);
   }
 }

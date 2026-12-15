@@ -1,0 +1,32 @@
+{
+  "name": "@dusk-network/provider-wire",
+  "version": "0.1.0",
+  "description": "What a dApp and a Dusk wallet say to each other: the provider’s methods, and the popup protocol’s messages, parsed strictly.",
+  "license": "MPL-2.0",
+  "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/dusk-network/app-core.git",
+    "directory": "packages/provider-wire"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist/**/*.js",
+    "dist/**/*.d.ts"
+  ],
+  "engines": {
+    "node": ">=20.10"
+  },
+  "scripts": {
+    "build": "tsc -b",
+    "pretest": "npm run build",
+    "test": "node --test test/*.test.js"
+  },
+  "sideEffects": false
+}

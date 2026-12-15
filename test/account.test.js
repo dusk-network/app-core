@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { accountToRawKey, decodeBase58, encodeBase58, identifierKind, isAccount, isAddress, isEvmAddress, rawKeyToAccount } from "../src/account.js";
+import { accountToRawKey, decodeBase58, encodeBase58, identifierKind, isAccount, isAddress, isEvmAddress, rawKeyToAccount } from "@dusk-network/app-core/account";
 import { networks } from "@dusk-network/networks";
 
 /** @param {string} hex */

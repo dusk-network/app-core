@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 
-import { nativeRateEstimate, sozuRateEstimate } from "../src/sozu.js";
+import { nativeRateEstimate, sozuRateEstimate } from "@dusk-network/app-core/sozu";
 
 const LUX = 1_000_000_000n;
 const YEAR = 365.25 * 24 * 60 * 60;

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { BLOCK_GAS, BLOCK_TRANSACTIONS, GAS_PRICE_BUSY, GAS_PRICE_CEILING_TIMES, GAS_PRICE_MINIMUM, defaultGasPrice } from "../src/gas.js";
+import { BLOCK_GAS, BLOCK_TRANSACTIONS, GAS_PRICE_BUSY, GAS_PRICE_CEILING_TIMES, GAS_PRICE_MINIMUM, defaultGasPrice } from "@dusk-network/app-core/gas";
 
 describe("the default gas price", () => {
   it("follows the mempool's median, from the network's minimum up to its ceiling", () => {

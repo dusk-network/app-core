@@ -7,6 +7,7 @@ import { describe, it } from "node:test";
 import { pathToFileURL } from "node:url";
 
 import { networks } from "@dusk-network/networks";
+import ts from "typescript";
 
 import { versionProblem } from "../scripts/check-versions.js";
 import { SOURCE, confusablesModule, parseConfusables } from "../scripts/generate-confusables.js";
@@ -15,10 +16,49 @@ import { countingFetch, readWhole } from "../scripts/measure-reads.js";
 import { releaseNotes } from "../scripts/release-notes.js";
 
 describe("the release scripts", () => {
-  it("want the same version in package.json, jsr.json and the tag", () => {
-    assert.equal(versionProblem({ npm: "0.1.0", jsr: "0.1.0", tag: "v0.1.0" }), null);
-    assert.match(versionProblem({ npm: "0.1.0", jsr: "0.2.0" }) ?? "", /jsr\.json has 0\.2\.0/);
-    assert.match(versionProblem({ npm: "0.1.0", jsr: "0.1.0", tag: "v0.1.1" }) ?? "", /the tag is v0\.1\.1/);
+  it("validate workspace internal dependency ranges, JSR parity, and the release tag", () => {
+    const root = {
+      name: "@dusk-network/app-core",
+      version: "0.22.0",
+      license: "MPL-2.0",
+      exports: { "./amounts": { types: "./dist/amounts.d.ts", default: "./dist/amounts.js" }, "./package.json": "./package.json" },
+      dependencies: { "@dusk-network/primitives": "^0.1.0" },
+      peerDependencies: { "@dusk-network/networks": "^0.6.0", viem: "^2.55.2" },
+    };
+    const packages = [
+      { dir: "packages/primitives", name: "@dusk-network/primitives", version: "0.1.0", license: "MPL-2.0", exports: { ".": "./dist/index.js", "./package.json": "./package.json" } },
+      { dir: "packages/networks", name: "@dusk-network/networks", version: "0.6.0", license: "MPL-2.0", exports: { ".": "./dist/index.js", "./networks/*.json": "./networks/*.json", "./package.json": "./package.json" }, jsonFiles: ["mainnet", "testnet"] },
+    ];
+    const jsr = {
+      root: {
+        name: "@dusk/app-core",
+        version: "0.22.0",
+        license: "MPL-2.0",
+        exports: { "./amounts": "./src/amounts.ts" },
+        workspace: ["./packages/primitives", "./packages/networks"],
+        imports: {
+          "@dusk-network/primitives": "jsr:@dusk/primitives@^0.1.0",
+          "@dusk-network/networks": "jsr:@dusk/networks@^0.6.0",
+          viem: "npm:viem@^2.55.2",
+        },
+      },
+      packages: [
+        { dir: "packages/primitives", name: "@dusk/primitives", version: "0.1.0", license: "MPL-2.0", exports: { ".": "./src/index.ts" } },
+        { dir: "packages/networks", name: "@dusk/networks", version: "0.6.0", license: "MPL-2.0", exports: { ".": "./src/index.ts", "./networks/mainnet.json": "./networks/mainnet.json", "./networks/testnet.json": "./networks/testnet.json" } },
+      ],
+    };
+
+    assert.equal(versionProblem({ jsr, packages, root, tag: "v0.22.0" }), null);
+    assert.match(versionProblem({ jsr, packages, root, tag: "v0.22.1" }) ?? "", /the tag is v0\.22\.1/);
+    assert.match(versionProblem({ packages: [{ name: "@dusk-network/primitives", version: "0.2.0" }, packages[1]], root }) ?? "", /requires @dusk-network\/primitives@\^0\.1\.0, workspace has 0\.2\.0/);
+    assert.match(versionProblem({ jsr: { ...jsr, root: { ...jsr.root, version: "0.21.0" } }, packages, root }) ?? "", /@dusk\/app-core version is 0\.21\.0/);
+    assert.match(versionProblem({ jsr: { ...jsr, packages: [{ ...jsr.packages[0], license: "MIT" }, jsr.packages[1]] }, packages, root }) ?? "", /@dusk\/primitives license is MIT/);
+    assert.match(versionProblem({ jsr: { ...jsr, packages: [jsr.packages[0], { ...jsr.packages[1], exports: { ".": "./src/index.ts" } }] }, packages, root }) ?? "", /@dusk\/networks exports/);
+    assert.match(versionProblem({ jsr: { ...jsr, root: { ...jsr.root, exports: { "./amounts": "./src/text.ts" } } }, packages, root }) ?? "", /@dusk\/app-core export \.\/amounts points to \.\/src\/text\.ts, expected \.\/src\/amounts\.ts/);
+    assert.match(versionProblem({ jsr: { ...jsr, packages: [{ ...jsr.packages[0], exports: undefined }, jsr.packages[1]] }, packages, root }) ?? "", /missing an exports map/);
+    assert.match(versionProblem({ jsr: { ...jsr, root: { ...jsr.root, workspace: ["./packages/primitives"] } }, packages, root }) ?? "", /deno\.json workspace/);
+    assert.match(versionProblem({ jsr: { ...jsr, root: { ...jsr.root, imports: { ...jsr.root.imports, "@dusk-network/networks": "jsr:@dusk/networks@^0.5.0" } } }, packages, root }) ?? "", /deno\.json imports\[@dusk-network\/networks\]/);
+    assert.match(versionProblem({ jsr: { ...jsr, root: { ...jsr.root, imports: { ...jsr.root.imports, viem: "npm:viem@^2.0.0" } } }, packages, root }) ?? "", /deno\.json imports\[viem\]/);
   });
 
   it("take a version's section of the CHANGELOG, and nothing for an empty one", () => {
@@ -152,10 +192,10 @@ describe("the script that makes /names' table of look-alikes", () => {
 
     try {
       const file = join(dir, "confusables.js");
+      const text = confusablesModule(sample);
 
-      writeFileSync(file, confusablesModule(sample));
+      writeFileSync(file, ts.transpileModule(text, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText);
 
-      const text = readFileSync(file, "utf8");
       const made = await import(pathToFileURL(file).href);
 
       assert.match(text, /© 2026 Unicode®, Inc\./);
@@ -169,7 +209,7 @@ describe("the script that makes /names' table of look-alikes", () => {
 
   it("writes nothing from a file that isn't the pinned version's", () => {
     const dir = mkdtempSync(join(tmpdir(), "confusables-"));
-    const before = readFileSync(new URL("../src/confusables.js", import.meta.url), "utf8");
+    const before = readFileSync(new URL("../packages/primitives/src/confusables.ts", import.meta.url), "utf8");
 
     try {
       const file = join(dir, "confusables.txt");
@@ -180,14 +220,14 @@ describe("the script that makes /names' table of look-alikes", () => {
 
       assert.equal(run.status, 1);
       assert.match(run.stderr, /SHA-256 differs/);
-      assert.equal(readFileSync(new URL("../src/confusables.js", import.meta.url), "utf8"), before);
+      assert.equal(readFileSync(new URL("../packages/primitives/src/confusables.ts", import.meta.url), "utf8"), before);
     } finally {
       rmSync(dir, { force: true, recursive: true });
     }
   });
 
   it("made the package's table from the pinned version", () => {
-    const text = readFileSync(new URL("../src/confusables.js", import.meta.url), "utf8");
+    const text = readFileSync(new URL("../packages/primitives/src/confusables.ts", import.meta.url), "utf8");
 
     assert.match(SOURCE.url, /^https:\/\/www\.unicode\.org\/Public\/\d+\.\d+\.\d+\/security\/confusables\.txt$/);
     assert.ok(SOURCE.url.includes(`/${SOURCE.version}/`));

@@ -9,7 +9,7 @@ import { describe, it } from "node:test";
 import { GAME_STATUS } from "@dusk-network/app-core/duskevm";
 import { encodeAbiParameters, toRlp } from "viem";
 
-import { createWithdrawals, syncWithdrawals } from "../src/duskevm-withdrawals.js";
+import { createWithdrawals, syncWithdrawals } from "@dusk-network/app-core/duskevm-withdrawals";
 import { like } from "./fixtures/helpers.js";
 import { BLOCK, HUB, LOG_1008, ROOT, SENT, STORAGE, SUBMITTER, TESTNET, TIP, TX, bytes, fakeChain, hexOf, indexOfProxy, jsonDriver, portalFixture, receiptOf, refused, u256, withdrawalsOn } from "./fixtures/withdrawals.js";
 

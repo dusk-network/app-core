@@ -1,0 +1,107 @@
+{
+  "name": "@dusk-network/protocols",
+  "version": "0.1.0",
+  "description": "Dusk protocol flows on the shared codecs: Sozu, DuskEVM deposits and withdrawals, bridge arrivals, Hyperlane, Dusk Domains, payment links, requests, activity and history.",
+  "license": "MPL-2.0",
+  "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/dusk-network/app-core.git",
+    "directory": "packages/protocols"
+  },
+  "exports": {
+    "./sozu": {
+      "types": "./dist/sozu.d.ts",
+      "default": "./dist/sozu.js"
+    },
+    "./duskevm": {
+      "types": "./dist/duskevm.d.ts",
+      "default": "./dist/duskevm.js"
+    },
+    "./duskevm-withdrawals": {
+      "types": "./dist/duskevm-withdrawals.d.ts",
+      "default": "./dist/duskevm-withdrawals.js"
+    },
+    "./bridge": {
+      "types": "./dist/bridge.d.ts",
+      "default": "./dist/bridge.js"
+    },
+    "./bridge-explorer": {
+      "types": "./dist/bridge-explorer.d.ts",
+      "default": "./dist/bridge-explorer.js"
+    },
+    "./hyperlane": {
+      "types": "./dist/hyperlane.d.ts",
+      "default": "./dist/hyperlane.js"
+    },
+    "./domains": {
+      "types": "./dist/domains.d.ts",
+      "default": "./dist/domains.js"
+    },
+    "./payment-links": {
+      "types": "./dist/payment-links.d.ts",
+      "default": "./dist/payment-links.js"
+    },
+    "./requests": {
+      "types": "./dist/requests.d.ts",
+      "default": "./dist/requests.js"
+    },
+    "./activity": {
+      "types": "./dist/activity.d.ts",
+      "default": "./dist/activity.js"
+    },
+    "./shielded": {
+      "types": "./dist/shielded.d.ts",
+      "default": "./dist/shielded.js"
+    },
+    "./export": {
+      "types": "./dist/export.d.ts",
+      "default": "./dist/export.js"
+    },
+    "./names": {
+      "types": "./dist/names.d.ts",
+      "default": "./dist/names.js"
+    },
+    "./prices": {
+      "types": "./dist/prices.d.ts",
+      "default": "./dist/prices.js"
+    },
+    "./history": {
+      "types": "./dist/history.d.ts",
+      "default": "./dist/history.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist/**/*.js",
+    "dist/**/*.d.ts",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=20.10"
+  },
+  "scripts": {
+    "build": "tsc -b",
+    "pretest": "npm run build",
+    "test": "node --test test/*.test.js"
+  },
+  "dependencies": {
+    "@dusk-network/primitives": "^0.1.0",
+    "@dusk-network/networks": "^0.6.0",
+    "@dusk-network/dusk-node": "^0.1.0",
+    "@dusk-network/archive": "^0.1.0",
+    "@dusk-network/contracts": "^0.1.0"
+  },
+  "peerDependencies": {
+    "viem": "^2.55.2"
+  },
+  "peerDependenciesMeta": {
+    "viem": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "viem": "2.55.2"
+  },
+  "sideEffects": false
+}

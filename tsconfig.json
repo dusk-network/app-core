@@ -1,0 +1,32 @@
+{
+  "files": [],
+  "references": [
+    {
+      "path": "packages/primitives"
+    },
+    {
+      "path": "packages/networks"
+    },
+    {
+      "path": "packages/provider-wire"
+    },
+    {
+      "path": "packages/dusk-node"
+    },
+    {
+      "path": "packages/archive"
+    },
+    {
+      "path": "packages/contracts"
+    },
+    {
+      "path": "packages/connect"
+    },
+    {
+      "path": "packages/protocols"
+    },
+    {
+      "path": "tsconfig.root.json"
+    }
+  ]
+}

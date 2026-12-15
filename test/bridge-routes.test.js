@@ -3,7 +3,7 @@ import { describe, it } from "node:test";
 
 import { networks, routes } from "@dusk-network/networks";
 
-import { TRANSFER_TOPIC, migrationPayoutOf, migrationPayouts, serviceArrivals, serviceTransferOf } from "../src/bridge.js";
+import { TRANSFER_TOPIC, migrationPayoutOf, migrationPayouts, serviceArrivals, serviceTransferOf } from "@dusk-network/app-core/bridge";
 import { DUSK, OTHER as ACCOUNT, PAID_SEPOLIA, PAYOUT, RECIPIENT, SENDER, SEPOLIA, dusk, evmHash, fakeChain, moonlight, tokenTransfer, topicOf, transferTx, untilArrived, withRoutes } from "./fixtures/bridge.js";
 import { fakeArchive, like } from "./fixtures/helpers.js";
 

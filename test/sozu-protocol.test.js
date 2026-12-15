@@ -26,7 +26,7 @@ import {
   sozuStake,
   sozuUnstakeAllowed,
   stDuskFor,
-} from "../src/sozu.js";
+} from "@dusk-network/app-core/sozu";
 
 /** @param {string} hex */
 const bytes = (hex) => Uint8Array.from(hex.match(/../g) ?? [], (b) => parseInt(b, 16));
@@ -271,7 +271,7 @@ describe("reading what an account has with Sozu", () => {
     /** @type {string[]} */
     const calls = [];
     const hubNames = { pool: POOL, "staked-dusk": STDUSK, substrate: SUBSTRATE, ...names };
-    /** @type {import("../src/sozu.js").SozuRead} */
+    /** @type {import("@dusk-network/app-core/sozu").SozuRead} */
     const read = (id, fn, args) => {
       calls.push(`${id.slice(0, 4)} ${fn} ${hex(args)}`);
 

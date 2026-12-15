@@ -3,9 +3,11 @@ import { describe, it } from "node:test";
 
 import { networks } from "@dusk-network/networks";
 
-import { createWithdrawals } from "../src/duskevm-withdrawals.js";
+import { toRlp } from "viem";
+
+import { createWithdrawals } from "@dusk-network/app-core/duskevm-withdrawals";
 import { like } from "./fixtures/helpers.js";
-import { FACTORY, HUB, LOG_1008, NODE, PORTAL, SENT, SUBMITTER, TESTNET, TIP, TX, fakeChain, hexOf, jsonDriver, receiptOf, u256, withdrawalsOn } from "./fixtures/withdrawals.js";
+import { FACTORY, HUB, LOG_1008, NODE, PORTAL, SENT, SUBMITTER, TESTNET, TIP, TX, fakeChain, hexOf, jsonDriver, outputRoot, receiptOf, u256, withdrawalsOn } from "./fixtures/withdrawals.js";
 
 /**
  * The fixture's withdrawal, proved by the account (0x2c…) against game
@@ -105,10 +107,10 @@ describe("the bridge's reads on Dusk, in queries", () => {
     const fetch = async (/** @type {string} */ url, /** @type {any} */ init) => {
       sent.push([url, init.method, init.headers["Content-Type"]]);
 
-      return url.endsWith("/finalizedWithdrawals") ? new Response("Panic: paused", { status: 500 }) : new Response("null");
+      // Every other read answers zeros, in its method's width.
+      return url.endsWith("/finalizedWithdrawals") ? new Response("Panic: paused", { status: 500 }) : new Response(new Uint8Array(url.endsWith("/respectedGameType") ? 4 : 32));
     };
     const withdrawals = createWithdrawals({
-      drivers: { disputeGameFactory: jsonDriver(), optimismPortal: jsonDriver() },
       duskEvm: { request: async () => receiptOf(LOG_1008) },
       fetch: /** @type {any} */ (fetch),
       network: TESTNET,
@@ -133,10 +135,9 @@ describe("the bridge's reads on Dusk, in queries", () => {
         return new Response("", { status: 503 });
       }
 
-      return new Response(url.endsWith("/gameCount") ? JSON.stringify(u256(0)) : url.endsWith("/respectedGameType") ? "8" : JSON.stringify(u256(1)));
+      return new Response(Uint8Array.from(url.endsWith("/gameCount") ? u256(0) : url.endsWith("/respectedGameType") ? [8, 0, 0, 0] : u256(1)));
     };
     const withdrawals = createWithdrawals({
-      drivers: { disputeGameFactory: jsonDriver(), optimismPortal: jsonDriver() },
       fetch: /** @type {any} */ (fetch),
       network: TESTNET,
       nodeUrl: NODE,
@@ -265,14 +266,15 @@ describe("a game's hub and the anchor state registry, read raw", () => {
 
 describe("the withdrawals of a network", () => {
   it("are the network's file's: its Portal, its factory and its registry; none without DuskEVM", () => {
-    assert.throws(() => createWithdrawals({ drivers: { disputeGameFactory: jsonDriver(), optimismPortal: jsonDriver() }, network: networks.mainnet, nodeUrl: NODE }), TypeError);
-    assert.throws(() => createWithdrawals({ drivers: { disputeGameFactory: jsonDriver(), optimismPortal: jsonDriver() }, network: 99, nodeUrl: NODE }), TypeError);
-    assert.throws(() => createWithdrawals({ drivers: { disputeGameFactory: jsonDriver(), optimismPortal: jsonDriver() }, network: 2, nodeUrl: "testnet" }), TypeError);
-    assert.throws(() => createWithdrawals(/** @type {any} */ ({ drivers: { optimismPortal: jsonDriver() }, network: 2, nodeUrl: NODE })), TypeError);
-    assert.equal(createWithdrawals({ drivers: { disputeGameFactory: jsonDriver(), optimismPortal: jsonDriver() }, network: "dusk:2", nodeUrl: NODE }).network, TESTNET);
+    assert.throws(() => createWithdrawals({ network: networks.mainnet, nodeUrl: NODE }), TypeError);
+    assert.throws(() => createWithdrawals({ network: 99, nodeUrl: NODE }), TypeError);
+    assert.throws(() => createWithdrawals({ network: 2, nodeUrl: "testnet" }), TypeError);
+    // No driver is needed to read: only a proof's encoding loads one.
+    assert.equal(createWithdrawals({ network: "dusk:2", nodeUrl: NODE }).network, TESTNET);
+    assert.equal(createWithdrawals({ drivers: { optimismPortal: jsonDriver() }, network: 2, nodeUrl: NODE }).network, TESTNET);
   });
 
-  it("load each driver once, before any read, and again after one failed to load", async () => {
+  it("load the Portal's driver only for a proof, once, and again after it failed to load", async () => {
     let loads = 0;
     let fail = true;
     const portal = () => {
@@ -282,20 +284,42 @@ describe("the withdrawals of a network", () => {
 
       return jsonDriver();
     };
-    const chain = waiting();
-    const withdrawals = createWithdrawals(withdrawalsOn(chain, { drivers: { disputeGameFactory: Promise.resolve(jsonDriver()), optimismPortal: portal } }));
+    const BLOCK = { hash: `0x${"b1".repeat(32)}`, stateRoot: `0x${"b2".repeat(32)}` };
+    const STORAGE = `0x${"b3".repeat(32)}`;
+    // Not proved yet, and game 0 covers it: a proof can be made.
+    const provable = () =>
+      waiting({
+        dgf: {
+          findLatestGames: () => [{ index: u256(0) }],
+          gameAtIndex: () => ({ gameProxy: Array(20).fill(0x9a) }),
+          gameCount: () => u256(1),
+          gameMetadataAtIndex: () => ({ extraData: [], l2SequenceNumber: u256(SENT), rootClaim: Array.from(Buffer.from(outputRoot(BLOCK, STORAGE).slice(2), "hex")) }),
+        },
+        portal: { numProofSubmitters: () => u256(0), provenWithdrawals: () => [Array(20).fill(0), 0] },
+      });
+    const chain = provable();
+    const l2 = { eth_getBlockByNumber: () => BLOCK, eth_getProof: () => ({ storageHash: STORAGE, storageProof: [{ proof: [toRlp(["0x01"])] }] }), eth_getTransactionReceipt: () => receiptOf(LOG_1008) };
+    const duskEvm = { request: async (/** @type {{ method: keyof typeof l2 }} */ { method }) => l2[method]() };
+    const withdrawals = createWithdrawals(withdrawalsOn(chain, { drivers: { optimismPortal: portal }, duskEvm }));
 
-    await assert.rejects(withdrawals.status(TX, { submitter: SUBMITTER }), /The driver isn't there/);
-    assert.deepEqual(chain.calls, []);
+    // Statuses, claims and timing never load it.
+    like(await withdrawals.status(TX, { submitter: SUBMITTER }), { stage: "ready_to_prove" });
+    await withdrawals.claims([TX], { submitter: SUBMITTER });
+    await withdrawals.timing();
+    assert.equal(loads, 0);
 
+    await assert.rejects(withdrawals.prepareProof(TX, { submitter: SUBMITTER }), /The driver isn't there/);
+    assert.equal(loads, 1);
+
+    // Loaded again, and its call read back: this one's JSON is no proof.
     fail = false;
-    await withdrawals.status(TX, { submitter: SUBMITTER });
-    await withdrawals.status(TX, { submitter: SUBMITTER });
+    await assert.rejects(withdrawals.prepareProof(TX, { submitter: SUBMITTER }), { code: "bad-call" });
+    await assert.rejects(withdrawals.prepareProof(TX, { submitter: SUBMITTER }), { code: "bad-call" });
     assert.equal(loads, 2);
-    await assert.rejects(
-      createWithdrawals(withdrawalsOn(waiting(), { drivers: { disputeGameFactory: jsonDriver(), optimismPortal: /** @type {any} */ ({}) } })).status(TX),
-      TypeError
-    );
+
+    // One that encodes nothing, or none at all and nowhere to load it from.
+    await assert.rejects(createWithdrawals(withdrawalsOn(provable(), { drivers: { optimismPortal: /** @type {any} */ ({}) }, duskEvm })).prepareProof(TX, { submitter: SUBMITTER }), TypeError);
+    await assert.rejects(createWithdrawals(withdrawalsOn(provable(), { drivers: undefined, duskEvm })).prepareProof(TX, { submitter: SUBMITTER }), /The Portal's data driver is needed to prove/);
   });
 
   it("read Dusk's latest block from the node's GraphQL when the app passes none", async () => {

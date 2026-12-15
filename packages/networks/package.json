@@ -1,0 +1,48 @@
+{
+  "name": "@dusk-network/networks",
+  "version": "0.6.0",
+  "description": "Dusk's networks for the Dusk apps, as frozen data: endpoints, contracts, routes, labels and the recipient blocklist.",
+  "license": "MPL-2.0",
+  "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/dusk-network/app-core.git",
+    "directory": "packages/networks"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./networks/*.json": {
+      "types": "./network-file.d.ts",
+      "default": "./networks/*.json"
+    },
+    "./schema.json": "./schema.json",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist/**/*.js",
+    "dist/**/*.d.ts",
+    "networks/",
+    "hyperlane/",
+    "network-file.d.ts",
+    "schema.json",
+    "CHANGELOG.md"
+  ],
+  "engines": {
+    "node": ">=20.10"
+  },
+  "scripts": {
+    "build": "tsc -b",
+    "pretest": "npm run build",
+    "test": "node --test test/*.test.js",
+    "validate": "node scripts/validate.mjs",
+    "gen:duskevm": "node scripts/gen-duskevm.mjs",
+    "check:chain": "node scripts/check-chain.mjs"
+  },
+  "dependencies": {
+    "@dusk-network/primitives": "^0.1.0"
+  },
+  "sideEffects": false
+}

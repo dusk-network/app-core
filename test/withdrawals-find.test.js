@@ -11,7 +11,7 @@ import {
   syncWithdrawals,
   withdrawalCall,
   withdrawalsByNonce,
-} from "../src/duskevm-withdrawals.js";
+} from "@dusk-network/app-core/duskevm-withdrawals";
 import { PAID, TESTNET, USER2, paysAccount } from "./fixtures/withdrawals.js";
 
 const EVM = "0x3e5b8223e638cb414bef8cf95393460ca1c3a11d";

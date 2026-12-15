@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { DEPOSIT_GAS, SOZU_GAS, TRANSFER_GAS, WITHDRAWAL_GAS, WITHDRAWAL_RELAY_GAS, withdrawalGasLimit } from "../src/gas.js";
-import { SOZU_GAS as SOZU_GAS_OF_SOZU } from "../src/sozu.js";
+import { DEPOSIT_GAS, SOZU_GAS, TRANSFER_GAS, WITHDRAWAL_GAS, WITHDRAWAL_RELAY_GAS, withdrawalGasLimit } from "@dusk-network/app-core/gas";
+import { SOZU_GAS as SOZU_GAS_OF_SOZU } from "@dusk-network/app-core/sozu";
 
 describe("gas", () => {
   it("gives the apps' limits and floors: the web wallet's, the extension's and the bridge's", () => {

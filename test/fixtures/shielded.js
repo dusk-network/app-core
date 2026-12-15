@@ -3,8 +3,8 @@
 // the node does, an archive node answering the blocks query from the
 // recording, and stores that keep what the wallets keep, in memory.
 
-import { createArchive } from "../../src/history.js";
-import { LEAF_BYTES, LEAF_HEIGHT_OFFSET, LEAF_POS_OFFSET, leafInfo } from "../../src/shielded.js";
+import { createArchive } from "@dusk-network/app-core/history";
+import { LEAF_BYTES, LEAF_HEIGHT_OFFSET, LEAF_POS_OFFSET, leafInfo } from "@dusk-network/app-core/shielded";
 import { readFixture } from "./helpers.js";
 
 export const phoenix = readFixture("phoenix-testnet.json");
@@ -132,7 +132,7 @@ export function noteTree(leaves) {
     reads: [],
     sizes: 0,
   };
-  /** @type {import("../../src/shielded.js").NoteTree} */
+  /** @type {import("@dusk-network/app-core/shielded").NoteTree} */
   const tree = {
     size: async () => {
       node.sizes += 1;
@@ -227,7 +227,7 @@ export function memoryStores() {
 
   return {
     kept,
-    /** @type {import("../../src/shielded.js").ShieldedStore} */
+    /** @type {import("@dusk-network/app-core/shielded").ShieldedStore} */
     store: {
       get: async () => structuredClone(kept.record),
       put: async (record) => {
@@ -235,7 +235,7 @@ export function memoryStores() {
         kept.record = structuredClone(record);
       },
     },
-    /** @type {import("../../src/shielded.js").TreeHeightsStore} */
+    /** @type {import("@dusk-network/app-core/shielded").TreeHeightsStore} */
     treeHeights: {
       get: async () => structuredClone(kept.heights),
       put: async (heights) => {

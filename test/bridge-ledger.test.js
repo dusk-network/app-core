@@ -4,10 +4,10 @@ import { describe, it } from "node:test";
 import { networks, routes } from "@dusk-network/networks";
 import { duskEvmContracts } from "@dusk-network/app-core/duskevm";
 
-import { activityRows } from "../src/activity.js";
-import { formatAmount } from "../src/amounts.js";
-import { APPROVAL_TOPIC, migrationApprovals, migrationFacts, migrationsOf, serviceArrivals, transferLedger } from "../src/bridge.js";
-import { createArchive } from "../src/history.js";
+import { activityRows } from "@dusk-network/app-core/activity";
+import { formatAmount } from "@dusk-network/app-core/amounts";
+import { APPROVAL_TOPIC, migrationApprovals, migrationFacts, migrationsOf, serviceArrivals, transferLedger } from "@dusk-network/app-core/bridge";
+import { createArchive } from "@dusk-network/app-core/history";
 import { entryFrom, entryOf, hash } from "./fixtures/activity.js";
 import { fakeChain, hex, tokenTransfer, transferTx } from "./fixtures/bridge.js";
 import { fakeArchive, like, readFixture } from "./fixtures/helpers.js";
@@ -25,7 +25,7 @@ const serviceRow = () => {
   return activityRows({ account: mainnet.sender, network: 1, public: [entryFrom(mainnet.sender, raw, mainnet.details[raw.origin], {}, { network: 1 })] })[0];
 };
 
-/** @param {import("../src/bridge.js").TransferLedger | null} ledger */
+/** @param {import("@dusk-network/app-core/bridge").TransferLedger | null} ledger */
 const shown = (ledger) => ledger?.lines.map((line) => [line.key, line.text, line.exact, line.coin, line.expected]);
 
 describe("a transfer's ledger", () => {

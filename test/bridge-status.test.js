@@ -3,7 +3,7 @@ import { describe, it } from "node:test";
 
 import { networks, routes } from "@dusk-network/networks";
 
-import { STATUS_MAX_AGE_MS, bridgeStatus } from "../src/bridge.js";
+import { STATUS_MAX_AGE_MS, bridgeStatus } from "@dusk-network/app-core/bridge";
 import { SEPOLIA, fakeChain, hex } from "./fixtures/bridge.js";
 import { fakeArchive, readFixture } from "./fixtures/helpers.js";
 

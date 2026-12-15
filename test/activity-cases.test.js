@@ -5,12 +5,12 @@ import { describe, it } from "node:test";
 
 import { networks, routes } from "@dusk-network/networks";
 
-import { PENDING_MS, activityRows } from "../src/activity.js";
-import { STAKE_CONTRACT, TRANSFER_CONTRACT } from "../src/history.js";
+import { PENDING_MS, activityRows } from "@dusk-network/app-core/activity";
+import { STAKE_CONTRACT, TRANSFER_CONTRACT } from "@dusk-network/app-core/history";
 import { A, B, BRIDGE, C, DUSK, EVM, POOL, PORTAL, STORE, entryOf, hash, nameHook, recorded } from "./fixtures/activity.js";
 import { like } from "./fixtures/helpers.js";
 
-/** @typedef {import("../src/activity.js").ActivityInput} ActivityInput */
+/** @typedef {import("@dusk-network/app-core/activity").ActivityInput} ActivityInput */
 
 const NOW = Date.UTC(2026, 9, 30, 12);
 /** @param {ActivityInput} input */
