@@ -41,7 +41,9 @@ function install(t) {
     return write(out, new TextEncoder().encode(state.text));
   };
   const call = (name, length, ptr, len, out, size) => {
-    assert.equal(new TextDecoder().decode(new Uint8Array(memory.buffer, name, length)), "méthod");
+    const method = new TextDecoder().decode(new Uint8Array(memory.buffer, name, length));
+    if (method === "proveWithdrawalTransaction") return write(out, state.proof);
+    assert.equal(method, "méthod");
     assert.deepEqual([...new Uint8Array(memory.buffer, ptr, len)], [49]);
     return output(out, size);
   };
@@ -75,6 +77,21 @@ it("retains bare u64 and signed integers in every JSON decoder across memory gro
   assert.equal(c.encodeDriverJson([1n, 18446744073709551615n]), "[1,18446744073709551615]");
   assert.equal(c.driverJson([1n]), '["1"]');
   assert.throws(() => c.encodeDriverJson(2 ** 53));
+});
+
+it("refuses a pinned encoder that changes a proof node, index, root word or party", async (t) => {
+  const state = install(t);
+  const bytes = new Uint8Array(8);
+  const driver = await c.loadWasmDataDriver(bytes, { sha256: sha256(bytes) });
+  const expected = c.decodeProveWithdrawalTransaction(payload);
+  state.proof = payload;
+  assert.deepEqual(c.encodeProveWithdrawalTransactionWithDriver(driver, expected), payload);
+  for (const at of [0, 3, 28, 60, 92, 124, 156, 188, 220, 252, 292, 312]) {
+    state.proof = payload.slice();
+    state.proof[at] ^= 1;
+    assert.throws(() => c.encodeProveWithdrawalTransactionWithDriver(driver, expected), /readback mismatch/);
+  }
+  assert.equal(state.active.size, 0);
 });
 
 it("caps buffer retries, checks the length prefix, propagates refusal text and frees on every exit", async (t) => {
@@ -128,6 +145,12 @@ const factory = driverPath("dispute_game_factory_dd_opt");
 
 it("replays recorded claims and proves byte-for-byte with the pinned Portal", { skip: !existsSync(portal) }, async () => {
   const d = await driver(portal, "9220bf0e96f8d1d20ae8c56459c75d402045bb0fa63851b9413c7db57749b360");
+  for (const n of [0, 1, 2, 3, 4, 5, 7, 8, 31, 32, 33, 644]) {
+    const { withdrawal } = c.decodeProveWithdrawalTransaction(payload);
+    const bytes = c.encodeFinalizeWithdrawalTransaction({ ...withdrawal, data: new Uint8Array(n).fill(0xab) });
+    const input = d.decodeInputFn("finalizeWithdrawalTransaction", bytes);
+    assert.deepEqual(d.encodeInputFn("finalizeWithdrawalTransaction", c.encodeDriverJson(input)), bytes);
+  }
   assert.equal(d.decodeOutputFn("provenWithdrawals", fromHex(g["op.provenWithdrawals.out"]))[1], "9007199254740993");
   assert.throws(() => d.encodeInputFn("no_fn", "null"), /unknown fn/);
   const prove = (bytes) => c.encodeProveWithdrawalTransactionWithDriver(d, c.decodeProveWithdrawalTransaction(bytes));
@@ -172,7 +195,7 @@ it("checks all 175 successful OP reads and keeps a refused checkWithdrawal separ
   assert.equal(successful, 175);
 });
 
-it("matches every game field in recorded factory pages against the Rust decoder", { skip: !existsSync(factory) }, async () => {
+it("checks game array fields and rejects overlapping inner slices", { skip: !existsSync(factory) }, async () => {
   const d = await driver(factory, "dd07f5a584779940bf116fb2ea32f455f8afbe3399c8e1f125f99f98d499afca");
   for (const [key, { body }] of Object.entries(reads.node)) {
     if (!key.includes("/findLatestGames/")) continue;
@@ -201,3 +224,21 @@ for (const [name, pin] of [
     assert.deepEqual(d.encodeInputFn("balance_of", JSON.stringify(arg)), sozu ? c.encodeSozuAccount(g.account) : c.encodeHyperlaneAccount(g.account));
   });
 }
+
+const stake = driverPath("stake_data_driver", "wallet");
+it("matches native stake options, distinct owners and exact rewards against the Rust driver", { skip: !existsSync(stake) }, async () => {
+  const d = await driver(stake, "cd3c7c89c1c4a828538c35ce50c9f5ab41d6ff2f2be5cdf9bd18c4da62d57a03");
+  for (const owner of ["account", "contract"]) {
+    const bytes = fromHex(g["stake.get_stake_keys." + owner]);
+    assert.deepEqual(c.decodeStakeKeys(bytes), d.decodeOutputFn("get_stake_keys", bytes));
+  }
+  const bytes = fromHex(g["stake.get_stake.out"]);
+  assert.deepEqual(JSON.parse(c.driverJson(c.decodeStakeInfo(bytes))), d.decodeOutputFn("get_stake", bytes));
+  const reward = fromHex(g["stake.reward.event"]);
+  const reasons = ["GeneratorFixed", "GeneratorExtra", "Voter", "Other"];
+  for (const [index, reason] of reasons.entries()) {
+    reward[208] = index;
+    const [item] = c.decodeNativeRewardEvent(reward);
+    assert.deepEqual(d.decodeEvent("reward", reward), [{ account: item.account, reason, value: String(item.value) }]);
+  }
+});
