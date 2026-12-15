@@ -18,6 +18,10 @@
       "types": "./dist/duskevm.d.ts",
       "default": "./dist/duskevm.js"
     },
+    "./duskevm-withdrawals": {
+      "types": "./dist/duskevm-withdrawals.d.ts",
+      "default": "./dist/duskevm-withdrawals.js"
+    },
     "./bridge": {
       "types": "./dist/bridge.d.ts",
       "default": "./dist/bridge.js"
