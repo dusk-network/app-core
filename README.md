@@ -4,17 +4,15 @@ Dusk’s headless JavaScript SDK provides account validation, chain codecs, paym
 
 ## Install
 
-Install the SDK and its required [network manifests](https://github.com/dusk-network/networks) together. The npm peer range is `>=0.4.0 <0.6.0`.
+Install the SDK and its required [network manifests](https://github.com/dusk-network/networks) together. The npm peer range is `^0.6.0`.
 
 ```sh
-npm install @dusk-network/app-core@^0.21 "@dusk-network/networks@>=0.4.0 <0.6.0"
+npm install @dusk-network/app-core@^0.21 @dusk-network/networks@^0.6.0
 ```
 
 Only `/duskevm-withdrawals` needs the optional peer [viem](https://viem.sh). Install it with `npm install viem@^2.55.2` for that entry point. Only a withdrawal's proof uses a data driver, the Portal's: the app's, or the one the network file pins, fetched from `driversUrl`. The package ships no WASM.
 
-Each entry point re-exports `@dusk-network/primitives` or `@dusk-network/protocols`, built from TypeScript into `dist/`.
-
-On JSR, use `npx jsr add @dusk/app-core` or `deno add jsr:@dusk/app-core`. The subpaths match npm, for example `@dusk/app-core/history`. JSR’s import map takes `@dusk-network/primitives` and `@dusk-network/protocols` from npm.
+Each entry point re-exports `@dusk-network/primitives` or `@dusk-network/protocols`, built from TypeScript into `dist/`. Applications that prefer direct layered imports can install the workspace packages directly (`@dusk-network/primitives`, `@dusk-network/networks`, `@dusk-network/provider-wire`, `@dusk-network/dusk-node`, `@dusk-network/archive`, `@dusk-network/contracts`, `@dusk-network/protocols`, `@dusk-network/connect`).
 
 ## Migrating to 0.21
 

@@ -368,7 +368,7 @@ function walletForm(raw: string, walletUrl: string | undefined): Read | undefine
   let url: URL;
 
   try {
-    url = new URL(raw);
+    url = new URL(raw.replace(/^[\u0000-\u001F\u007F-\u009F]+|[\u0000-\u001F\u007F-\u009F]+$/g, ""));
   } catch {
     return undefined;
   }
