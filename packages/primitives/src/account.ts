@@ -142,6 +142,6 @@ export function accountToRawKey(account: string): Uint8Array<ArrayBuffer> | null
 export function rawKeyToAccount(raw: Uint8Array): MoonlightKey | null {
   const key = fromRaw(raw);
 
-  // `fromRaw` checked the key, so its account needs no second check.
-  return key ? (encodeBase58(compress(key)) as MoonlightKey) : null;
+  // `fromRaw` checked the key; the check of its account is the one that makes it a MoonlightKey.
+  return key ? parseMoonlightKey(encodeBase58(compress(key))) : null;
 }
