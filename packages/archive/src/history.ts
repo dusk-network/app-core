@@ -140,7 +140,7 @@ export type History = Readonly<{
   }>;
 }>;
 
-type Chain = { genesis: string; kept: boolean };
+type Chain = { genesis: string; initialGenesis: string; kept: boolean };
 
 const isEntry = (entry: KeptEntry | ReadEntry): boolean => typeof entry === "object" && entry !== null;
 
@@ -174,8 +174,13 @@ export function createHistory({ account, archive, callFacts, network = null, now
   }
 
   /** Whether the kept history is no longer the one a run writes: another run started it over on another chain since, or it was cleared under it. */
-  const staleFor = (kept: HistoryState | null | undefined, chain: Chain): boolean =>
-    kept === null || kept === undefined ? chain.kept : Boolean(chain.genesis && kept.genesis && kept.genesis !== chain.genesis);
+  const staleFor = (kept: HistoryState | null | undefined, chain: Chain): boolean => {
+    if (kept === null || kept === undefined) return chain.kept;
+
+    const expected = chain.genesis || chain.initialGenesis;
+
+    return Boolean(expected && kept.genesis && kept.genesis !== expected);
+  };
 
   /** Checks inside the store's transaction. Some stores swallow a callback's exception or replace it with an abort: the stale history surfaces either way. */
   async function guardedWrite<T>(chain: Chain, write: (check: StoreCheck) => T | Promise<T>): Promise<T> {
@@ -314,9 +319,10 @@ export function createHistory({ account, archive, callFacts, network = null, now
     let added = 0;
     // A details request that failed: the run reads no more details, and goes on.
     let detailsError: Error | null = null;
+    const initialGenesis = state?.genesis || "";
     // The chain this run reads, once its head names it, and whether it has
     // seen the history kept: one cleared since isn't this run's to write.
-    const chain: Chain = { genesis: "", kept: state !== null };
+    const chain: Chain = { genesis: "", initialGenesis, kept: state !== null };
     const report = (): void => {
       if (state) onStep?.(state);
     };
@@ -382,20 +388,28 @@ export function createHistory({ account, archive, callFacts, network = null, now
       if (restart) throw new Error("The store still keeps another chain's history");
 
       let started = false;
+      let superseded = false;
 
       try {
         // Only while it is still another chain's, checked in the clear's own
         // transaction by a store that can: another run may have started it
-        // over on this chain since this one read it, and kept what it read.
+        // over on this chain since this one read it, and kept what it read,
+        // or moved it to a third chain C that must not be erased.
         await store.clear((kept) => {
           if (kept === null || kept === undefined || kept.genesis === genesis) {
             started = true;
             throw new StaleHistoryError();
           }
+          if (kept.genesis && initialGenesis && kept.genesis !== initialGenesis) {
+            superseded = true;
+            throw new StaleHistoryError();
+          }
         });
       } catch (error) {
+        if (superseded) throw new StaleHistoryError();
         if (!started) throw error;
       }
+      if (superseded) throw new StaleHistoryError();
 
       return run(maxRequests, maxDetailRequests, onStep, { budget, head });
     }
@@ -485,7 +499,8 @@ export function createHistory({ account, archive, callFacts, network = null, now
 
       // The history as it is now: its details are kept while it stays so.
       const kept = (await store.getState()) ?? null;
-      const chain = { genesis: String(kept?.genesis ?? ""), kept: kept !== null };
+      const genesis = String(kept?.genesis ?? "");
+      const chain = { genesis, initialGenesis: genesis, kept: kept !== null };
 
       await fillDetails({ chain, entries: due, maxRequests: Math.ceil(due.length / DETAILS_BATCH), onStep });
     },

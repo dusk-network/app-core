@@ -27,12 +27,22 @@ describe("whole numbers as they're given", () => {
   });
 
   it("are a count from any field, 0 where there's none", () => {
-    assert.deepEqual(["18446744073709551615", 3, 4n, -1, "x", 1.5, null, undefined, {}].map(positiveBigInt), [U64_MAX, 3n, 4n, 0n, 0n, 0n, 0n, 0n, 0n]);
+    assert.deepEqual(
+      ["18446744073709551615", 3, 4n, -1, "x", 1.5, 9_007_199_254_740_993, "0x10", "0b10", null, undefined, {}].map(positiveBigInt),
+      [U64_MAX, 3n, 4n, 0n, 0n, 0n, 0n, 0n, 0n, 0n, 0n, 0n]
+    );
     assert.deepEqual([1, 0, -1, Number.NaN, Infinity, "1", null].map(msOf), [1, null, null, null, null, null, null]);
   });
 
   it("and errors are words, whatever was thrown", () => {
-    assert.deepEqual([new Error("x"), { message: "y" }, "z", null, undefined, 4].map(messageOf), ["x", "y", "z", "", "", "4"]);
+    const nullProto = Object.create(null);
+    const hostile = {
+      toString() {
+        throw new Error("no");
+      },
+    };
+
+    assert.deepEqual([new Error("x"), { message: "y" }, "z", null, undefined, 4, nullProto, hostile].map(messageOf), ["x", "y", "z", "", "", "4", "{}", "{}"]);
     assert.deepEqual([null, undefined, "OutOfGas", { Panic: "x" }].map(errorText), ["", "", "OutOfGas", '{"Panic":"x"}']);
   });
 });
@@ -66,6 +76,8 @@ describe("bytes in hex", () => {
     assert.equal(archivedVec(bytes, 8, 1), null);
     assert.equal(archivedVec(bytes, 9, 8), null);
     assert.equal(archivedVec(bytes, -1, 8), null);
+    assert.equal(archivedVec(bytes, 8, bytes.length + 1), null);
+    assert.equal(archivedVec(bytes, 8, 8, -1), null);
     // A length that overflows 32 bits times its item still ends past the archive.
     assert.equal(archivedVec(Uint8Array.from([0, 0, 0, 0, 255, 255, 255, 255]), 0, 8, 8), null);
   });

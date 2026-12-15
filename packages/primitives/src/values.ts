@@ -32,15 +32,15 @@ export function wholeOf(value: unknown, what: string): bigint {
 
 /** A positive count or pool balance, with zero for missing or invalid values. */
 export function positiveBigInt(value: unknown): bigint {
-  if (typeof value !== "bigint" && typeof value !== "number" && typeof value !== "string") return 0n;
-
-  try {
+  if (typeof value === "bigint") return value > 0n ? value : 0n;
+  if (typeof value === "number") return Number.isSafeInteger(value) && value > 0 ? BigInt(value) : 0n;
+  if (typeof value === "string" && /^\s*\d+\s*$/.test(value)) {
     const n = BigInt(value);
 
     return n > 0n ? n : 0n;
-  } catch {
-    return 0n;
   }
+
+  return 0n;
 }
 
 /** A transaction's error as the archive gives it, as text; "" for none. */
@@ -48,9 +48,20 @@ export const errorText = (err: unknown): string => (err == null ? "" : typeof er
 
 /** What a thrown value says, whatever was thrown. */
 export function messageOf(error: unknown): string {
-  const message = error !== null && typeof error === "object" && "message" in error ? error.message : undefined;
+  const value = error !== null && typeof error === "object" && "message" in error ? error.message : error;
 
-  return String(message ?? error ?? "");
+  if (value === null || value === undefined) return "";
+  if (typeof value === "string") return value;
+
+  try {
+    return String(value);
+  } catch {
+    try {
+      return JSON.stringify(value) ?? "";
+    } catch {
+      return "";
+    }
+  }
 }
 
 /** A time in milliseconds, or null for what isn't one. */

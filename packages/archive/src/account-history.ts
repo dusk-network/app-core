@@ -196,8 +196,10 @@ export function createAccountHistory<T>(api: AccountHistoryReader<T>, address: s
 
     while (at.pending.length < size && at.cursor >= 0) await step();
 
-    const entries = at.pending.splice(0, size);
+    const entries = at.pending.slice(0, size);
     const transactions = entries.length ? await api.getTransactionsById(entries.map((entry) => entry.origin)) : [];
+
+    at.pending.splice(0, entries.length);
 
     return { done: at.cursor < 0 && !at.pending.length && !at.below.length, transactions };
   }

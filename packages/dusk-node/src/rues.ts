@@ -71,9 +71,14 @@ function pathOf(location: string | null): string {
   }
 }
 
-function payloadOf(bytes: Uint8Array, headers: Headers): unknown {
-  // "{" and "[", as Rusk doesn't say an event is JSON.
-  if (!/json/i.test(headers.get("content-type") ?? "") && bytes[0] !== 0x7b && bytes[0] !== 0x5b) return bytes;
+function payloadOf(bytes: Uint8Array, headers: Headers, location: string): unknown {
+  const explicitJson = /json/i.test(headers.get("content-type") ?? "");
+
+  // Contract events carry opaque rkyv bytes; never sniff `{`/`[` bytes as JSON unless content-type explicitly says JSON.
+  if (location.startsWith("/on/contracts:") && !explicitJson) return bytes;
+
+  // "{" and "[", as Rusk doesn't always set content-type on non-contract JSON events.
+  if (!explicitJson && bytes[0] !== 0x7b && bytes[0] !== 0x5b) return bytes;
 
   try {
     return parseJsonExact(decoder.decode(bytes), { strictKeys: true });
@@ -101,8 +106,9 @@ export function parseRuesFrame(frame: ArrayBuffer): RuesEvent {
   }
 
   const headers = headersOf(given);
+  const location = pathOf(headers.get("content-location"));
 
-  return Object.freeze({ headers, location: pathOf(headers.get("content-location")), payload: payloadOf(new Uint8Array(frame, 4 + length), headers) });
+  return Object.freeze({ headers, location, payload: payloadOf(new Uint8Array(frame, 4 + length), headers, location) });
 }
 
 function failureOf(error: unknown): string {

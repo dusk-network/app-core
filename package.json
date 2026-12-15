@@ -121,7 +121,7 @@
     "smoke:withdrawals": "node scripts/smoke-withdrawals.js"
   },
   "peerDependencies": {
-    "@dusk-network/networks": ">=0.4.0 <0.6.0",
+    "@dusk-network/networks": ">=0.4.0 <0.7.0",
     "viem": "^2.55.2"
   },
   "peerDependenciesMeta": {

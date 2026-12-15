@@ -125,7 +125,7 @@ export function compileDeployment(ref: DeploymentRef, overrides: DeploymentOverr
   const network = Object.values(networks).find((each) => each.name === ref) ?? networkFor(ref);
 
   if (!network) throw invalid(`Not one of the networks: ${String(ref)}`);
-  if (overrides === null || typeof overrides !== "object") throw invalid("The overrides aren't an object");
+  if (overrides === null || typeof overrides !== "object" || Array.isArray(overrides)) throw invalid("The overrides aren't an object");
 
   const { apps, contracts, routes, urls } = network;
   const record = HYPERLANE[network.name] ?? null;
@@ -254,6 +254,12 @@ export function compileDeployment(ref: DeploymentRef, overrides: DeploymentOverr
 
   label(multicall, contracts.multicall);
 
+  const compiledHyperlaneTokens = tokens.map((token) => ({
+    ...token,
+    routes: { in: hyperlaneRoute(token.routes.in), out: hyperlaneRoute(token.routes.out) },
+  }));
+  const activeHyperlaneSymbols = new Set(tokensRun().map((token) => token.symbol.toLowerCase()));
+
   const deployment: Deployment = {
     ...network,
     apps: {
@@ -266,7 +272,7 @@ export function compileDeployment(ref: DeploymentRef, overrides: DeploymentOverr
     hyperlane: record && {
       ...record,
       evmContracts: [record.evm.mailbox, ...tokens.map((token) => token.evmToken)],
-      tokens: tokensRun().map((token) => ({ ...token, routes: { in: hyperlaneRoute(token.routes.in), out: hyperlaneRoute(token.routes.out) } })),
+      tokens: compiledHyperlaneTokens.filter((token) => activeHyperlaneSymbols.has(token.symbol.toLowerCase())),
     },
     routes: {
       ...routes,

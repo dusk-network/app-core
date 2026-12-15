@@ -14,7 +14,7 @@ export type ParseJsonOptions = {
    */
   numbersAsText?: boolean;
   /**
-   * Throws for a key that two of the outermost object's fields share, as one
+   * Throws for a key that two fields of the same object share, as one
    * reader takes the first and another the last, and for `__proto__`,
    * `constructor` or `prototype` anywhere.
    */
@@ -47,10 +47,9 @@ export function parseJsonExact(text: string, { numbersAsText = false, strictKeys
 
     return colon.test(json);
   };
-  const outermost = new Set<unknown>();
+  const frames: Array<Set<unknown> | null> = [];
   let exact = "";
   let copied = 0;
-  let depth = 0;
   let quote = -1;
 
   for (let match = tokens.exec(json); match; match = tokens.exec(json)) {
@@ -66,19 +65,24 @@ export function parseJsonExact(text: string, { numbersAsText = false, strictKeys
         const key: unknown = JSON.parse(json.slice(quote, tokens.lastIndex));
 
         if (PROTOTYPE_KEYS.has(key)) throw new SyntaxError(`A key of this JSON is ${String(key)}`);
-        if (depth === 1) {
-          if (outermost.has(key)) throw new SyntaxError("This JSON has a key twice");
-          outermost.add(key);
+
+        const frame = frames.at(-1);
+
+        if (frame) {
+          if (frame.has(key)) throw new SyntaxError("This JSON has a key twice");
+          frame.add(key);
         }
       }
 
       quote = -1;
     } else if (quote >= 0 || token.startsWith("\\")) {
       continue;
-    } else if (token === "{" || token === "[") {
-      depth++;
+    } else if (token === "{") {
+      frames.push(new Set());
+    } else if (token === "[") {
+      frames.push(null);
     } else if (token === "}" || token === "]") {
-      depth--;
+      frames.pop();
     } else if (numbersAsText || (INTEGER.test(token) && !Number.isSafeInteger(Number(token)))) {
       // A number isn't a key, and quoting it must not make it one.
       if (isKey()) throw new SyntaxError("A key of this JSON isn't quoted");

@@ -61,6 +61,9 @@ describe("amounts of an asset", () => {
     for (const text of ["", ".", "1.", ".5", "-1", "+1", "1e9", "1,5", "1 000", " 1", "0x10", "1.0000001", "NaN", "Infinity", "١"]) {
       assert.equal(parseAmount(EURD, text), null, JSON.stringify(text));
     }
+    for (const nonString of [10000000.000000001, 1, ["1"], null, undefined, {}]) {
+      assert.equal(parseAmount(DUSK_ASSET, /** @type {any} */ (nonString)), null, String(nonString));
+    }
   });
 });
 

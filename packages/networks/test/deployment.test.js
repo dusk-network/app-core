@@ -237,6 +237,11 @@ describe("compileDeployment", () => {
     }
 
     assert.deepEqual(problems(2, null), ["The overrides aren't an object"]);
+    assert.deepEqual(problems(2, []), ["The overrides aren't an object"]);
+    assert.deepEqual(
+      problems(2, { hyperlane: { tokens: ["DUSK"] }, routes: { "sepolia-to-dusk-eurd": { running: "yes", typicalSeconds: -5 } } }).sort(),
+      ["routes.sepolia-to-dusk-eurd.running isn't true or false", "routes.sepolia-to-dusk-eurd.typicalSeconds isn't a number of seconds"]
+    );
   });
 
   it("has no DuskEVM or Hyperlane to override where the network has none", () => {

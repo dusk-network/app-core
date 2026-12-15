@@ -50,6 +50,11 @@ describe("parseRuesFrame", () => {
 
     assert.deepEqual(parseRuesFrame(frameOf({}, Uint8Array.of(0, 255, 7))).payload, Uint8Array.of(0, 255, 7));
     assert.deepEqual(parseRuesFrame(frameOf({}, Uint8Array.of(0x7b, 255, 7))).payload, Uint8Array.of(0x7b, 255, 7), "that starts like JSON");
+    assert.deepEqual(
+      parseRuesFrame(frameOf({ "Content-Location": `/on/contracts:${"ab".repeat(32)}/deposit` }, Uint8Array.of(0x7b, 0x7d))).payload,
+      Uint8Array.of(0x7b, 0x7d),
+      "contract event bytes stay raw Uint8Array even when they resemble JSON"
+    );
     assert.deepEqual(parseRuesFrame(frameOf({}, "")).payload, new Uint8Array());
     assert.equal(parseRuesFrame(frameOf({ "Content-Type": "application/json" }, "9007199254740993")).payload, "9007199254740993");
     for (const text of ['{"success":true,"nested":[{"__proto__":{}}]}', '{"err":null,"err":"Out of gas"}']) assert.deepEqual(parseRuesFrame(frameOf({}, text)).payload, bytes(text), text);

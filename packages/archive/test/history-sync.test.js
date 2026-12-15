@@ -988,3 +988,96 @@ describe("entries read twice in one answer", () => {
     like(store.rows()[0], { direction: "self", value: String(DUSK) });
   });
 });
+
+describe("archive fault and multi-chain concurrency guards", () => {
+  it("refuses malformed history pages without committing coverage over missed transactions", async () => {
+    const db = memoryDatabase();
+    const store = db.storeFor(`testnet::${A}`);
+    const transfer = entriesOf(A, "out")[0];
+    const height = transfer.block_height;
+    let malformed = true;
+    const healthy = fakeArchive({ accounts: { [A]: { receiver: [], sender: [transfer] } }, finalized: height + 20 });
+    const archive = createArchive({
+      query: async (doc) => {
+        if (malformed && doc.includes("moonlightHistory")) return { out: { json: "corrupt" }, in: { json: [] } };
+
+        return healthy.archiveClient().query(doc);
+      },
+      url: fixture.nodeUrl,
+    });
+    const history = createHistory({ account: A, archive, network: 2, store });
+
+    await assert.rejects(history.sync({ maxDetailRequests: 0 }), { code: "bad_response" });
+    assert.deepEqual((await store.getState())?.covered, []);
+
+    malformed = false;
+    await history.sync({ maxDetailRequests: 0 });
+    assert.equal((await history.read()).entries.some((e) => e.hash === transfer.origin), true);
+  });
+
+  it("aborts a delayed chain-B sync when another run already moved the store from A to C, and rejects absent-genesis relabeling", async () => {
+    const genA = "aa".repeat(32);
+    const genB = "bb".repeat(32);
+    const genC = "cc".repeat(32);
+    const entryA = entriesOf(A, "out")[0];
+    const entryC = entriesOf(B, "out")[0];
+    const height = Math.max(entryA.block_height, entryC.block_height) + 20;
+
+    // 1. Seed chain A, start delayed run returning B, complete run returning C, then release B.
+    const db1 = memoryDatabase();
+    const store1 = db1.storeFor(`testnet::${A}`);
+    const nodeA = fakeArchive({ accounts: { [A]: { receiver: [], sender: [entryA] } }, finalized: height, genesis: genA });
+
+    await createHistory({ account: A, archive: nodeA.archiveClient(), network: 2, store: store1 }).sync({ maxDetailRequests: 0 });
+
+    /** @type {() => void} */
+    let releaseB = () => {};
+    const nodeB = fakeArchive({ accounts: { [A]: { receiver: [], sender: [] } }, finalized: height, genesis: genB });
+    const delayedB = createArchive({
+      query: async (doc) => {
+        await new Promise((resolve) => {
+          releaseB = () => resolve(undefined);
+        });
+
+        return nodeB.archiveClient().query(doc);
+      },
+      url: fixture.nodeUrl,
+    });
+    const runB = createHistory({ account: A, archive: delayedB, network: 2, store: store1 }).sync({ maxDetailRequests: 0 });
+    const nodeC = fakeArchive({ accounts: { [A]: { receiver: [], sender: [entryC] } }, finalized: height, genesis: genC });
+
+    await createHistory({ account: A, archive: nodeC.archiveClient(), network: 2, store: store1 }).sync({ maxDetailRequests: 0 });
+    releaseB();
+
+    await assert.rejects(runB, { name: "StaleHistoryError" });
+    assert.equal((await store1.getState())?.genesis, genC);
+    assert.equal(store1.rows().some((row) => row.hash === entryC.origin), true);
+
+    // 2. Seed chain A, start delayed run whose head omits genesis, complete run returning C, then release empty-genesis run.
+    const db2 = memoryDatabase();
+    const store2 = db2.storeFor(`testnet::${A}`);
+
+    await createHistory({ account: A, archive: nodeA.archiveClient(), network: 2, store: store2 }).sync({ maxDetailRequests: 0 });
+
+    /** @type {() => void} */
+    let releaseNoGen = () => {};
+    const nodeNoGen = fakeArchive({ accounts: { [A]: { receiver: [], sender: [] } }, finalized: height, genesis: "" });
+    const delayedNoGen = createArchive({
+      query: async (doc) => {
+        await new Promise((resolve) => {
+          releaseNoGen = () => resolve(undefined);
+        });
+
+        return nodeNoGen.archiveClient().query(doc);
+      },
+      url: fixture.nodeUrl,
+    });
+    const runNoGen = createHistory({ account: A, archive: delayedNoGen, network: 2, store: store2 }).sync({ maxDetailRequests: 0 });
+
+    await createHistory({ account: A, archive: nodeC.archiveClient(), network: 2, store: store2 }).sync({ maxDetailRequests: 0 });
+    releaseNoGen();
+
+    await assert.rejects(runNoGen, { name: "StaleHistoryError" });
+    assert.equal((await store2.getState())?.genesis, genC);
+  });
+});

@@ -80,6 +80,8 @@ export function rescaleAmount<To extends Asset>(amount: Amount, to: To, { round 
  * a sign, an exponent, a group or a space among them.
  */
 export function parseAmount<A extends Asset>(asset: A, plain: string): Amount<A> | null {
+  if (typeof plain !== "string" || !Number.isSafeInteger(asset.decimals) || asset.decimals < 0) return null;
+
   const [, whole, fraction = ""] = /^(\d+)(?:\.(\d+))?$/.exec(plain) ?? [];
 
   if (whole === undefined || fraction.length > asset.decimals) return null;

@@ -77,16 +77,22 @@ describe("parseJsonExact", () => {
     assert.deepEqual(Object.values(read).map(luxOf), [1n, null, null, null, null, null, 7n]);
   });
 
-  it("refuses a field given twice with `strictKeys`, however it's escaped, in the outermost object alone", () => {
+  it("refuses a field given twice with `strictKeys`, however it's escaped, at every object nesting depth", () => {
     assert.deepEqual(parseJsonExact('{"balance":1,"balance":2}'), { balance: 2 }, "as JSON.parse does, without it");
-    for (const text of ['{"balance":1,"balance":2}', String.raw`{"balance":1,"balance":2}`, '{"a":{"b":1},"a" :2}']) {
+    for (const text of [
+      '{"balance":1,"balance":2}',
+      '{"\\u0062alance":1,"balance":2}',
+      '{"a":{"b":1},"a" :2}',
+      '{"result":{"err":null,"err":"Out of gas"}}',
+      '[{"a":1,"\\u0061":2}]',
+    ]) {
       assert.throws(() => parseJsonExact(text, { strictKeys: true }), SyntaxError, text);
     }
     assert.deepEqual(parseJsonExact('{"a":{"b":1},"b":[{"b":1},{"b":"b"}],"c":"a"}', { strictKeys: true }), { a: { b: 1 }, b: [{ b: 1 }, { b: "b" }], c: "a" });
   });
 
-  it("refuses a prototype's keys anywhere with `strictKeys`, and as values lets them be", () => {
-    for (const key of ["__proto__", "constructor", String.raw`prototype`]) {
+  it("refuses a prototype's keys anywhere with `strictKeys` (escaped too), and as values lets them be", () => {
+    for (const key of ["__proto__", "\\u005f_proto__", "constructor", "\\u0070rototype"]) {
       assert.throws(() => parseJsonExact(`{"nested":[{"${key}":{}}]}`, { strictKeys: true }), SyntaxError, key);
     }
     assert.deepEqual(parseJsonExact('["__proto__",{"a":"constructor"}]', { strictKeys: true }), ["__proto__", { a: "constructor" }]);

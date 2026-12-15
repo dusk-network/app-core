@@ -7,7 +7,7 @@
 
 import { fieldOf, parseJsonExact } from "@dusk-network/dusk-node";
 import type { NetworkRef } from "@dusk-network/networks";
-import { Fault, WEI_PER_LUX, errorText, u64 } from "@dusk-network/primitives";
+import { Fault, WEI_PER_LUX, errorText, luxOf } from "@dusk-network/primitives";
 
 import type { Archive } from "./archive.js";
 import { entriesOf, resolveNetwork, uniqueByHash, type BridgeFacts, type HistoryEntry, type KeptEntry, type ProtocolReaders, type ReadDetails } from "./entries.js";
@@ -25,11 +25,19 @@ const MAX_WINDOW = 2 ** 40;
 
 const HASH = /^[0-9a-f]{64}$/;
 
-/** A direction's list of an answer. */
+/** A direction's list of an answer. Throws a Fault "bad_response" on missing or malformed pages so coverage is never committed over unreadable data. */
 export function listOf(field: unknown): unknown[] {
+  if (field === null) return [];
+  if (field === undefined || typeof field !== "object" || Array.isArray(field)) {
+    throw new Fault("The archive gave a history page that can't be read", { code: "bad_response", phase: "read" });
+  }
+
   const json = fieldOf(field, "json");
 
-  return Array.isArray(json) ? json : [];
+  if (json === null) return [];
+  if (Array.isArray(json)) return json;
+
+  throw new Fault("The archive gave a history page that can't be read", { code: "bad_response", phase: "read" });
 }
 
 const HEAD_FIELDS = "pair: lastBlockPair { json } genesis: block(height: 0) { header { hash } }";
@@ -250,11 +258,16 @@ export async function fetchTxDetails(
 
     if (!tx || typeof tx !== "object") return;
 
-    const gasSpent = u64(fieldOf(tx, "gasSpent"));
-    const gasPrice = u64(fieldOf(tx, "tx", "gasPrice"));
+    const gasSpent = luxOf(fieldOf(tx, "gasSpent"));
+    const inner = fieldOf(tx, "tx");
+    const gasPrice = luxOf(fieldOf(inner, "gasPrice"));
+    const gasLimit = luxOf(fieldOf(inner, "gasLimit"));
+
+    if (gasSpent === null || !inner || typeof inner !== "object" || gasPrice === null || gasLimit === null) return;
+
     const seconds = Number(fieldOf(tx, "blockTimestamp"));
     const err = errorText(fieldOf(tx, "err"));
-    const call = fieldOf(tx, "tx", "callData");
+    const call = fieldOf(inner, "callData");
     const contractId = textOf(fieldOf(call, "contractId"));
     const fnName = textOf(fieldOf(call, "fnName"));
     const blockHash = String(fieldOf(tx, "blockHash") ?? "");
@@ -285,7 +298,7 @@ export async function fetchTxDetails(
       error: err || undefined,
       fee: (gasSpent * gasPrice).toString(),
       fnName,
-      gasLimit: u64(fieldOf(tx, "tx", "gasLimit")).toString(),
+      gasLimit: gasLimit.toString(),
       gasPrice: gasPrice.toString(),
       gasSpent: gasSpent.toString(),
       success: !err,
@@ -310,4 +323,3 @@ export async function fetchTxNonce(archive: Archive, hash: string): Promise<stri
     return null;
   }
 }
-

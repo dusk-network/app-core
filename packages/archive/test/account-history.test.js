@@ -193,4 +193,37 @@ describe("createAccountHistory", () => {
       message: "The last block couldn't be read",
     });
   });
+
+  it("keeps pending entries when getTransactionsById rejects so a retry returns them without skipping", async () => {
+    const two = [
+      { height: 100, origin: idOf(1) },
+      { height: 200, origin: idOf(2) },
+    ];
+    const node = archiveOf({ sent: two });
+    let failOnce = true;
+    const history = createAccountHistory(
+      {
+        ...node.api,
+        getTransactionsById: async (ids) => {
+          if (failOnce) {
+            failOnce = false;
+            throw new Error("tx lookup failed");
+          }
+
+          return node.api.getTransactionsById(ids);
+        },
+      },
+      ACCOUNT
+    );
+
+    await assert.rejects(history.next(1), { message: "tx lookup failed" });
+
+    const first = await history.next(1);
+    const second = await history.next(1);
+
+    assert.deepEqual(first.transactions.map((tx) => tx.txid), [idOf(2)]);
+    assert.equal(first.done, false);
+    assert.deepEqual(second.transactions.map((tx) => tx.txid), [idOf(1)]);
+    assert.equal(second.done, true);
+  });
 });

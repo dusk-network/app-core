@@ -81,7 +81,7 @@ export type NodeTransaction = Readonly<{
   /** Whether its block is final, so that it can't be undone: false too where the node doesn't say. */
   isFinal: boolean;
   gasSpent: bigint;
-  /** "moonlight" or "phoenix", as the node has it. */
+  /** "Moonlight" or "Phoenix", as the node writes it (or "" where omitted). */
   type: string;
   /** Its memo's bytes in hex, or null. */
   memo: string | null;
@@ -95,7 +95,7 @@ export type DuskNode = Readonly<{
   url: string;
   /** Sends a GraphQL document and gives its data, unchecked. */
   query: Query;
-  /** Sends a request to one of Rusk's JSON endpoints, "/on/node/provisioners", and gives its answer, unchecked. `body` is JSON text. */
+  /** Sends a request to one of Rusk's read-only JSON endpoints (e.g. "/on/node/provisioners", "/on/stats/tx_count", "/on/network/peers_location", or a JSON contract query) and gives its answer, unchecked. Never accepts transaction submission endpoints. `body` is JSON text. */
   json: (path: string, options?: ReadOptions & { body?: string | undefined }) => Promise<unknown>;
   /** A contract's read-only function: rkyv bytes in and out. A refusal throws in the contract's words where the node passes them on. */
   readContract: (contractId: string, fnName: string, args?: Uint8Array, options?: ContractReadOptions) => Promise<Uint8Array<ArrayBuffer>>;
@@ -139,8 +139,11 @@ const OCTETS = { Accept: "application/octet-stream", "Content-Type": "applicatio
  */
 const NEEDS_FEEDER = /rusk-feeder header is missing|missing\s+feed/i;
 
-/** A path of Rusk's API: names and IDs, so nothing else can be reached through one put together from input. */
+/** A path of Rusk's RUES event subscription API: names and IDs, so nothing else can be reached through one put together from input. */
 const PATH = /^\/on(?:\/[\w:-][\w:.-]*)+$/;
+
+/** Read-only Rusk JSON endpoints accepted by `json()`. Never permits `/on/transactions/propagate` or any transaction mutation path. */
+const JSON_PATH = /^\/on\/(?:(?:node|network|stats|blocks)\/[\w.-]+|account:[1-9A-HJ-NP-Za-km-z]{1,132}\/[\w.-]+|contracts:[0-9a-f]{64}\/[a-zA-Z_]\w*)$/;
 
 const invalid = (message: string): Fault => new Fault(message, { code: "invalid_input", phase: "input" });
 const unreadable = (what: string, cause?: unknown): Fault => new Fault(`${WHO} gave ${what} that can't be read`, { cause, code: "bad_response", phase: "read" });
@@ -156,6 +159,12 @@ function u64At(body: unknown, name: string, what: string): bigint {
 
 function pathOf(path: string): string {
   if (typeof path !== "string" || !PATH.test(path)) throw invalid(`Not a path of Rusk's API: ${String(path)}`);
+
+  return path;
+}
+
+function jsonPathOf(path: string): string {
+  if (typeof path !== "string" || !JSON_PATH.test(path)) throw invalid(`Not a read-only Rusk JSON endpoint: ${String(path)}`);
 
   return path;
 }
@@ -250,7 +259,7 @@ export function createDuskNode({
   }
 
   const json: DuskNode["json"] = async (path, { body, ...options } = {}) => {
-    const text = await textAt(pathOf(path), options, body === undefined ? {} : { body, headers: { Accept: "application/json", "Content-Type": "application/json" } });
+    const text = await textAt(jsonPathOf(path), options, body === undefined ? {} : { body, headers: { Accept: "application/json", "Content-Type": "application/json" } });
 
     try {
       return parseJsonExact(text);

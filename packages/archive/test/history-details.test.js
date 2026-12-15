@@ -130,6 +130,20 @@ describe("fetchTxDetails", () => {
     assert.equal((await fetchTxDetails(archive, [broken], { args: new Set([broken]), network: 1 })).get(broken)?.bridge, undefined);
     assert.equal((await fetchTxDetails(archive, [broken], { args: new Set([broken]) })).get(broken)?.bridge, undefined);
   });
+
+  it("skips malformed transaction detail objects so incomplete responses are never persisted as successful", async () => {
+    const archive = createArchive({
+      query: async () => ({
+        t0: {},
+        t1: { gasSpent: "100" },
+        t2: { gasSpent: "100", tx: { gasPrice: "1" } },
+      }),
+      url: NODE,
+    });
+    const details = await fetchTxDetails(archive, [OK, FAILED, "aa".repeat(32)]);
+
+    assert.equal(details.size, 0);
+  });
 });
 
 // Recorded on Testnet: a deposit of 0.5 DUSK to DuskEVM.

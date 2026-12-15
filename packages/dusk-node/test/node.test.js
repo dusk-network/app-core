@@ -127,13 +127,39 @@ describe("json", () => {
     assert.equal(calls[1].body, `"${ACCOUNT}"`);
   });
 
-  it("goes nowhere else", async () => {
+  it("goes nowhere else, and never allows transaction submission endpoints", async () => {
     const { calls, node } = nodeOf("{}");
 
-    for (const path of ["//evil.example/on", "on/node/info", "/on/../admin", "/on/node/info?x=1", "/on/node info", "/on", "/on/", "/on/node\\info", "https://evil.example/on/x", undefined]) {
+    for (const path of [
+      "//evil.example/on",
+      "on/node/info",
+      "/on/../admin",
+      "/on/node/info?x=1",
+      "/on/node info",
+      "/on",
+      "/on/",
+      "/on/node\\info",
+      "https://evil.example/on/x",
+      "/on/transactions/propagate",
+      "/on/transactions/preverify",
+      "/on/transactions/anything",
+      undefined,
+    ]) {
       await assert.rejects(node.json(path), fault({ code: "invalid_input" }), String(path));
     }
     assert.equal(calls.length, 0);
+  });
+
+  it("handles a null-prototype fetch rejection as a Fault without throwing", async () => {
+    const nullProto = Object.create(null);
+    const node = createDuskNode({
+      fetch: async () => {
+        throw nullProto;
+      },
+      url: NODE,
+    });
+
+    await assert.rejects(node.json("/on/node/info"), fault({ code: "unreachable" }));
   });
 });
 
