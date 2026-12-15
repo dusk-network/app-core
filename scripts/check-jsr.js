@@ -14,12 +14,13 @@ import { PUBLISH_ORDER } from "./check-pack.js";
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const root = fileURLToPath(new URL("..", import.meta.url));
   const deno = process.env.DENO || "deno";
+  const allowDirty = process.env.CI ? [] : ["--allow-dirty"];
 
   for (const dir of PUBLISH_ORDER) {
     const cwd = dir === "." ? root : `${root}/${dir}`;
     const manifestPath = dir === "." ? `${root}/deno.json` : `${cwd}/jsr.json`;
     const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
-    const run = spawnSync(deno, ["publish", "--dry-run", "--allow-dirty"], { cwd, encoding: "utf8" });
+    const run = spawnSync(deno, ["publish", "--dry-run", ...allowDirty], { cwd, encoding: "utf8" });
 
     if (run.error) {
       throw new Error(`Failed to run ${deno} publish --dry-run in ${dir}: ${run.error.message}`);

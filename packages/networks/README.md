@@ -10,7 +10,7 @@ The web wallet, the wallet extension, the explorer and the bridge use it.
 npm i @dusk-network/networks
 ```
 
-JSR's `@dusk/networks` stops at 0.5.0, published from the networks repository. Releases from this workspace are on npm only for now.
+Also published on JSR as `@dusk/networks` (`deno add jsr:@dusk/networks`) from the same workspace.
 
 ## Entry points
 

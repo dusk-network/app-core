@@ -54,6 +54,8 @@ describe("the release scripts", () => {
     assert.match(versionProblem({ jsr: { ...jsr, root: { ...jsr.root, version: "0.21.0" } }, packages, root }) ?? "", /@dusk\/app-core version is 0\.21\.0/);
     assert.match(versionProblem({ jsr: { ...jsr, packages: [{ ...jsr.packages[0], license: "MIT" }, jsr.packages[1]] }, packages, root }) ?? "", /@dusk\/primitives license is MIT/);
     assert.match(versionProblem({ jsr: { ...jsr, packages: [jsr.packages[0], { ...jsr.packages[1], exports: { ".": "./src/index.ts" } }] }, packages, root }) ?? "", /@dusk\/networks exports/);
+    assert.match(versionProblem({ jsr: { ...jsr, root: { ...jsr.root, exports: { "./amounts": "./src/text.ts" } } }, packages, root }) ?? "", /@dusk\/app-core export \.\/amounts points to \.\/src\/text\.ts, expected \.\/src\/amounts\.ts/);
+    assert.match(versionProblem({ jsr: { ...jsr, packages: [{ ...jsr.packages[0], exports: undefined }, jsr.packages[1]] }, packages, root }) ?? "", /missing an exports map/);
     assert.match(versionProblem({ jsr: { ...jsr, root: { ...jsr.root, workspace: ["./packages/primitives"] } }, packages, root }) ?? "", /deno\.json workspace/);
     assert.match(versionProblem({ jsr: { ...jsr, root: { ...jsr.root, imports: { ...jsr.root.imports, "@dusk-network/networks": "jsr:@dusk/networks@^0.5.0" } } }, packages, root }) ?? "", /deno\.json imports\[@dusk-network\/networks\]/);
     assert.match(versionProblem({ jsr: { ...jsr, root: { ...jsr.root, imports: { ...jsr.root.imports, viem: "npm:viem@^2.0.0" } } }, packages, root }) ?? "", /deno\.json imports\[viem\]/);

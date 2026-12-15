@@ -78,12 +78,28 @@ jobs:
           npm run check:pack
           npm run check:jsr
 
+      # npm trusts this workflow (trusted publishing), so no token is needed.
+      # Publish workspace packages in strict topological dependency order before the root facade;
+      # each already-published package@version is skipped so a partial run can be retried safely.
+      - name: Publish workspace packages and @dusk-network/app-core to npm
+        run: |
+          for dir in $(node --input-type=module -e 'import { PUBLISH_ORDER } from "./scripts/check-pack.js"; console.log(PUBLISH_ORDER.join(" "));'); do
+            name=$(node -p "require('./${dir}/package.json').name")
+            version=$(node -p "require('./${dir}/package.json').version")
+            if npm view "${name}@${version}" version >/dev/null 2>&1; then
+              echo "npm already has ${name}@${version}"
+            else
+              echo "Publishing ${name}@${version} from ${dir}"
+              (cd "${dir}" && npm publish --provenance --access public --allow-directory=all)
+            fi
+          done
+
       # JSR trusts this workflow (OIDC), so no token is needed.
       # Publish workspace packages in strict topological dependency order before the root facade;
       # each already-published package@version is skipped so a partial run can be retried safely.
       - name: Publish workspace packages and @dusk/app-core to JSR
         run: |
-          for dir in packages/primitives packages/networks packages/provider-wire packages/dusk-node packages/archive packages/contracts packages/protocols packages/connect .; do
+          for dir in $(node --input-type=module -e 'import { PUBLISH_ORDER } from "./scripts/check-pack.js"; console.log(PUBLISH_ORDER.join(" "));'); do
             manifest="${dir}/jsr.json"
             [ "${dir}" = "." ] && manifest="deno.json"
             name=$(node -p "require('./${manifest}').name")
@@ -93,22 +109,6 @@ jobs:
             else
               echo "Publishing ${name}@${version} to JSR from ${dir}"
               (cd "${dir}" && deno publish)
-            fi
-          done
-
-      # npm trusts this workflow (trusted publishing), so no token is needed.
-      # Publish workspace packages in strict topological dependency order before the root facade;
-      # each already-published package@version is skipped so a partial run can be retried safely.
-      - name: Publish workspace packages and @dusk-network/app-core to npm
-        run: |
-          for dir in packages/primitives packages/networks packages/provider-wire packages/dusk-node packages/archive packages/contracts packages/protocols packages/connect .; do
-            name=$(node -p "require('./${dir}/package.json').name")
-            version=$(node -p "require('./${dir}/package.json').version")
-            if npm view "${name}@${version}" version >/dev/null 2>&1; then
-              echo "npm already has ${name}@${version}"
-            else
-              echo "Publishing ${name}@${version} from ${dir}"
-              (cd "${dir}" && npm publish --provenance --access public --allow-directory=all)
             fi
           done
 

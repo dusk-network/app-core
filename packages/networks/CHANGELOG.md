@@ -13,7 +13,7 @@ All notable changes to this package are listed here. It follows [Keep a Changelo
 
 - Written in TypeScript, in app-core's repository. The fields' contract IDs, accounts and EVM addresses have the branded types of `@dusk-network/primitives`, now a dependency; they're still strings to an app that reads them
 - `networkFor` takes one writing of each chain ID: "dusk:02", "02" and " 2" name no network
-- On npm only: JSR's `@dusk/networks` stays at 0.5.0
+- Published to both npm (`@dusk-network/networks`) and JSR (`@dusk/networks`) from the `app-core` workspace
 
 ## [0.5.0]
 

@@ -25,27 +25,34 @@ function jsrNameFor(npmName) {
 }
 
 /**
- * Normalize npm `exports` keys to the explicit keys JSR publishes (excluding
- * `./package.json` and expanding `./networks/*.json` when `jsonFiles` are given).
+ * Derive the expected JSR `exports` map from an npm `exports` map (excluding
+ * `./package.json`, mapping `./dist/<path>.js` -> `./src/<path>.ts`, and
+ * expanding `./networks/*.json` when `jsonFiles` are given).
  *
- * @param {Record<string, unknown> | undefined} exportsMap
+ * @param {Record<string, unknown>} exportsMap
  * @param {ReadonlyArray<string> | undefined} jsonFiles
- * @returns {string[]}
+ * @returns {Record<string, string>}
  */
-function expectedJsrExportKeys(exportsMap, jsonFiles) {
-  const keys = [];
+function expectedJsrExports(exportsMap, jsonFiles) {
+  /** @type {Record<string, string>} */
+  const out = {};
 
-  for (const key of Object.keys(exportsMap ?? {})) {
+  for (const [key, rawTarget] of Object.entries(exportsMap)) {
     if (key === "./package.json") continue;
+    const target = typeof rawTarget === "string" ? rawTarget : String(/** @type {{ default?: unknown }} */ (rawTarget)?.default ?? "");
+    const jsrTarget = target.startsWith("./dist/") && target.endsWith(".js")
+      ? `./src/${target.slice("./dist/".length, -".js".length)}.ts`
+      : target;
+
     if (key.includes("*")) {
-      if (!jsonFiles?.length) keys.push(key);
-      else for (const name of jsonFiles) keys.push(key.replace("*", name));
+      if (!jsonFiles?.length) out[key] = jsrTarget;
+      else for (const name of jsonFiles) out[key.replace("*", name)] = jsrTarget.replace("*", name);
     } else {
-      keys.push(key);
+      out[key] = jsrTarget;
     }
   }
 
-  return keys.sort();
+  return out;
 }
 
 /**
@@ -90,12 +97,19 @@ export function versionProblem({ jsr, packages, root, tag }) {
       if (jsrPkg.version !== npmPkg.version) return `${jsrPkg.name} version is ${jsrPkg.version}, package.json has ${npmPkg.version}`;
       if (npmPkg.license && jsrPkg.license !== npmPkg.license) return `${jsrPkg.name} license is ${jsrPkg.license}, package.json has ${npmPkg.license}`;
 
-      if (npmPkg.exports && jsrPkg.exports) {
-        const expectedKeys = expectedJsrExportKeys(npmPkg.exports, npmPkg.jsonFiles);
-        const actualKeys = Object.keys(jsrPkg.exports).sort();
+      if (!npmPkg.exports || !jsrPkg.exports) {
+        return `${jsrPkg.name} or ${npmPkg.name} is missing an exports map`;
+      }
+      const expected = expectedJsrExports(npmPkg.exports, npmPkg.jsonFiles);
+      const expectedKeys = Object.keys(expected).sort();
+      const actualKeys = Object.keys(jsrPkg.exports).sort();
 
-        if (expectedKeys.length !== actualKeys.length || expectedKeys.some((k, i) => k !== actualKeys[i])) {
-          return `${jsrPkg.name} exports [${actualKeys.join(", ")}] do not match package.json [${expectedKeys.join(", ")}]`;
+      if (expectedKeys.length !== actualKeys.length || expectedKeys.some((k, i) => k !== actualKeys[i])) {
+        return `${jsrPkg.name} exports [${actualKeys.join(", ")}] do not match package.json [${expectedKeys.join(", ")}]`;
+      }
+      for (const key of expectedKeys) {
+        if (jsrPkg.exports[key] !== expected[key]) {
+          return `${jsrPkg.name} export ${key} points to ${jsrPkg.exports[key]}, expected ${expected[key]}`;
         }
       }
 

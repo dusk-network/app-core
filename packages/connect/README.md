@@ -13,13 +13,15 @@ See [`docs/typed-data-v1.md`](./docs/typed-data-v1.md) for typed-data signing an
 ## Example
 
 ```ts
-import { createDuskWallet } from "@dusk-network/connect";
+import { createDuskWallet, createWebPopupProviderDetail } from "@dusk-network/connect";
 
 const wallet = createDuskWallet({
-  webWallet: { connectUrl: "https://wallet.dusk.network/connect.html" },
+  providers: [
+    createWebPopupProviderDetail({ connectUrl: "https://wallet.dusk.network/connect.html" }),
+  ],
 });
-const state = await wallet.connect();
-console.log(state.chainId, state.account);
+const profiles = await wallet.connect();
+console.log(profiles[0]?.account);
 ```
 
 ## License
