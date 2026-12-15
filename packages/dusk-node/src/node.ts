@@ -143,7 +143,7 @@ const NEEDS_FEEDER = /rusk-feeder header is missing|missing\s+feed/i;
 const PATH = /^\/on(?:\/[\w:-][\w:.-]*)+$/;
 
 /** Read-only Rusk JSON endpoints accepted by `json()`. Never permits `/on/transactions/propagate` or any transaction mutation path. */
-const JSON_PATH = /^\/on\/(?:(?:node|network|stats|blocks)\/[\w.-]+|account:[1-9A-HJ-NP-Za-km-z]{1,132}\/[\w.-]+|contracts:[0-9a-f]{64}\/[a-zA-Z_]\w*)$/;
+const JSON_PATH = /^\/on\/(?:(?:node|network|stats|blocks)\/[\w-][\w.-]*|account:[1-9A-HJ-NP-Za-km-z]{1,132}\/[\w-][\w.-]*|contracts:[0-9a-f]{64}\/[a-zA-Z_]\w*)$/;
 
 const invalid = (message: string): Fault => new Fault(message, { code: "invalid_input", phase: "input" });
 const unreadable = (what: string, cause?: unknown): Fault => new Fault(`${WHO} gave ${what} that can't be read`, { cause, code: "bad_response", phase: "read" });

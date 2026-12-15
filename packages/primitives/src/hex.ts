@@ -66,7 +66,8 @@ export const decodeUtf8 = (hex: string): string => utf8.decode(fromHex(hex));
  * root. Null when they don't, for the caller to refuse in its own words.
  */
 export function archivedVec(bytes: Uint8Array, at: number, end: number, itemSize = 1): { length: number; start: number } | null {
-  if (at < 0 || at + 8 > bytes.length || end < 0 || end > bytes.length || !Number.isSafeInteger(itemSize) || itemSize < 0) return null;
+  if (!Number.isSafeInteger(at) || at < 0 || at + 8 > bytes.length) return null;
+  if (!Number.isSafeInteger(end) || end < 0 || end > bytes.length || !Number.isSafeInteger(itemSize) || itemSize < 1) return null;
 
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const start = at + view.getInt32(at, true);

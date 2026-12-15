@@ -36,6 +36,7 @@ describe("whole numbers as they're given", () => {
 
   it("and errors are words, whatever was thrown", () => {
     const nullProto = Object.create(null);
+    assert.equal(messageOf(Object.defineProperty({}, "message", { get() { throw new Error("unreadable"); } })), "{}");
     const hostile = {
       toString() {
         throw new Error("no");
@@ -77,7 +78,12 @@ describe("bytes in hex", () => {
     assert.equal(archivedVec(bytes, 9, 8), null);
     assert.equal(archivedVec(bytes, -1, 8), null);
     assert.equal(archivedVec(bytes, 8, bytes.length + 1), null);
-    assert.equal(archivedVec(bytes, 8, 8, -1), null);
+    for (const invalid of [-1, 0.5, NaN]) {
+      assert.equal(archivedVec(bytes, invalid, 8), null);
+      assert.equal(archivedVec(bytes, 8, invalid), null);
+      assert.equal(archivedVec(bytes, 8, 8, invalid), null);
+    }
+    assert.equal(archivedVec(bytes, 8, 8, 0), null);
     // A length that overflows 32 bits times its item still ends past the archive.
     assert.equal(archivedVec(Uint8Array.from([0, 0, 0, 0, 255, 255, 255, 255]), 0, 8, 8), null);
   });

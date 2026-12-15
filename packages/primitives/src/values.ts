@@ -48,13 +48,12 @@ export const errorText = (err: unknown): string => (err == null ? "" : typeof er
 
 /** What a thrown value says, whatever was thrown. */
 export function messageOf(error: unknown): string {
-  const value = error !== null && typeof error === "object" && "message" in error ? error.message : error;
-
-  if (value === null || value === undefined) return "";
-  if (typeof value === "string") return value;
+  let value = error;
 
   try {
-    return String(value);
+    if (error !== null && typeof error === "object" && "message" in error) value = error.message;
+
+    return String(value ?? "");
   } catch {
     try {
       return JSON.stringify(value) ?? "";

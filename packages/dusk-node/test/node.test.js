@@ -134,6 +134,8 @@ describe("json", () => {
       "//evil.example/on",
       "on/node/info",
       "/on/../admin",
+      "/on/node/.",
+      "/on/network/..",
       "/on/node/info?x=1",
       "/on/node info",
       "/on",
