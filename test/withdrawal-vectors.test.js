@@ -8,7 +8,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { createWithdrawals } from "../src/duskevm-withdrawals.js";
+import { createWithdrawals } from "@dusk-network/app-core/duskevm-withdrawals";
 import { readFixture } from "./fixtures/helpers.js";
 import { DRIVERS_MISSING, PAID, pinnedDriver } from "./fixtures/withdrawals.js";
 

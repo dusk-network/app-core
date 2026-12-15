@@ -9,7 +9,7 @@ import { describe, it } from "node:test";
 import { networks } from "@dusk-network/networks";
 import { evmAddressOf } from "@dusk-network/app-core/duskevm";
 
-import { depositArrivals, migrationPayoutOf, migrationPayouts, serviceArrivals, serviceTransferOf } from "../src/bridge.js";
+import { depositArrivals, migrationPayoutOf, migrationPayouts, serviceArrivals, serviceTransferOf } from "@dusk-network/app-core/bridge";
 import { L2_BRIDGE, SENDER, TENTH, TO, bridgeFinalized, call, depositEntry, details, dusk, evmHash as l2, fakeChain, fakeExplorer, second } from "./fixtures/bridge.js";
 import { fakeArchive, like } from "./fixtures/helpers.js";
 

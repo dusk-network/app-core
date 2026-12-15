@@ -4,8 +4,8 @@
 
 import * as archive from "@dusk-network/archive";
 
-import { decodeBridgeCall, isBridgeContract } from "../../../../src/duskevm.js";
-import { isSozuCall } from "../../../../src/sozu.js";
+import { decodeBridgeCall, isBridgeContract } from "@dusk-network/protocols/duskevm";
+import { isSozuCall } from "@dusk-network/protocols/sozu";
 
 export * from "@dusk-network/archive";
 

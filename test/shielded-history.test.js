@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { NoArchiveError, createArchive } from "../src/history.js";
-import { LEAF_BYTES, createLeafHeightTap, shieldedHistory } from "../src/shielded.js";
+import { NoArchiveError, createArchive } from "@dusk-network/app-core/history";
+import { LEAF_BYTES, createLeafHeightTap, shieldedHistory } from "@dusk-network/app-core/shielded";
 import { StaleError } from "./fixtures/helpers.js";
 import {
   DUSK,
@@ -66,7 +66,7 @@ function wallet({ leaves = treeLeaves(), notes = receivedNotes } = {}) {
     options,
     tree,
     valued,
-    /** @param {Partial<import("../src/shielded.js").ShieldedHistoryOptions>} [extra] */
+    /** @param {Partial<import("@dusk-network/app-core/shielded").ShieldedHistoryOptions>} [extra] */
     read: (extra = {}) => shieldedHistory({ ...options, ...extra }),
   };
 }
@@ -415,7 +415,7 @@ describe("the decoys of a shielded history", () => {
     const kept = { record: /** @type {any} */ (null), reads: 0 };
     const bothRead = Promise.withResolvers();
     const firstAsked = Promise.withResolvers();
-    /** @param {boolean} second @returns {import("../src/shielded.js").ShieldedStore} */
+    /** @param {boolean} second @returns {import("@dusk-network/app-core/shielded").ShieldedStore} */
     const page = (second) => ({
       get: async () => {
         if ((kept.reads += 1) === 2) bothRead.resolve(undefined);

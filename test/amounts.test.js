@@ -17,7 +17,7 @@ import {
   parseDusk,
   readAmount,
   unclearAmount,
-} from "../src/amounts.js";
+} from "@dusk-network/app-core/amounts";
 
 /**
  * What a reading says, the amount or what's wrong, without the readings to choose from.

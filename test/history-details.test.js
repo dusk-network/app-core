@@ -3,7 +3,7 @@ import { describe, it } from "node:test";
 
 import { duskEvmContracts } from "@dusk-network/app-core/duskevm";
 
-import { DETAILS_BATCH, createArchive, createHistory, fetchTxDetails, fetchTxNonce, parseHistoryEntry } from "../src/history.js";
+import { DETAILS_BATCH, createArchive, createHistory, fetchTxDetails, fetchTxNonce, parseHistoryEntry } from "@dusk-network/app-core/history";
 import {
   NAME_CALLS,
   NAME_CONTRACT,

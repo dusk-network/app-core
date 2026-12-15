@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { AGAIN_MS, matchRequests, refundOf, sentAlready } from "../src/requests.js";
+import { AGAIN_MS, matchRequests, refundOf, sentAlready } from "@dusk-network/app-core/requests";
 import { like } from "./fixtures/helpers.js";
 
-/** @typedef {import("../src/activity.js").ActivityRow} ActivityRow */
+/** @typedef {import("@dusk-network/app-core/activity").ActivityRow} ActivityRow */
 
 const TO = "25z9o6qCaVk1ReyHjmB4pyXcE3D1vRu4FVV1rR8ChYcosdTSktkANLDHq9GD6B4985Q1S2KrDZYBRrohWAjrNmACFUb3UMSRyYctJRzh3d28R1ZNC1ZyKm1HwXL4FF5Etftt";
 const SHIELDED = "47jNTgAhzn9KCKF3msCfvKg3k1P1QpPCLZ3HG3AoNp87sQ5WNS3QyjckYHWeuXqW7uvLmbKgejpP8Xkcip89vnMM";
@@ -13,12 +13,12 @@ const NOW = 1_793_900_000_000;
 const HOUR = 3_600_000;
 
 /** @param {Record<string, unknown>} [fields] */
-const asked = (fields) => /** @type {import("../src/requests.js").KeptRequest} */ ({ at: NOW, id: "a", lux: String(LUX), memo: "Factura 33", network: "testnet", to: TO, ...fields });
+const asked = (fields) => /** @type {import("@dusk-network/app-core/requests").KeptRequest} */ ({ at: NOW, id: "a", lux: String(LUX), memo: "Factura 33", network: "testnet", to: TO, ...fields });
 
 /**
  * What else paid a request, by the fields a test is about.
  *
- * @param {import("../src/requests.js").RequestMatch | undefined} match
+ * @param {import("@dusk-network/app-core/requests").RequestMatch | undefined} match
  */
 const paidAgain = (match) => match?.more?.map(({ hash, lux, matched }) => ({ hash, lux, matched }));
 
@@ -244,7 +244,7 @@ describe("what came in for each request", () => {
 describe("a payment that paid a request again, sent back", () => {
   const PAYER = "payer-account";
   const rows = [payment({ counterparty: PAYER }), payment({ counterparty: PAYER, hash: "h2", time: NOW + 2 * HOUR, value: 7n })];
-  const again = /** @type {import("../src/requests.js").RequestPayment} */ ({ at: NOW + 2 * HOUR, hash: "h2", lux: 7n, matched: "amount-memo", memo: "Factura 33" });
+  const again = /** @type {import("@dusk-network/app-core/requests").RequestPayment} */ ({ at: NOW + 2 * HOUR, hash: "h2", lux: 7n, matched: "amount-memo", memo: "Factura 33" });
 
   it("goes to whoever sent it, with what it brought and the request's memo after Refund", () => {
     // Sofia's: a request paid twice, the second to send back.

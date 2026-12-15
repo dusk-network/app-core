@@ -9,7 +9,7 @@
 
 import { networks } from "@dusk-network/networks";
 
-import { depositArrivals } from "../src/bridge.js";
+import { depositArrivals } from "@dusk-network/app-core/bridge";
 
 // A deposit of 0.5 DUSK to DuskEVM from a testnet account, on 27 October 2026.
 const DEPOSIT = {
@@ -24,7 +24,7 @@ const BEFORE = 3_951_700;
 
 /** @type {string[]} */
 const asked = [];
-/** @type {import("../src/bridge.js").FetchLike} */
+/** @type {import("@dusk-network/app-core/bridge").FetchLike} */
 const logged = (input, init) => {
   asked.push(init.method === "GET" ? `GET ${input}` : `POST ${input} ${JSON.parse(String(init.body)).method}`);
 
@@ -43,7 +43,7 @@ for (const [via, result] of [
   ["explorer", explorer],
   ["rpc", rpc],
 ]) {
-  const arrival = /** @type {import("../src/bridge.js").Arrival} */ (/** @type {any} */ (result).arrivals.get(DEPOSIT.hash));
+  const arrival = /** @type {import("@dusk-network/app-core/bridge").Arrival} */ (/** @type {any} */ (result).arrivals.get(DEPOSIT.hash));
 
   console.log(
     arrival.state === "arrived"

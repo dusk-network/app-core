@@ -24,6 +24,9 @@
     },
     {
       "path": "packages/protocols"
+    },
+    {
+      "path": "tsconfig.root.json"
     }
   ]
 }

@@ -14,7 +14,7 @@ import {
   createArchive,
   createHistory,
   topGap,
-} from "../src/history.js";
+} from "@dusk-network/app-core/history";
 import { NAME_CONTRACT, StaleError, fakeArchive, fixture, like, memoryDatabase, nameHook, withCallArgs } from "./fixtures/helpers.js";
 
 // Recorded on Testnet: A called a name contract twice and received two

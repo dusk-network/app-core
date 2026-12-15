@@ -2,6 +2,23 @@
 
 All notable changes to this package are listed here. It follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- `/history`: `createAccountHistory` and `protocols`, from `@dusk-network/archive` and `@dusk-network/protocols`.
+
+### Changed
+
+- Every entry point is a compiled re-export of `@dusk-network/primitives` or `@dusk-network/protocols`, shipped from `dist/`.
+- `/duskevm-withdrawals`: only `prepareProof` loads a data driver, the Portal's, from `drivers.optimismPortal` or the pinned file under `driversUrl`.
+- `/payment-links`: `readPaymentLink` refuses words before a link (`LINK_ALONE`), words after it (`LINK_UNCLEAR`) and a second link (`LINK_SEVERAL`).
+- `/history`: the archive's failures are `Fault`s: `timeout`, `unreachable` or `invalid_input`.
+
+### Removed
+
+- `/payment-links`: `readPastedLink`, `pastedDuskNames`, `LINK_DISAGREES`, `Disagreement` and `PastedLinkRead`.
+
 ## [0.21.0]
 
 ### Added

@@ -8,7 +8,7 @@ import { Fault } from "@dusk-network/primitives";
 
 import { fakeArchive, fixture, memoryDatabase } from "./fixtures/helpers.js";
 import { protocols } from "./fixtures/port.js";
-import { duskEvmContracts } from "../../../src/duskevm.js";
+import { duskEvmContracts } from "@dusk-network/protocols/duskevm";
 
 const [A] = Object.keys(fixture.accounts);
 

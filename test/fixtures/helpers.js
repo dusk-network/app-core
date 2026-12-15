@@ -5,7 +5,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-import { createArchive } from "../../src/history.js";
+import { createArchive } from "@dusk-network/app-core/history";
 
 /** @param {string} name */
 export const readFixture = (name) => JSON.parse(readFileSync(new URL(`./${name}`, import.meta.url), "utf8"));
@@ -58,7 +58,7 @@ export function withCallArgs(details, args = {}) {
  * `registeredName` for the second. `log` hears each call it reads.
  *
  * @param {{ log?: any[] }} [options]
- * @returns {import("../../src/history.js").CallFacts}
+ * @returns {import("@dusk-network/app-core/history").CallFacts}
  */
 export function nameHook({ log = [] } = {}) {
   return {
@@ -200,7 +200,7 @@ export function fakeArchive({
     historyQueries: () => node.log.filter((l) => l.query.includes("moonlightHistory")),
     detailQueries: () => node.log.filter((l) => l.query.includes("tx(hash:")),
     memoQueries: () => node.log.filter((l) => l.query.includes("transactionsByMemo(")),
-    /** @param {Partial<import("../../src/history.js").ArchiveOptions>} [options] */
+    /** @param {Partial<import("@dusk-network/app-core/history").ArchiveOptions>} [options] */
     archiveClient: (options = {}) => createArchive({ fetch: node.fetch, url, ...options }),
   };
 
@@ -251,7 +251,7 @@ export function memoryDatabase() {
      * The store of one history, bound to the reset count when it's made.
      *
      * @param {string} key
-     * @returns {import("../../src/history.js").HistoryStore & { rows(): any[] }}
+     * @returns {import("@dusk-network/app-core/history").HistoryStore & { rows(): any[] }}
      */
     storeFor(key) {
       const epoch = db.epoch;

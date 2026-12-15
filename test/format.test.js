@@ -8,9 +8,9 @@ import {
   formatEvmAddress,
   formatTime,
   shortAccount,
-} from "../src/format.js";
-import { provingAfterSending } from "../src/duskevm.js";
-import { keccak256 } from "../src/keccak.js";
+} from "@dusk-network/app-core/format";
+import { provingAfterSending } from "@dusk-network/app-core/duskevm";
+import { keccak256 } from "@dusk-network/primitives";
 
 /** ICU builds differ in the space they put before AM: compare the words. */
 const spaced = (/** @type {string} */ text) => text.replace(/[  ]/g, " ");

@@ -17,7 +17,7 @@ import { readFileSync } from "node:fs";
 
 import { networks } from "@dusk-network/networks";
 
-import { createWithdrawals } from "../src/duskevm-withdrawals.js";
+import { createWithdrawals } from "@dusk-network/app-core/duskevm-withdrawals";
 import { fetchDrivers } from "./fetch-drivers.js";
 
 const fixture = JSON.parse(readFileSync(new URL("../test/fixtures/duskevm-withdrawal-vectors.json", import.meta.url), "utf8"));

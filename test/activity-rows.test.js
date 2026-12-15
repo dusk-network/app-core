@@ -3,13 +3,13 @@ import { describe, it } from "node:test";
 
 import { networks, routes } from "@dusk-network/networks";
 
-import { MEMO_FROM_UNKNOWN, PENDING_MS, activityRows, knownCounterparty, sendersMemo, settleSends } from "../src/activity.js";
-import { createHistory, historyEntry, parseHistoryEntry } from "../src/history.js";
+import { MEMO_FROM_UNKNOWN, PENDING_MS, activityRows, knownCounterparty, sendersMemo, settleSends } from "@dusk-network/app-core/activity";
+import { createHistory, historyEntry, parseHistoryEntry } from "@dusk-network/app-core/history";
 import { A, B, BRIDGE, C, DUSK, EVM, POOL, PORTAL, STORE, entryOf, hash, nameHook, recorded } from "./fixtures/activity.js";
 import { fakeArchive, fixture, like, memoryDatabase, readFixture } from "./fixtures/helpers.js";
 
-/** @typedef {import("../src/activity.js").ActivityInput} ActivityInput */
-/** @typedef {import("../src/shielded.js").ShieldedEntry} ShieldedEntry */
+/** @typedef {import("@dusk-network/app-core/activity").ActivityInput} ActivityInput */
+/** @typedef {import("@dusk-network/app-core/shielded").ShieldedEntry} ShieldedEntry */
 
 // A while after every recorded transaction.
 const NOW = Date.UTC(2026, 9, 30, 12);

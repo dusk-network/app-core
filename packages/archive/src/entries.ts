@@ -71,7 +71,7 @@ export type HistoryEntry = {
  * Amounts in lux, as decimal strings.
  */
 export type BridgeFacts =
-  | { kind: "deposit"; amount: string; to: string }
+  | { kind: "deposit"; amount: string; to: `0x${string}` }
   | { kind: "prove" | "claim"; amount: string; hash: `0x${string}`; recipient: string | null; withdrawal: string };
 
 /** A transaction's time, outcome, fee and call, from its details request (`fetchTxDetails`). */
@@ -134,7 +134,7 @@ export type ReadEntry = HistoryEntry &
 
 /** What a bridge call's arguments say, as `decodeBridgeCall` gives it. */
 export type BridgeCall =
-  | { kind: "deposit"; amountLux: bigint; recipient: string }
+  | { kind: "deposit"; amountLux: bigint; recipient: `0x${string}` }
   | {
       kind: "prove" | "claim";
       amountWei: bigint;

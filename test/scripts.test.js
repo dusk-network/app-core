@@ -7,6 +7,7 @@ import { describe, it } from "node:test";
 import { pathToFileURL } from "node:url";
 
 import { networks } from "@dusk-network/networks";
+import ts from "typescript";
 
 import { versionProblem } from "../scripts/check-versions.js";
 import { SOURCE, confusablesModule, parseConfusables } from "../scripts/generate-confusables.js";
@@ -152,10 +153,10 @@ describe("the script that makes /names' table of look-alikes", () => {
 
     try {
       const file = join(dir, "confusables.js");
+      const text = confusablesModule(sample);
 
-      writeFileSync(file, confusablesModule(sample));
+      writeFileSync(file, ts.transpileModule(text, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText);
 
-      const text = readFileSync(file, "utf8");
       const made = await import(pathToFileURL(file).href);
 
       assert.match(text, /© 2026 Unicode®, Inc\./);
@@ -169,7 +170,7 @@ describe("the script that makes /names' table of look-alikes", () => {
 
   it("writes nothing from a file that isn't the pinned version's", () => {
     const dir = mkdtempSync(join(tmpdir(), "confusables-"));
-    const before = readFileSync(new URL("../src/confusables.js", import.meta.url), "utf8");
+    const before = readFileSync(new URL("../packages/primitives/src/confusables.ts", import.meta.url), "utf8");
 
     try {
       const file = join(dir, "confusables.txt");
@@ -180,14 +181,14 @@ describe("the script that makes /names' table of look-alikes", () => {
 
       assert.equal(run.status, 1);
       assert.match(run.stderr, /SHA-256 differs/);
-      assert.equal(readFileSync(new URL("../src/confusables.js", import.meta.url), "utf8"), before);
+      assert.equal(readFileSync(new URL("../packages/primitives/src/confusables.ts", import.meta.url), "utf8"), before);
     } finally {
       rmSync(dir, { force: true, recursive: true });
     }
   });
 
   it("made the package's table from the pinned version", () => {
-    const text = readFileSync(new URL("../src/confusables.js", import.meta.url), "utf8");
+    const text = readFileSync(new URL("../packages/primitives/src/confusables.ts", import.meta.url), "utf8");
 
     assert.match(SOURCE.url, /^https:\/\/www\.unicode\.org\/Public\/\d+\.\d+\.\d+\/security\/confusables\.txt$/);
     assert.ok(SOURCE.url.includes(`/${SOURCE.version}/`));

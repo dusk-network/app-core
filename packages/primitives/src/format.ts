@@ -194,10 +194,10 @@ export function shortAccount(account: string): string {
 }
 
 /** An EVM address with its EIP-55 checksum; `short` keeps 0x and 4 characters, and the last 4. */
-export function formatEvmAddress(address: string, { short = false }: { short?: boolean } = {}): string {
+export function formatEvmAddress(address: string, { short = false }: { short?: boolean } = {}): `0x${string}` {
   const full = checksumAddress(address);
 
-  return short ? middle(full, 6, 4) : full;
+  return short ? `0x${full.slice(2, 6)}${ELLIPSIS}${full.slice(-4)}` : full;
 }
 
 /**

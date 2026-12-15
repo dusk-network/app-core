@@ -3,8 +3,8 @@ import { describe, it } from "node:test";
 
 import { networks } from "@dusk-network/networks";
 
-import { activityRows } from "../src/activity.js";
-import { GROWTH_MAX_AGE_MS, POSITION_WORDS, nativeRateEstimate, nativeRewards, sozuFee, sozuRateEstimate, sozuStake, stDuskWorth, sozuFacts, sozuGrowth, sozuPointAt, sozuPosition, sozuRate, sozuRateLine, sozuYear } from "../src/sozu.js";
+import { activityRows } from "@dusk-network/app-core/activity";
+import { GROWTH_MAX_AGE_MS, POSITION_WORDS, nativeRateEstimate, nativeRewards, sozuFee, sozuRateEstimate, sozuStake, stDuskWorth, sozuFacts, sozuGrowth, sozuPointAt, sozuPosition, sozuRate, sozuRateLine, sozuYear } from "@dusk-network/app-core/sozu";
 import { DUSK, POOL, entryFrom, entryOf, hash } from "./fixtures/activity.js";
 import { readFixture } from "./fixtures/helpers.js";
 import { chainArchive, newYear } from "./fixtures/sozu.js";

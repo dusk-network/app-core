@@ -1,19 +1,19 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { activityRows } from "../src/activity.js";
-import { migrationApprovals, migrationFacts, migrationsOf } from "../src/bridge.js";
-import { CSV_COLUMNS, FACTS_WAIT_MS, REWARDS_COUNTED, REWARD_WORDS, accountingCsv, datesPeriod, quarterPeriod, rewardWorth, rewardsByYear } from "../src/export.js";
-import { sozuFacts, sozuPosition } from "../src/sozu.js";
+import { activityRows } from "@dusk-network/app-core/activity";
+import { migrationApprovals, migrationFacts, migrationsOf } from "@dusk-network/app-core/bridge";
+import { CSV_COLUMNS, FACTS_WAIT_MS, REWARDS_COUNTED, REWARD_WORDS, accountingCsv, datesPeriod, quarterPeriod, rewardWorth, rewardsByYear } from "@dusk-network/app-core/export";
+import { sozuFacts, sozuPosition } from "@dusk-network/app-core/sozu";
 import { A, B, C, DUSK, POOL, entryFrom, entryOf, hash, recorded } from "./fixtures/activity.js";
 import { fakeChain, hex } from "./fixtures/bridge.js";
 import { networks } from "@dusk-network/networks";
 import { fakeArchive, readFixture } from "./fixtures/helpers.js";
-import { TRANSFER_CONTRACT } from "../src/history.js";
+import { TRANSFER_CONTRACT } from "@dusk-network/app-core/history";
 import { chainArchive, figures, newYear } from "./fixtures/sozu.js";
 import { stDuskFor } from "@dusk-network/app-core/sozu";
 
-/** @typedef {import("../src/export.js").ExportOptions} ExportOptions */
+/** @typedef {import("@dusk-network/app-core/export").ExportOptions} ExportOptions */
 
 // Recorded chains: B sent A 1,000 DUSK at this height, each account's history has it.
 const BETWEEN = 4657992;
@@ -1144,7 +1144,7 @@ describe("staking rewards by calendar year", () => {
     const unstakeAt = Date.parse(`${unstake[0].replace(" ", "T")}Z`);
     const facts = new Map([...allFacts].filter(([id]) => id !== unstake[6]));
     const status = { contracts: { pool: lena.pool }, position: { balance: BigInt(lena.after.balance), stDusk: BigInt(lena.after.stDusk) } };
-    const said = (/** @type {import("../src/export.js").YearRewards[]} */ years) => years.map(({ reading, sozu, sozuGrown, year }) => [year, sozuGrown?.lux, sozu?.lux, reading]);
+    const said = (/** @type {import("@dusk-network/app-core/export").YearRewards[]} */ years) => years.map(({ reading, sozu, sozuGrown, year }) => [year, sozuGrown?.lux, sozu?.lux, reading]);
     const rows = rowsOf(lena.moves);
 
     // Up to the unstake, what was said before it, and that one is being read.

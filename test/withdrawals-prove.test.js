@@ -1,10 +1,12 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 
 import { bridgeEnvelopeOk } from "@dusk-network/app-core/duskevm";
 import { encodeAbiParameters, keccak256, toHex, toRlp } from "viem";
 
-import { WithdrawalError, createWithdrawals } from "../src/duskevm-withdrawals.js";
+import { WithdrawalError, createWithdrawals } from "@dusk-network/app-core/duskevm-withdrawals";
+import { fetchDrivers } from "../scripts/fetch-drivers.js";
 import { like } from "./fixtures/helpers.js";
 import {
   LOG_1008,
@@ -618,5 +620,46 @@ describe("a proof that isn't prepared", () => {
     const withdrawals = createWithdrawals(withdrawalsOn(games.chain, { drivers: { disputeGameFactory: jsonDriver(), optimismPortal: swapped }, maxBatch: 64 }));
 
     await refused(withdrawals.prepareProof(TX, { submitter: SUBMITTER }), "bad-call");
+  });
+
+  it("is encoded, without a driver given, by the one the network file pins, fetched from driversUrl for the first proof and checked against its digest", withDriver, async () => {
+    const pin = TESTNET.duskEvm?.drivers.optimismPortal;
+    const wasm = readFileSync((await fetchDrivers()).optimismPortal);
+    const url = `https://drivers.example.test/${pin?.file}`;
+    /** @type {string[]} */
+    const asked = [];
+    /** @type {Uint8Array} */
+    let bytes = wasm;
+    const real = globalThis.fetch;
+
+    globalThis.fetch = async (input) => {
+      asked.push(String(input));
+
+      return new Response(bytes);
+    };
+
+    try {
+      // Another file at the URL: refused, and fetched again the next time.
+      bytes = new Uint8Array(wasm.length + 1);
+      bytes.set(wasm);
+
+      const tampered = walletGames({ resolved: OLD }).chain;
+
+      await assert.rejects(createWithdrawals(withdrawalsOn(tampered, { drivers: undefined, driversUrl: "https://drivers.example.test/" })).prepareProof(TX, { submitter: SUBMITTER }), /SHA-256 mismatch/);
+
+      bytes = wasm;
+
+      const { chain } = walletGames({ resolved: OLD });
+      const withdrawals = createWithdrawals(withdrawalsOn(chain, { drivers: undefined, driversUrl: "https://drivers.example.test" }));
+
+      asked.length = 0;
+      like(await withdrawals.status(TX, { submitter: SUBMITTER }), { stage: "ready_to_prove" });
+      assert.deepEqual(asked, []);
+      like((await withdrawals.prepareProof(TX, { submitter: SUBMITTER })).call.decoded, { disputeGameIndex: 229n, kind: "prove" });
+      like((await withdrawals.prepareProof(TX, { submitter: SUBMITTER })).call.decoded, { disputeGameIndex: 229n, kind: "prove" });
+      assert.deepEqual(asked, [url]);
+    } finally {
+      globalThis.fetch = real;
+    }
   });
 });

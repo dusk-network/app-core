@@ -10,7 +10,7 @@ import { describe, it } from "node:test";
 import { networks, routes } from "@dusk-network/networks";
 import { evmAddressOf } from "@dusk-network/app-core/duskevm";
 
-import { depositArrivals, serviceArrivals } from "../src/bridge.js";
+import { depositArrivals, serviceArrivals } from "@dusk-network/app-core/bridge";
 import { DUSK, OTHER as SENDER, RECIPIENT, SENDER as DEPOSITOR, TENTH, bridgeFinalized, depositEntry, details, dusk, emptying, evmHash, fakeChain, moonlight, second, tokenTransfer, transferTx } from "./fixtures/bridge.js";
 import { fakeArchive, like } from "./fixtures/helpers.js";
 

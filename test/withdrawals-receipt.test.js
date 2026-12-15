@@ -3,7 +3,7 @@ import { describe, it } from "node:test";
 
 import { evmAddressOf } from "@dusk-network/app-core/duskevm";
 
-import { WithdrawalError, createWithdrawals, parseWithdrawalReceipt } from "../src/duskevm-withdrawals.js";
+import { WithdrawalError, createWithdrawals, parseWithdrawalReceipt } from "@dusk-network/app-core/duskevm-withdrawals";
 import { like } from "./fixtures/helpers.js";
 import {
   CREDITED,

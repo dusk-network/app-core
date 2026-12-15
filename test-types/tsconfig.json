@@ -11,5 +11,5 @@
     "target": "es2022",
     "types": []
   },
-  "include": ["consumer.ts", "../src/*.js"]
+  "include": ["consumer.ts"]
 }

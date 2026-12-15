@@ -4,10 +4,10 @@ import { describe, it } from "node:test";
 import { networks } from "@dusk-network/networks";
 import { evmAddressOf } from "@dusk-network/app-core/duskevm";
 
-import { ETH_BRIDGE_FINALIZED_TOPIC, arrivalsOf, depositArrivals, depositOf } from "../src/bridge.js";
-import { depositArrivalsFromExplorer } from "../src/bridge-explorer.js";
-import { activityRows } from "../src/activity.js";
-import { fetchTxDetails, historyEntry, parseHistoryEntry } from "../src/history.js";
+import { ETH_BRIDGE_FINALIZED_TOPIC, arrivalsOf, depositArrivals, depositOf } from "@dusk-network/app-core/bridge";
+import { depositArrivalsFromExplorer } from "@dusk-network/app-core/bridge-explorer";
+import { activityRows } from "@dusk-network/app-core/activity";
+import { fetchTxDetails, historyEntry, parseHistoryEntry } from "@dusk-network/app-core/history";
 import { AT, BRIDGE, EXPLORER_API, HALF, L2_BRIDGE, RECIPIENT, SENDER, TENTH, TO, bridgeFinalized, call, deposit, depositEntry, details, dusk, evmHash as l2, fakeChain, fakeExplorer, hex, moonlight, second, sent, topicOf, untilArrived } from "./fixtures/bridge.js";
 import { fakeArchive, like, readFixture } from "./fixtures/helpers.js";
 
@@ -697,7 +697,7 @@ describe("a deposit, from the history", () => {
   it("arrived, as /activity's arrivals take it", () => {
     const arrivals = arrivalsOf(
       new Map(
-        /** @type {[string, import("../src/bridge.js").Arrival][]} */ ([
+        /** @type {[string, import("@dusk-network/app-core/bridge").Arrival][]} */ ([
           [dusk("a1"), { amount: HALF, at: 1, block: 2, hash: l2(1), state: "arrived" }],
           [dusk("a2"), { state: "waiting" }],
           [dusk("a3"), { reason: "unsure", state: "unknown" }],

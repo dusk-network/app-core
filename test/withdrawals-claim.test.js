@@ -3,7 +3,7 @@ import { describe, it } from "node:test";
 
 import { bridgeEnvelopeOk } from "@dusk-network/app-core/duskevm";
 
-import { createWithdrawals } from "../src/duskevm-withdrawals.js";
+import { createWithdrawals } from "@dusk-network/app-core/duskevm-withdrawals";
 import { like } from "./fixtures/helpers.js";
 import { LOG_1008, PAID, SUBMITTER, TX, WITHDRAWER, fakeChain, hexOf, jsonDriver, passedLog, portalFixture, receiptOf, refused, u256, withdrawalsOn } from "./fixtures/withdrawals.js";
 

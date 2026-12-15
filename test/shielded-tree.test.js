@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { DECOYS_PER_HEIGHT, LEAF_BYTES, createLeafHeightTap, leafInfo, noteTreeHeights, pickHeights, readNoteHeights } from "../src/shielded.js";
+import { DECOYS_PER_HEIGHT, LEAF_BYTES, createLeafHeightTap, leafInfo, noteTreeHeights, pickHeights, readNoteHeights } from "@dusk-network/app-core/shielded";
 import { FIRST, GROWN, L492, L493, L494, L495, memoryStores, noteTree, treeLeaves } from "./fixtures/shielded.js";
 
 /**

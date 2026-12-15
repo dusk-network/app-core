@@ -2,19 +2,18 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { describe, it } from "node:test";
-import { fileURLToPath } from "node:url";
+import { relative } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
-/** The JS entry points, each with its declarations. */
+/** The entry points, each built from src/ into dist/ with its declarations. */
 const ENTRIES = ["./amounts", "./text", "./payment-links", "./requests", "./prices", "./gas", "./names", "./recovery-words", "./history", "./shielded", "./activity", "./export", "./sozu", "./bridge", "./bridge-explorer", "./duskevm-withdrawals", "./account", "./format", "./duskevm"];
-/** The modules the entry points share, which aren't entry points. */
-const SHARED = ["./src/network.js", "./src/values.js", "./src/bls.js", "./src/jubjub.js", "./src/keccak.js", "./src/hex.js", "./src/bridge-common.js", "./src/bridge-evm.js", "./src/bridge-ledger.js", "./src/bridge-status.js", "./src/confusables.js", "./src/moved.js", "./src/owners.js", "./src/plain.js"];
-/** The shared modules that need nothing: data, and one rule. */
-const DATA = ["./src/bls.js", "./src/jubjub.js", "./src/keccak.js", "./src/hex.js", "./src/values.js", "./src/confusables.js", "./src/moved.js", "./src/owners.js"];
-/** The entry points that need nothing from anywhere. */
-const SELF_CONTAINED = ["./amounts", "./text", "./gas", "./recovery-words"];
+/** The entry points `@dusk-network/primitives` holds, which load nothing else. */
+const PRIMITIVE = ["./amounts", "./text", "./gas", "./recovery-words", "./account", "./format"];
 /** The one entry point that may use viem, an optional peer: an app that uses no other installs none. */
 const VIEM_ENTRY = "./duskevm-withdrawals";
+/** The one module that may run a WebAssembly data driver: the SHA-256 pinned loader a withdrawal's proof alone calls. */
+const DRIVER_LOADER = "packages/contracts/dist/driver.js";
 const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
 
 /** @param {string} file */
@@ -36,28 +35,34 @@ function moduleOf(file) {
 }
 
 /**
- * The package's own modules an entry point loads, itself among them, by
- * their paths under the package.
+ * The workspace's modules an entry point loads, itself among them, by their
+ * paths under the repository, and the packages it takes from elsewhere:
+ * `@dusk-network/networks`, the manifest peer, is one of those.
  *
- * @param {string} file
+ * @param {string} entry
  */
-function loads(file) {
-  const seen = new Set([file]);
+function loads(entry) {
+  const seen = new Set([fileURLToPath(import.meta.resolve(`@dusk-network/app-core/${entry.slice(2)}`))]);
+  const outside = new Set();
 
-  for (const each of seen) {
-    for (const from of moduleOf(each).from) if (from.startsWith("./")) seen.add(`./src/${from.slice(2)}`);
+  for (const file of seen) {
+    for (const from of moduleOf(relative(root, file)).from) {
+      if (from.startsWith(".")) seen.add(fileURLToPath(new URL(from, pathToFileURL(file))));
+      else if (from.startsWith("@dusk-network/") && from !== "@dusk-network/networks") seen.add(fileURLToPath(import.meta.resolve(from)));
+      else outside.add(from);
+    }
   }
 
-  return [...seen].sort();
+  return { files: [...seen].map((file) => relative(root, file)).sort(), outside: [...outside].sort() };
 }
 
 describe("the package", () => {
-  it("is an ES module under MPL-2.0 with a required manifest peer", () => {
+  it("is an ES module under MPL-2.0 on the workspace's packages, with a required manifest peer", () => {
     assert.equal(pkg.name, "@dusk-network/app-core");
     assert.equal(pkg.type, "module");
     assert.equal(pkg.license, "MPL-2.0");
     assert.equal(pkg.sideEffects, false);
-    assert.deepEqual(pkg.dependencies ?? {}, {});
+    assert.deepEqual(pkg.dependencies, { "@dusk-network/primitives": "^0.1.0", "@dusk-network/protocols": "^0.1.0" });
     assert.deepEqual(pkg.peerDependencies, { "@dusk-network/networks": ">=0.4.0 <0.7.0", viem: "^2.55.2" });
     assert.deepEqual(pkg.peerDependenciesMeta, { viem: { optional: true } });
   });
@@ -70,10 +75,10 @@ describe("the package", () => {
     assert.deepEqual(packages["node_modules/@dusk-network/networks"], { link: true, resolved: "packages/networks" });
     // In the peer's range, >=0.4.0 <0.7.0.
     assert.match(packages["packages/networks"].version, /^0\.[456]\.\d+$/);
-    assert.deepEqual(JSON.parse(source("jsr.json")).imports, {
-      "@dusk-network/networks": "jsr:@dusk/networks@^0.5.0",
-      viem: `npm:viem@${pkg.peerDependencies.viem}`,
-    });
+    for (const name of Object.keys(pkg.dependencies)) {
+      assert.deepEqual(packages[`node_modules/${name}`], { link: true, resolved: `packages/${name.split("/")[1]}` });
+    }
+    assert.deepEqual(JSON.parse(source("jsr.json")).imports, Object.fromEntries(Object.entries(pkg.dependencies).map(([name, range]) => [name, `npm:${name}@${range}`])));
   });
 
   it("exports each entry point with its types", async () => {
@@ -85,7 +90,10 @@ describe("the package", () => {
       }
     }
 
-    for (const entry of ENTRIES) assert.match(pkg.exports[entry].types, /\.d\.ts$/);
+    for (const entry of ENTRIES) {
+      assert.deepEqual(pkg.exports[entry], { types: `./dist/${entry.slice(2)}.d.ts`, default: `./dist/${entry.slice(2)}.js` });
+      assert.ok(existsSync(new URL(`../src/${entry.slice(2)}.ts`, import.meta.url)), entry);
+    }
 
     // The package resolves itself by its own name, as an app would.
     const { createArchive, createHistory, historyArchiveUrl, parseHistoryEntry } = await import("@dusk-network/app-core/history");
@@ -175,30 +183,22 @@ describe("the package", () => {
     assert.throws(() => parseWithdrawalReceipt(2, null), WithdrawalError);
   });
 
-  it("is the same package on JSR, as @dusk/app-core, with the same entry points", () => {
+  it("is the same package on JSR, as @dusk/app-core, with the same entry points from their TypeScript", () => {
     const jsr = JSON.parse(source("jsr.json"));
-    /** @type {Record<string, string>} */
-    const npmExports = {};
-
-    for (const [entry, target] of Object.entries(pkg.exports)) {
-      if (entry !== "./package.json") npmExports[entry] = typeof target === "string" ? target : target.default;
-    }
 
     assert.equal(jsr.name, "@dusk/app-core");
     assert.equal(jsr.version, pkg.version);
     assert.equal(jsr.license, pkg.license);
-    assert.deepEqual(jsr.exports, npmExports);
-    assert.deepEqual(
-      [...jsr.publish.include].sort(),
-      [...pkg.files.map((/** @type {string} */ f) => f.replace(/\/$/, "")), "LICENSE", "README.md"].sort()
-    );
+    assert.deepEqual(jsr.exports, Object.fromEntries(ENTRIES.map((entry) => [entry, `./src/${entry.slice(2)}.ts`])));
+    assert.deepEqual([...jsr.publish.include].sort(), ["CHANGELOG.md", "LICENSE", "README.md", "src"]);
   });
 
-  it("gives JSR the declarations npm uses, for each JS entry point", () => {
+  it("builds each entry point from a module that only re-exports a workspace package's", () => {
     for (const entry of ENTRIES) {
-      const { default: file, types } = pkg.exports[entry];
+      const { code, from } = moduleOf(`src/${entry.slice(2)}.ts`);
 
-      assert.equal(source(file).split("\n")[0], `/* @ts-self-types="./${types.split("/").pop()}" */`, entry);
+      assert.deepEqual(from, [PRIMITIVE.includes(entry) ? "@dusk-network/primitives" : `@dusk-network/protocols/${entry.slice(2)}`], entry);
+      assert.doesNotMatch(code.replace(/^export\b[^;]*?\bfrom\s+"[^"]+";/gm, ""), /\S/, entry);
     }
   });
 
@@ -211,45 +211,47 @@ describe("the package", () => {
   });
 
   it("runs in an extension's service worker and older browsers: no page, no browser storage, no code loaded at runtime", () => {
-    const own = new Set([...Object.values(pkg.exports).map((target) => (typeof target === "string" ? target : target.default)), ...SHARED]);
+    for (const entry of ENTRIES) {
+      const { files, outside } = loads(entry);
 
-    for (const file of [...ENTRIES.map((entry) => pkg.exports[entry].default), ...SHARED]) {
-      const entry = ENTRIES.find((each) => pkg.exports[each].default === file);
-      // The code, without its comments.
-      const { code, from } = moduleOf(file);
+      // Its imports are the workspace's packages, the networks' rules, and
+      // for DuskEVM's withdrawals viem, which no other entry point takes.
+      const allowed = entry === VIEM_ENTRY ? ["@dusk-network/networks", "viem"] : ["@dusk-network/networks"];
 
-      assert.doesNotMatch(code, /\bWebAssembly\b|\.wasm["']/i, file);
-      // The page's globals (a sync's `window` is its span of blocks), and browser storage.
-      assert.doesNotMatch(code, /(?<![\w$.])(?:window|document|chrome|browser)\s*[.[]/, file);
-      assert.doesNotMatch(code, /\b(?:localStorage|sessionStorage|indexedDB)\b/, file);
-      assert.doesNotMatch(code, /\bimport\s*\(/, file);
-      assert.doesNotMatch(code, /^await\b/m, file);
-      // Nor a lookbehind, which older Safari can't parse.
-      assert.doesNotMatch(code, /\(\?<[=!]/, file);
-      // Its imports are the networks' rules and the package's own modules,
-      // and for DuskEVM's withdrawals viem, which no other entry point takes.
-      assert.ok(from.length > 0 || SELF_CONTAINED.includes(/** @type {string} */ (entry)) || DATA.includes(file), file);
-      assert.equal([...code.matchAll(/^import\b/gm)].length, [...code.matchAll(/^import\b[^;]*?\bfrom\s+"[^"]+";/gm)].length, `${file}: every import is read`);
-      for (const each of from) {
-        assert.ok(
-          each === "@dusk-network/networks" || (each.startsWith("./") && own.has(`./src/${each.slice(2)}`)) || (each === "viem" && entry === VIEM_ENTRY),
-          `${file}: ${each}`
-        );
+      assert.deepEqual(outside.filter((each) => !allowed.includes(each)), [], entry);
+      assert.equal(outside.includes("viem"), entry === VIEM_ENTRY, entry);
+      for (const file of files) {
+        // The code, without its comments.
+        const { code } = moduleOf(file);
+
+        if (file !== DRIVER_LOADER) assert.doesNotMatch(code, /\bWebAssembly\b|\.wasm["']/i, file);
+        // The page's globals (a sync's `window` is its span of blocks), and browser storage.
+        assert.doesNotMatch(code, /(?<![\w$.])(?:window|document|chrome|browser)\s*[.[]/, file);
+        assert.doesNotMatch(code, /\b(?:localStorage|sessionStorage|indexedDB)\b/, file);
+        assert.doesNotMatch(code, /\bimport\s*\(/, file);
+        assert.doesNotMatch(code, /^await\b/m, file);
+        // Nor a lookbehind, which older Safari can't parse.
+        assert.doesNotMatch(code, /\(\?<[=!]/, file);
+        assert.equal([...code.matchAll(/^import\b/gm)].length, [...code.matchAll(/^import\b[^;]*?\bfrom\s+"[^"]+";/gm)].length, `${file}: every import is read`);
       }
     }
   });
 
-  it("lets an app that follows deposits on the explorer alone load just that: /bridge-explorer loads neither the RPC path nor /history", () => {
-    assert.deepEqual(loads(pkg.exports["./bridge-explorer"].default), ["./src/account.js", "./src/bls.js", "./src/bridge-common.js", "./src/bridge-explorer.js", "./src/format.js", "./src/hex.js", "./src/jubjub.js", "./src/keccak.js", "./src/values.js"]);
-    assert.ok(loads(pkg.exports["./bridge"].default).includes("./src/history.js"));
-  });
-
-  it("keeps viem to DuskEVM's withdrawals, and the entries they import free of it", () => {
-    for (const entry of ENTRIES.filter((each) => each !== VIEM_ENTRY)) {
-      assert.doesNotMatch(source(pkg.exports[entry].default), /from\s+"viem"|import\s*\(\s*"viem"/, entry);
+  it("keeps the primitives' entry points, /sozu and /duskevm light, and lets /bridge-explorer load neither the RPC path nor /history", () => {
+    for (const entry of PRIMITIVE) {
+      assert.deepEqual(loads(entry).files.filter((file) => !file.startsWith("packages/primitives/dist/")), [`dist/${entry.slice(2)}.js`], entry);
     }
-
-    assert.match(source(pkg.exports[VIEM_ENTRY].default), /from "viem";/);
+    for (const entry of ["./sozu", "./duskevm"]) {
+      assert.deepEqual(loads(entry).files.filter((file) => /packages\/(archive|dusk-node)\//.test(file)), [], entry);
+    }
+    assert.deepEqual(loads("./bridge-explorer").files.filter((file) => !file.startsWith("packages/primitives/dist/")), [
+      "dist/bridge-explorer.js",
+      "packages/protocols/dist/bridge-explorer.js",
+      "packages/protocols/dist/bridge/common.js",
+      "packages/protocols/dist/bridge/explorer.js",
+      "packages/protocols/dist/internal/util.js",
+    ]);
+    assert.ok(loads("./bridge").files.includes("packages/protocols/dist/history.js"));
   });
 
   it("packs only the code, the types and the docs", () => {
@@ -260,8 +262,7 @@ describe("the package", () => {
 
     const expected = [
       "CHANGELOG.md", "LICENSE", "README.md", "package.json",
-      ...ENTRIES.flatMap((entry) => [`src/${entry.slice(2)}.js`, `src/${entry.slice(2)}.d.ts`]),
-      ...SHARED.map((path) => path.slice(2)),
+      ...ENTRIES.flatMap((entry) => [`dist/${entry.slice(2)}.js`, `dist/${entry.slice(2)}.d.ts`]),
     ];
     assert.deepEqual(packed.files.map((/** @type {{ path: string }} */ f) => f.path).sort(), expected.sort());
   });
