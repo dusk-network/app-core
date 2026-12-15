@@ -42,8 +42,8 @@ export type HistoryState = {
   /** The height the history covers down from: `finalized - FINALITY_MARGIN`. */
   target: number;
   updatedAt: number;
-  /** The next window, in blocks: the first window's where there's none. */
-  window?: number | undefined;
+  /** The next window, in blocks. */
+  window: number;
   [field: string]: unknown;
 };
 
@@ -543,5 +543,7 @@ function stateFrom(fields: { [field: string]: unknown; account: string; covered:
     throw new Error("The history's state has no head");
   }
 
-  return { ...fields, finalized, genesis, headAt, target };
+  const window = typeof fields["window"] === "number" && Number.isFinite(fields["window"]) && fields["window"] > 0 ? fields["window"] : FIRST_WINDOW;
+
+  return { ...fields, finalized, genesis, headAt, target, window };
 }

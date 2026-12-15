@@ -6,6 +6,7 @@
  * @module
  */
 
+import { hasZeroProofPadding } from "@dusk-network/contracts/codecs";
 import type { Network, NetworkRef } from "@dusk-network/networks";
 import { archivedVec, isAccount, isEvmAddress, toHex } from "@dusk-network/primitives";
 import { decodeEventLog, encodeAbiParameters, fromRlp, keccak256, parseAbi, toRlp } from "viem";
@@ -405,6 +406,7 @@ export function checkedCall(
 
   if (proof) {
     if (call.kind !== "prove" || call.disputeGameIndex !== proof.disputeGameIndex || call.proofNodes !== proof.withdrawalProof.length) badCall();
+    if (!hasZeroProofPadding(fnArgs)) badCall();
 
     const root = fnArgs.length - PROVE_ROOT;
     const { latestBlockhash, messagePasserStorageRoot, stateRoot, version } = proof.outputRootProof;

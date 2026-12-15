@@ -219,3 +219,17 @@ export function decodeProveWithdrawalTransaction(bytes: Uint8Array): ProveWithdr
     },
   };
 }
+
+function isZeroRange(bytes: Uint8Array, from: number, to: number): boolean {
+  for (let i = from; i < to; i++) if (bytes[i] !== 0) return false;
+  return true;
+}
+
+/** Whether every alignment padding gap in an encoded `proveWithdrawalTransaction` payload is zero-filled. */
+export function hasZeroProofPadding(bytes: Uint8Array, decoded: ProveWithdrawalArgs = decodeProveWithdrawalTransaction(bytes)): boolean {
+  const root = bytes.length - 312;
+  const { start, length } = vector(bytes, root + 304, root, 8);
+  const nodeBytesEnd = decoded.withdrawalProof.reduce((sum, node) => sum + node.length, 0);
+  const withdrawalDataEnd = start + length * 8 + decoded.withdrawal.data.length;
+  return isZeroRange(bytes, nodeBytesEnd, start) && isZeroRange(bytes, withdrawalDataEnd, root);
+}

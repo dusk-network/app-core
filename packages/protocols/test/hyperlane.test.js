@@ -1,18 +1,21 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
+import { createDuskNode } from "@dusk-network/dusk-node";
 import { compileDeployment } from "@dusk-network/networks";
 import { accountToRawKey, fromHex, toHex } from "@dusk-network/primitives";
 import { decodeFunctionData, encodeAbiParameters, encodeFunctionResult, pad, toEventSelector } from "viem";
 
 import {
   DELIVERY_HEIGHTS,
+  EVM_TRANSFER_GAS_FALLBACK,
   HYPERLANE_EVM_ABI,
   HYPERLANE_GAS,
   HyperlaneError,
   MAILBOX_NEW_PAYER_MEMORY,
   createHyperlane,
   duskRecipientHash,
+  readClaimPendingFor,
   readTransferRemote,
 } from "@dusk-network/protocols/hyperlane";
 
@@ -248,7 +251,7 @@ describe("a message, followed", () => {
       const { asked, routes } = routesOf(booked(), { events: () => ({ contractEvents: { json } }) });
       const id = await routes.dispatchedId(`0x${TX.toUpperCase()}`, 4_888_567n);
 
-      assert.deepEqual(asked, [{ query: "contractEvents(height: 4888567) { json }" }]);
+      assert.deepEqual(asked, [{ query: "query { contractEvents(height: 4888567) { json } }" }]);
 
       return id;
     };
@@ -271,7 +274,7 @@ describe("a message, followed", () => {
     const { asked, routes } = routesOf(booked(), { events });
 
     assert.deepEqual(await routes.processedOnDusk(`0x${MESSAGE}`, { from: 4_888_144n, to: 4_888_147n }), { hash: delivery, height: 4_888_146n });
-    assert.deepEqual(asked, [{ query: [4_888_144, 4_888_145, 4_888_146, 4_888_147].map((h) => `h${h}: contractEvents(height: ${h}) { json }`).join(" ") }]);
+    assert.deepEqual(asked, [{ query: `query { ${[4_888_144, 4_888_145, 4_888_146, 4_888_147].map((h) => `h${h}: contractEvents(height: ${h}) { json }`).join(" ")} }` }]);
     assert.equal(await routes.processedOnDusk("44".repeat(32), { from: 4_888_144n, to: 4_888_147n }), null);
 
     // No more than 41 blocks a search; none for an empty range.
@@ -280,6 +283,33 @@ describe("a message, followed", () => {
     assert.equal(asked[0]?.query?.split(": contractEvents").length, DELIVERY_HEIGHTS + 1);
     assert.equal(await routes.processedOnDusk(MESSAGE, { from: 5, to: 4 }), null);
     assert.equal(asked.length, 1);
+  });
+
+  it("sends complete GraphQL query documents through createDuskNode for both tracking directions", async () => {
+    /** @type {string[]} */
+    const bodies = [];
+    const delivery = "bbf13d74c6451e0d5042b550ad543f359db88b8ec40916f0fb5f298bfe457a25";
+    const node = createDuskNode({
+      url: "https://node.example.test",
+      fetch: async (url, init) => {
+        assert.equal(url, "https://node.example.test/on/graphql/query");
+        const body = String(init?.body ?? "");
+        bodies.push(body);
+        assert.match(body, /^query\s*\{[\s\S]*\}$/);
+        if (body.includes("h123:")) {
+          return new Response(JSON.stringify({ data: { h123: { json: [] }, h124: { json: [event({ origin: delivery, topic: "process_id" })] } } }));
+        }
+        return new Response(JSON.stringify({ data: { contractEvents: { json: [event({})] } } }));
+      },
+    });
+    const routes = createHyperlane({ evm: async () => null, hyperlane: HYPERLANE, node });
+
+    assert.equal(await routes.dispatchedId(TX, 123n), `0x${MESSAGE}`);
+    assert.deepEqual(await routes.processedOnDusk(`0x${MESSAGE}`, { from: 123, to: 124 }), { hash: delivery, height: 124n });
+    assert.deepEqual(bodies, [
+      "query { contractEvents(height: 123) { json } }",
+      "query { h123: contractEvents(height: 123) { json } h124: contractEvents(height: 124) { json } }",
+    ]);
   });
 
   it("leaves the EVM chain as the Mailbox's DispatchId, with the token's SentTransferRemote, from the receipt", async () => {
@@ -430,6 +460,11 @@ describe("a claim of a route's escrow", () => {
     assert.equal(other.fnName, "claim_pending_for");
     assert.equal(other.gasLimit, 80_000_000n);
     assert.equal(toHex(other.fnArgs), `${toHex(accountToRawKey(TRAFFIC) ?? [])}${"00".repeat(7)}`);
+    assert.equal(readClaimPendingFor(other.fnArgs), TRAFFIC);
+    assert.equal(readClaimPendingFor(`0x${toHex(other.fnArgs)}`), TRAFFIC);
+    const dirty = other.fnArgs.slice();
+    dirty[199] = 1;
+    assert.equal(readClaimPendingFor(dirty), null);
   });
 
   it("is refused with nothing held, the token paused, its gas past the bound, the signer short, or no account", async () => {
@@ -475,5 +510,49 @@ describe("a transfer back to Dusk", () => {
     await assert.rejects(routesOf(booked(), { routers: { EURd: `0x${USDD.route}` } }).routes.inboundRequest(base), refused("route-not-as-booked"));
     await assert.rejects(routesOf().routes.inboundRequest({ ...base, recipient: TRAFFIC_EVM }), refused("not-an-account"));
     await assert.rejects(routesOf().routes.inboundRequest({ ...base, amount: 0n }), refused("not-carried"));
+
+    // An eth_call returning empty "0x" cannot decode a bytes32 message ID and must be rejected.
+    const emptySim = routesOf(booked(), {
+      more: {
+        eth_call: (params) => {
+          const { functionName } = decodeFunctionData({ abi: HYPERLANE_EVM_ABI, data: params[0].data });
+          if (functionName === "routers") return encodeFunctionResult({ abi: HYPERLANE_EVM_ABI, functionName, result: `0x${EURD.route}` });
+          if (functionName === "quoteTransferRemote") return encodeFunctionResult({ abi: HYPERLANE_EVM_ABI, functionName, result: [{ amount: 1n, token: ZERO }] });
+          return "0x";
+        },
+      },
+    }).routes;
+    await assert.rejects(emptySim.inboundRequest(base));
+  });
+
+  it("reads EVM account state, transfer gas with fallback, tx value, and guards missing log blockNumber", async () => {
+    const { routes } = routesOf(booked(), {
+      more: {
+        eth_call: (params) => {
+          const { functionName } = decodeFunctionData({ abi: HYPERLANE_EVM_ABI, data: params[0].data });
+          if (functionName === "balanceOf") return encodeFunctionResult({ abi: HYPERLANE_EVM_ABI, functionName, result: 25_000_000n });
+          if (functionName === "quoteGasPayment") return encodeFunctionResult({ abi: HYPERLANE_EVM_ABI, functionName, result: 42_000n });
+          throw new Error(`unexpected ${functionName}`);
+        },
+        eth_estimateGas: () => "0x3d090",
+        eth_gasPrice: () => "0x3b9aca00",
+        eth_getBalance: () => "0xde0b6b3a7640000",
+        eth_getLogs: () => [{ removed: false, transactionHash: `0x${"ab".repeat(32)}` }],
+        eth_getTransactionByHash: () => ({ value: "0x64" }),
+      },
+    });
+
+    assert.deepEqual(await routes.evmState(EURD, TRAFFIC_EVM), {
+      balance: 25_000_000n,
+      deliveryFeeWei: 42_000n,
+      gasCoinWei: 1_000_000_000_000_000_000n,
+      gasPriceWei: 1_000_000_000n,
+    });
+    assert.equal(await routes.transferGas(EURD, { amount: 1n, owner: TRAFFIC_EVM, recipient: TRAFFIC_HASH, value: 42_000n }), 250_000n);
+    assert.equal(await routes.evmValue(`0x${"11".repeat(32)}`), 100n);
+    assert.deepEqual(await routes.processedOnEvm(`0x${"22".repeat(32)}`, 10), { at: null, hash: `0x${"ab".repeat(32)}` });
+
+    const fallback = routesOf(booked(), { more: { eth_estimateGas: () => { throw new Error("revert"); } } }).routes;
+    assert.equal(await fallback.transferGas(EURD, { amount: 1n, owner: TRAFFIC_EVM, recipient: TRAFFIC_HASH, value: 0n }), EVM_TRANSFER_GAS_FALLBACK);
   });
 });

@@ -135,6 +135,8 @@ const PLAIN_AMOUNT = /^(\d+([.,]\d*)?|[.,]\d+)$/;
 const PLAIN_LUX = /^\d+$/;
 // A line break of any kind.
 const LINE_BREAK = /[\n\v\f\r\u0085\u2028\u2029]/;
+// Any raw C0 or C1 control character that shouldn't survive outer whitespace trimming in a canonical link.
+const CONTROL = /[\u0000-\u001F\u007F-\u009F]/;
 // A space or a line break of any kind, which ends a link in text, as a chat ends one: a next line (U+0085) among
 // them, which `\s` leaves out.
 const SPACES = /[\s\u0085]+/;
@@ -300,7 +302,7 @@ type Read = { link: PaymentLink; params: URLSearchParams | null } | { problem: s
  */
 function duskForm(raw: string): Read | null {
   // Readers differ on what follows a #, a fragment to leave out or more of the query: it's read as neither.
-  if (raw.includes("#")) return { problem: LINK_UNREADABLE };
+  if (raw.includes("#") || CONTROL.test(raw)) return { problem: LINK_UNREADABLE };
 
   const rest = raw.replace(/^dusk:/i, "").replace(/^\/+/, "");
   const q = rest.indexOf("?");
@@ -375,6 +377,7 @@ function walletForm(raw: string, walletUrl: string | undefined): Read | undefine
   const ours = Object.values(networks).find((net) => net.apps.wallet && `${trimmed(net.apps.wallet)}${SEND_PATH}` === page);
 
   if (!ours && (!walletUrl || `${trimmed(walletUrl)}${SEND_PATH}` !== page)) return undefined;
+  if (CONTROL.test(raw)) return { problem: LINK_UNREADABLE };
 
   // Its fragment is the browser's: the page it opens leaves it out, and so does this.
   const params = fieldsOf(url.searchParams);
@@ -414,6 +417,7 @@ function walletForm(raw: string, walletUrl: string | undefined): Read | undefine
 function readLink(raw: string, walletUrl: string | undefined): Read | null {
   if (!raw) return null;
   if (/^dusk:/i.test(raw)) return duskForm(raw);
+  if (/^[\u0000-\u001F\u007F-\u009F]+dusk:/i.test(raw)) return { problem: LINK_UNREADABLE };
 
   const https = walletForm(raw, walletUrl);
 
@@ -477,7 +481,8 @@ const amountUnread = (params: URLSearchParams): boolean =>
 const said = (read: Omit<LinkRead, "network">): LinkRead => ({ ...read, network: chainLabel(read.chainId) });
 
 /** Whether a word of text is a payment link, refused or not: a `dusk:` link, or a link to the web wallet's Send. */
-const isLink = (word: string, walletUrl: string | undefined): boolean => !NO_LINK.test(word) && (/^dusk:/i.test(word) || walletForm(word, walletUrl) !== undefined);
+const isLink = (word: string, walletUrl: string | undefined): boolean =>
+  !NO_LINK.test(word) && (/^[\u0000-\u001F\u007F-\u009F]*dusk:/i.test(word) || walletForm(word, walletUrl) !== undefined);
 
 /**
  * Validate one whole link for Send on the selected network. Text with more

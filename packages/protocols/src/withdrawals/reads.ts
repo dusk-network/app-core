@@ -52,7 +52,7 @@ import {
   encodeStatusForGame,
   encodeVirtualGameHubId,
   type LatestGame,
-} from "@dusk-network/contracts";
+} from "@dusk-network/contracts/codecs";
 import type { Network } from "@dusk-network/networks";
 
 import { readContract } from "../history.js";

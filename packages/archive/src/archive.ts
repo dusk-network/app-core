@@ -4,7 +4,7 @@
  * @module
  */
 
-import { createQuery, isJsonObject, limitOf, type Fetch, type JsonObject } from "@dusk-network/dusk-node";
+import { createQuery, isJsonObject, limitOf, type JsonObject, type TextFetch } from "@dusk-network/dusk-node";
 import { networks } from "@dusk-network/networks";
 import { Fault, messageOf, parseServiceUrl } from "@dusk-network/primitives";
 
@@ -60,7 +60,7 @@ export type ArchiveOptions = {
   /** The archive's base URL, a path under it kept: https, or http on this machine. With `query`, only the name refusals are kept under. */
   url: string;
   /** The `fetch` to send requests with; the page's when it's left out. */
-  fetch?: Fetch | undefined;
+  fetch?: TextFetch | undefined;
   /** The app's GraphQL caller, in place of `fetch`. */
   query?: GraphqlCaller | undefined;
   /** Where refusals are kept; this archive alone remembers them when not given. */

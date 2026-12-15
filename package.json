@@ -114,7 +114,7 @@
     "pretypecheck": "npm run build",
     "typecheck": "tsc -p test-types && tsc -p tsconfig.test-types.json",
     "check:versions": "node scripts/check-versions.js",
-    "check:jsr": "npx --yes jsr@0.14.3 publish --dry-run --allow-dirty",
+    "check:pack": "node scripts/check-pack.js",
     "generate:confusables": "node scripts/generate-confusables.js",
     "prefetch:drivers": "npm run build",
     "fetch:drivers": "node scripts/fetch-drivers.js",
@@ -127,7 +127,7 @@
     "@dusk-network/protocols": "^0.1.0"
   },
   "peerDependencies": {
-    "@dusk-network/networks": ">=0.4.0 <0.7.0",
+    "@dusk-network/networks": "^0.6.0",
     "viem": "^2.55.2"
   },
   "peerDependenciesMeta": {

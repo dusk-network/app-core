@@ -658,8 +658,54 @@ describe("a proof that isn't prepared", () => {
       like((await withdrawals.prepareProof(TX, { submitter: SUBMITTER })).call.decoded, { disputeGameIndex: 229n, kind: "prove" });
       like((await withdrawals.prepareProof(TX, { submitter: SUBMITTER })).call.decoded, { disputeGameIndex: 229n, kind: "prove" });
       assert.deepEqual(asked, [url]);
+
+      // A custom manifest missing a Portal SHA-256 pin rejects before fetching or instantiating any WASM.
+      asked.length = 0;
+      let instantiated = 0;
+      const realInstantiate = WebAssembly.instantiate;
+      Object.defineProperty(WebAssembly, "instantiate", {
+        configurable: true,
+        value: (...args) => {
+          instantiated += 1;
+          return Reflect.apply(realInstantiate, WebAssembly, args);
+        },
+      });
+      try {
+        const unpinnedNet = {
+          ...TESTNET,
+          duskEvm: {
+            ...TESTNET.duskEvm,
+            drivers: {
+              ...TESTNET.duskEvm.drivers,
+              optimismPortal: { file: pin.file, sha256: undefined },
+            },
+          },
+        };
+        const unpinned = createWithdrawals(withdrawalsOn(walletGames({ resolved: OLD }).chain, { drivers: undefined, driversUrl: "https://drivers.example.test", network: /** @type {any} */ (unpinnedNet) }));
+        await assert.rejects(unpinned.prepareProof(TX, { submitter: SUBMITTER }), /sha256 must be 64 hex digits/i);
+        assert.deepEqual(asked, []);
+        assert.equal(instantiated, 0);
+      } finally {
+        Object.defineProperty(WebAssembly, "instantiate", { configurable: true, value: realInstantiate });
+      }
     } finally {
       globalThis.fetch = real;
     }
+  });
+
+  it("refuses an injected Portal driver that writes non-zero alignment padding bytes", withDriver, async () => {
+    const games = walletGames({ resolved: OLD });
+    const dirtyPadding = {
+      ...jsonDriver(portal),
+      /** @param {string} fn @param {string} json */
+      encodeInputFn: (fn, json) => {
+        const out = Uint8Array.from(portal.encodeInputFn(fn, json));
+        if (fn === "proveWithdrawalTransaction") out[2] = 0xa5;
+        return out;
+      },
+    };
+    const withdrawals = createWithdrawals(withdrawalsOn(games.chain, { drivers: { optimismPortal: dirtyPadding } }));
+
+    await refused(withdrawals.prepareProof(TX, { submitter: SUBMITTER }), "bad-call");
   });
 });

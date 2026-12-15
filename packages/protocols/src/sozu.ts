@@ -23,7 +23,7 @@ import {
   encodeSozuAccount,
   encodeSozuAmount,
   encodeU64 as encodeU64Le,
-} from "@dusk-network/contracts";
+} from "@dusk-network/contracts/codecs";
 import { networks, type NetworkRef } from "@dusk-network/networks";
 import { U64_MAX, amountLocale, fromHex, isContractId, luxOf, parseContractId, positiveBigInt } from "@dusk-network/primitives";
 

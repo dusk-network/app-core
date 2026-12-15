@@ -6,7 +6,7 @@
 
 import { Fault, messageOf } from "@dusk-network/primitives";
 
-import { ask, faultOf, limitOf, ruskWordsOf, type Fetch, type ReadOptions } from "./http.js";
+import { ask, faultOf, limitOf, ruskWordsOf, type ReadOptions, type TextFetch } from "./http.js";
 import { fieldOf, parseJsonExact } from "./json.js";
 
 /** An object of parsed JSON, whose fields are to be checked. */
@@ -22,7 +22,7 @@ export type Query = (text: string, options?: ReadOptions) => Promise<JsonObject>
  * browser sends it without asking first. An integer past 2^53 is text in the
  * answer. `who` names the other side in errors.
  */
-export function createQuery({ fetch, timeoutMs, url, who }: { url: string; fetch: Fetch; timeoutMs: number; who: string }): Query {
+export function createQuery({ fetch, timeoutMs, url, who }: { url: string; fetch: TextFetch; timeoutMs: number; who: string }): Query {
   return async (text, options = {}) => {
     const answer = await ask({
       fetch,

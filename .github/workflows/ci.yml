@@ -40,5 +40,5 @@ jobs:
       - run: npm run check:versions
       - run: npm test
       - run: npm run typecheck
-      # What the publish workflow sends to JSR, checked with the same CLI.
-      - run: npm run check:jsr
+      # Verify every workspace package and the root facade pack cleanly without WASM binaries.
+      - run: npm run check:pack

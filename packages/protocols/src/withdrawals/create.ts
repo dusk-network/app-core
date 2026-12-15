@@ -7,7 +7,8 @@
  * @module
  */
 
-import { createDriverCache, encodeFinalizeWithdrawalTransaction, encodeProveWithdrawalTransactionWithDriver, type DuskDataDriver, type LatestGame, type ProveWithdrawalArgs } from "@dusk-network/contracts";
+import { encodeFinalizeWithdrawalTransaction, type LatestGame, type ProveWithdrawalArgs } from "@dusk-network/contracts/codecs";
+import { createDriverLoader, encodeProveWithdrawalTransactionWithDriver, type DuskDataDriver } from "@dusk-network/contracts/driver";
 import type { Network } from "@dusk-network/networks";
 import { wholeOf, withdrawalGasLimit } from "@dusk-network/primitives";
 import { keccak256, numberToHex } from "viem";
@@ -22,7 +23,6 @@ import {
   duskEvmContracts,
   isCandidateGame,
   isEligibleGame,
-  wallTime,
   type ClaimDate,
   type DuskTip,
   type GameRules,
@@ -226,17 +226,18 @@ function proofEncoderOf(options: WithdrawalsOptions, net: Network): ((withdrawal
   }
 
   const pin = net.duskEvm?.drivers?.optimismPortal;
+  const file = typeof pin?.file === "string" ? pin.file.trim() : "";
   const base = String(options.driversUrl ?? "")
     .trim()
     .replace(/\/+$/, "");
 
-  if (!pin || !base) return null;
+  if (!pin || !file || !base) return null;
 
-  const url = `${base}/${pin.file}`;
-  const pinned = createDriverCache();
+  const url = `${base}/${file}`;
+  const load = createDriverLoader();
 
   return async (withdrawal, proof) => {
-    const driver: DuskDataDriver = await pinned.get(url, { sha256: pin.sha256 });
+    const driver: DuskDataDriver = await load(url, pin.sha256);
 
     return encodeProveWithdrawalTransactionWithDriver(driver, proveArgs(withdrawal, proof), { sha256: pin.sha256 });
   };
@@ -855,7 +856,7 @@ export function createWithdrawals(options: WithdrawalsOptions): Withdrawals {
           })();
     const [tip, values] = await Promise.all([snapshot.tip ?? latestBlock(), read]);
     const clock = contractClock(timestamp, tip);
-    const provenAt = BigInt(wallTime(timestamp, clock, tip) / 1_000);
+    const provenAt = clock === "height" ? BigInt(tip.timestamp) + timestamp - 10n * BigInt(tip.height) : timestamp;
     const { blacklisted, check, proper, respected } = values;
     const [createdAt, resolvedAt, status, maxClock] = values.game;
     const game =

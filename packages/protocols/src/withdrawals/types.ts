@@ -4,7 +4,7 @@
  * @module
  */
 
-import type { DuskDataDriver } from "@dusk-network/contracts";
+import type { DuskDataDriver } from "@dusk-network/contracts/driver";
 import type { Network, NetworkRef } from "@dusk-network/networks";
 
 import type { ClaimCall, ClaimDate, DuskTip, ProveCall, WithdrawalFacts } from "../duskevm.js";

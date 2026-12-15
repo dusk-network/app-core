@@ -16,10 +16,16 @@ import { countingFetch, readWhole } from "../scripts/measure-reads.js";
 import { releaseNotes } from "../scripts/release-notes.js";
 
 describe("the release scripts", () => {
-  it("want the same version in package.json, jsr.json and the tag", () => {
-    assert.equal(versionProblem({ npm: "0.1.0", jsr: "0.1.0", tag: "v0.1.0" }), null);
-    assert.match(versionProblem({ npm: "0.1.0", jsr: "0.2.0" }) ?? "", /jsr\.json has 0\.2\.0/);
-    assert.match(versionProblem({ npm: "0.1.0", jsr: "0.1.0", tag: "v0.1.1" }) ?? "", /the tag is v0\.1\.1/);
+  it("validate workspace internal dependency ranges and the release tag", () => {
+    const root = { name: "@dusk-network/app-core", version: "0.21.0", dependencies: { "@dusk-network/primitives": "^0.1.0" }, peerDependencies: { "@dusk-network/networks": "^0.6.0" } };
+    const packages = [
+      { name: "@dusk-network/primitives", version: "0.1.0" },
+      { name: "@dusk-network/networks", version: "0.6.0" },
+    ];
+
+    assert.equal(versionProblem({ packages, root, tag: "v0.21.0" }), null);
+    assert.match(versionProblem({ packages, root, tag: "v0.21.1" }) ?? "", /the tag is v0\.21\.1/);
+    assert.match(versionProblem({ packages: [{ name: "@dusk-network/primitives", version: "0.2.0" }, packages[1]], root }) ?? "", /requires @dusk-network\/primitives@\^0\.1\.0, workspace has 0\.2\.0/);
   });
 
   it("take a version's section of the CHANGELOG, and nothing for an empty one", () => {

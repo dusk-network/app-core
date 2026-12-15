@@ -27,8 +27,8 @@ export type DuskNameAccounts = { account?: MoonlightKey; address?: PhoenixAddres
 /** Why a name gave nothing to send to. */
 export type DuskNameReason = "invalid_name" | "not_registered" | "expired" | "no_account" | "lookup_failed";
 
-/** A name looked up: what it points to, or why it points nowhere. */
-export type DuskNameResult = ({ ok: true; name: string } & DuskNameAccounts) | { ok: false; name: string; reason: DuskNameReason };
+/** A name looked up: what it points to, or why it points nowhere (with `rawStatus` when the lens answered a status). */
+export type DuskNameResult = ({ ok: true; name: string } & DuskNameAccounts) | { ok: false; name: string; reason: DuskNameReason; rawStatus?: string };
 
 /** A verified primary name looked up: the name, null for none, or a failed lookup. */
 export type PrimaryNameResult = { ok: true; name: string | null } | { ok: false };
@@ -273,18 +273,18 @@ export function createDuskNames(options: {
   const primaries = createLookupCache<PrimaryNameResult>({ ttlMs, now, keep: (result) => result.ok });
 
   const lookUpName = async (name: string): Promise<DuskNameResult> => {
-    const fail = (reason: DuskNameReason): DuskNameResult => ({ ok: false, name, reason });
+    const fail = (reason: DuskNameReason, rawStatus?: string): DuskNameResult => ({ ok: false, name, reason, ...(rawStatus !== undefined ? { rawStatus } : {}) });
 
     try {
       const resolution = await read((lens) => lens.resolve(name, DUSK_NAME_RECORDS));
-      const status = isObject(resolution) ? resolution["status"] : undefined;
+      const status = isObject(resolution) && typeof resolution["status"] === "string" ? resolution["status"] : undefined;
 
-      if (status === "Absent" || status === "Released") return fail("not_registered");
-      if (status === "Grace" || status === "Expired") return fail("expired");
-      if (status !== "Active") return fail("lookup_failed");
+      if (status === "Absent" || status === "Released") return fail("not_registered", status);
+      if (status === "Grace" || status === "Expired") return fail("expired", status);
+      if (status !== "Active") return fail("lookup_failed", status);
       const accounts = recordsOf(resolution);
 
-      return accounts.account || accounts.address ? { ok: true, name, ...accounts } : fail("no_account");
+      return accounts.account || accounts.address ? { ok: true, name, ...accounts } : fail("no_account", status);
     } catch {
       return fail("lookup_failed");
     }
@@ -320,6 +320,8 @@ export function createDuskNames(options: {
     resolveName,
     primaryName(account: unknown): Promise<PrimaryNameResult> {
       const key = typeof account === "string" ? account.trim() : "";
+
+      if (!key) return Promise.resolve({ ok: true, name: null });
 
       // Only an account, a Moonlight key, can have a primary name; the answer is kept, so the key is checked once.
       return primaries.get(key, () => (isMoonlightKey(key) ? lookUpPrimary(key) : Promise.resolve({ ok: true, name: null })));

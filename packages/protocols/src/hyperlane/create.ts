@@ -24,7 +24,7 @@ import {
   encodeQuoteTransferRemote,
   encodeRecipientHash,
   encodeTransferRemote,
-} from "@dusk-network/contracts";
+} from "@dusk-network/contracts/codecs";
 import type { Hyperlane, HyperlaneToken } from "@dusk-network/networks";
 import { U64_MAX, checksumAddress, fromHex, isMoonlightKey, toHex, type EvmAddress } from "@dusk-network/primitives";
 import { decodeEventLog, decodeFunctionResult, encodeFunctionData, numberToHex, toEventSelector } from "viem";
@@ -32,6 +32,7 @@ import { decodeEventLog, decodeFunctionResult, encodeFunctionData, numberToHex, 
 import { listOf, prop } from "../internal/util.js";
 import {
   DELIVERY_HEIGHTS,
+  EVM_TRANSFER_GAS_FALLBACK,
   HYPERLANE_EVM_ABI,
   HYPERLANE_GAS,
   HyperlaneError,
@@ -97,6 +98,14 @@ export type DuskRequest = {
 /** The gas a request is built with: the node's price, and the most the app lets a wallet be asked for. */
 export type GasTerms = { gasPrice: bigint; gasLimitUpper?: bigint | null | undefined };
 
+/** The EVM side of a transfer to Dusk for an account; each figure is null where its read failed. */
+export type EvmState = {
+  balance: bigint | null;
+  deliveryFeeWei: bigint | null;
+  gasCoinWei: bigint | null;
+  gasPriceWei: bigint | null;
+};
+
 /** A transfer back to Dusk, simulated, for the EVM wallet to send. */
 export type InboundRequest = { from: EvmAddress; to: EvmAddress; data: Hex; value: bigint };
 
@@ -117,10 +126,16 @@ export type HyperlaneRoutes = Readonly<{
   dispatchedId(txHash: string, blockHeight: bigint | number): Promise<Hex | null>;
   /** The Dusk transaction that delivered a message, in blocks `from` to `to`, 41 at most; null where none of them has it. */
   processedOnDusk(messageId: string, blocks: { from: bigint | number; to: bigint | number }): Promise<{ hash: string; height: bigint } | null>;
+  /** The EVM account's token balance, gas coin, gas price, and quoted delivery fee. */
+  evmState(token: HyperlaneToken, owner: string): Promise<EvmState>;
+  /** Estimated EVM gas for `transferRemote`, falling back to `EVM_TRANSFER_GAS_FALLBACK` when estimation fails. */
+  transferGas(token: HyperlaneToken, transfer: { amount: bigint; owner: string; recipient: string; value: bigint }): Promise<bigint>;
   /** What a transfer back to Dusk charges, as the EVM token quotes it: its coin (`native`) and the token. */
   transferCharge(token: HyperlaneToken, transfer: { amount: bigint; recipient: string }): Promise<{ native: bigint; token: bigint }>;
   deliveredOnEvm(messageId: string): Promise<boolean>;
   evmTransfer(txHash: string, token: HyperlaneToken): Promise<EvmTransfer | null>;
+  /** The native coin value carried by an EVM transaction, or null when not found. */
+  evmValue(txHash: string): Promise<bigint | null>;
   processedOnEvm(messageId: string, fromBlock: bigint | number): Promise<{ at: number | null; hash: Hex } | null>;
   evmHead(): Promise<bigint>;
   transferRequest(request: GasTerms & { token: HyperlaneToken; amount: bigint; recipient: string; sender: string; reviewedFee?: bigint | null | undefined }): Promise<DuskRequest & { fee: bigint }>;
@@ -257,7 +272,7 @@ export function createHyperlane({ evm, hyperlane, node }: HyperlaneOptions): Hyp
   }
 
   async function dispatchedId(txHash: string, blockHeight: bigint | number): Promise<Hex | null> {
-    const data = await node.query(`contractEvents(height: ${BigInt(blockHeight)}) { json }`);
+    const data = await node.query(`query { contractEvents(height: ${BigInt(blockHeight)}) { json } }`);
     const event = mailboxEvents(prop(data, "contractEvents"), "dispatch_id").find((each) => bare(prop(each, "origin")) === bare(txHash));
     const id = event === undefined ? null : messageIdOf(event);
 
@@ -270,7 +285,7 @@ export function createHyperlane({ evm, hyperlane, node }: HyperlaneOptions): Hyp
     for (let height = BigInt(from); height <= BigInt(to) && heights.length < DELIVERY_HEIGHTS; height += 1n) heights.push(height);
     if (!heights.length) return null;
 
-    const data = await node.query(heights.map((height) => `h${height}: contractEvents(height: ${height}) { json }`).join(" "));
+    const data = await node.query(`query { ${heights.map((height) => `h${height}: contractEvents(height: ${height}) { json }`).join(" ")} }`);
 
     for (const height of heights) {
       const event = mailboxEvents(prop(data, `h${height}`), "process_id").find((each) => messageIdOf(each) === bare(messageId));
@@ -282,6 +297,46 @@ export function createHyperlane({ evm, hyperlane, node }: HyperlaneOptions): Hyp
   }
 
   // ---- The EVM side's reads ------------------------------------------------------
+
+  async function evmState(token: HyperlaneToken, owner: string): Promise<EvmState> {
+    const account = evmRecipient(owner);
+    const settle = <T>(promise: Promise<T>): Promise<T | null> => promise.catch(() => null);
+    const [balance, gasCoinWei, gasPriceWei, deliveryFeeWei] = await Promise.all([
+      settle(
+        ethCall(token.evmToken, encodeFunctionData({ abi: HYPERLANE_EVM_ABI, args: [account], functionName: "balanceOf" })).then((data) =>
+          decodeFunctionResult({ abi: HYPERLANE_EVM_ABI, data, functionName: "balanceOf" })
+        )
+      ),
+      settle(evm("eth_getBalance", [account, "latest"]).then((value) => quantity(value))),
+      settle(evm("eth_gasPrice", []).then((value) => quantity(value))),
+      settle(
+        ethCall(token.evmToken, encodeFunctionData({ abi: HYPERLANE_EVM_ABI, args: [hyperlane.dusk.domain], functionName: "quoteGasPayment" })).then((data) =>
+          decodeFunctionResult({ abi: HYPERLANE_EVM_ABI, data, functionName: "quoteGasPayment" })
+        )
+      ),
+    ]);
+
+    return { balance, deliveryFeeWei, gasCoinWei, gasPriceWei };
+  }
+
+  async function transferGas(token: HyperlaneToken, { amount, owner, recipient, value }: { amount: bigint; owner: string; recipient: string; value: bigint }): Promise<bigint> {
+    try {
+      const from = evmRecipient(owner);
+      const hash = word(recipient, "The recipient's hash");
+      const data = encodeFunctionData({ abi: HYPERLANE_EVM_ABI, args: [hyperlane.dusk.domain, hash, amount], functionName: "transferRemote" });
+      const gas = quantity(await evm("eth_estimateGas", [{ data, from, to: token.evmToken, value: numberToHex(value) }]));
+
+      return gas ?? EVM_TRANSFER_GAS_FALLBACK;
+    } catch {
+      return EVM_TRANSFER_GAS_FALLBACK;
+    }
+  }
+
+  async function evmValue(txHash: string): Promise<bigint | null> {
+    const tx = await evm("eth_getTransactionByHash", [txHash]);
+
+    return quantity(prop(tx, "value"));
+  }
 
   async function transferCharge(token: HyperlaneToken, { amount, recipient }: { amount: bigint; recipient: string }): Promise<{ native: bigint; token: bigint }> {
     const hash = word(recipient, "The recipient's hash");
@@ -365,7 +420,9 @@ export function createHyperlane({ evm, hyperlane, node }: HyperlaneOptions): Hyp
 
     if (log === undefined || !isHexText(hash)) return null;
 
-    return { at: await blockTime(prop(log, "blockNumber")), hash: lowerHex(hash) };
+    const block = prop(log, "blockNumber");
+
+    return { at: block ? await blockTime(block) : null, hash: lowerHex(hash) };
   }
 
   async function evmHead(): Promise<bigint> {
@@ -542,8 +599,11 @@ export function createHyperlane({ evm, hyperlane, node }: HyperlaneOptions): Hyp
     if (reviewedFee !== null && charge.native !== reviewedFee) throw new HyperlaneError("fee-changed", { fee: charge.native });
 
     const data = encodeFunctionData({ abi: HYPERLANE_EVM_ABI, args: [hyperlane.dusk.domain, hash, amount], functionName: "transferRemote" });
+    const simulated = await evm("eth_call", [{ data, from: sender, to: token.evmToken, value: numberToHex(charge.native) }, "latest"]);
 
-    await evm("eth_call", [{ data, from: sender, to: token.evmToken, value: numberToHex(charge.native) }, "latest"]);
+    if (!isHexText(simulated)) throw new Error("The EVM chain's answer isn't hex");
+
+    decodeFunctionResult({ abi: HYPERLANE_EVM_ABI, data: simulated, functionName: "transferRemote" });
 
     return { data, from: sender, to: token.evmToken, value: charge.native };
   }
@@ -560,7 +620,9 @@ export function createHyperlane({ evm, hyperlane, node }: HyperlaneOptions): Hyp
     dispatchedId,
     escrow,
     evmHead,
+    evmState,
     evmTransfer,
+    evmValue,
     hyperlane,
     inboundRequest,
     paused,
@@ -568,6 +630,7 @@ export function createHyperlane({ evm, hyperlane, node }: HyperlaneOptions): Hyp
     processedOnEvm,
     tokenBalance,
     transferCharge,
+    transferGas,
     transferRequest,
   });
 }

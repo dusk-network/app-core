@@ -7,6 +7,14 @@ export function encodeStakeKey(account: string): Bytes {
   return bytes;
 }
 
+export function decodeStakeKey(bytes: Uint8Array): MoonlightKey {
+  view(bytes, 200);
+  for (let i = 193; i < 200; i++) {
+    if (bytes[i] !== 0) throw new RangeError("Non-zero stake key padding");
+  }
+  return accountAt(bytes, 0);
+}
+
 export type StakeInfo = {
   amount: { value: bigint; locked: bigint; eligibility: bigint } | null;
   reward: bigint;

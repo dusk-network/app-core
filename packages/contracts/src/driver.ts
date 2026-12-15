@@ -3,8 +3,8 @@
  */
 
 import { parseJsonExact, toHex } from "@dusk-network/primitives";
-import { addressBytes, encodeU256, vector, view, type Bytes } from "./bytes.js";
-import { decodeProveWithdrawalTransaction, type ProveWithdrawalArgs } from "./duskevm.js";
+import { addressBytes, encodeU256, view, type Bytes } from "./bytes.js";
+import { decodeProveWithdrawalTransaction, hasZeroProofPadding, type ProveWithdrawalArgs } from "./duskevm.js";
 
 /**
  * Contract data-driver interface for RKYV calls. Built-in WASM decoders and
@@ -245,9 +245,9 @@ export function createDriverCache(): DuskDriverCache {
 }
 
 /** Bridge loads always require a pin. Connect's general cache also accepts unpinned drivers. */
-export function createDriverLoader({ fetch = globalThis.fetch }: Pick<DuskDriverOptions, "fetch"> = {}): (url: string, sha256: string) => Promise<DuskDataDriver> {
+export function createDriverLoader({ fetch }: Pick<DuskDriverOptions, "fetch"> = {}): (url: string, sha256: string) => Promise<DuskDataDriver> {
   const cache = createDriverCache();
-  return (url, sha256) => cache.get(url, { fetch, sha256: sha256 ?? "" });
+  return (url, sha256) => cache.get(url, { ...(fetch ? { fetch } : {}), sha256: sha256 ?? "" });
 }
 
 /** Some contracts take quoted decimals instead of bare JSON integers. */
@@ -277,19 +277,6 @@ function proofInput({ withdrawal, disputeGameIndex, outputRootProof: proof, with
     },
     withdrawalProof.map((node) => array(node)),
   ]);
-}
-
-function isZeroRange(bytes: Uint8Array, from: number, to: number): boolean {
-  for (let i = from; i < to; i++) if (bytes[i] !== 0) return false;
-  return true;
-}
-
-function hasZeroProofPadding(bytes: Uint8Array, decoded: ProveWithdrawalArgs): boolean {
-  const root = bytes.length - 312;
-  const { start, length } = vector(bytes, root + 304, root, 8);
-  const nodeBytesEnd = decoded.withdrawalProof.reduce((sum, node) => sum + node.length, 0);
-  const withdrawalDataEnd = start + length * 8 + decoded.withdrawal.data.length;
-  return isZeroRange(bytes, nodeBytesEnd, start) && isZeroRange(bytes, withdrawalDataEnd, root);
 }
 
 /**

@@ -104,6 +104,10 @@ it("uses compressed Hyperlane hashes and separate token, route and mailbox shape
   same(c.encodeAllowanceArgs(account, B), "hyperlane.allowance");
   same(c.encodeApproveArgs(B, V), "hyperlane.approve");
   same(c.encodeClaimPendingFor(account), "hyperlane.claim_pending_for");
+  assert.equal(c.decodeClaimPendingFor(bytes("hyperlane.claim_pending_for")), account);
+  const dirtyClaim = bytes("hyperlane.claim_pending_for");
+  dirtyClaim[199] = 1;
+  assert.throws(() => c.decodeClaimPendingFor(dirtyClaim), RangeError);
   same(c.encodeQuoteTransferRemote(A, Q, V), "hyperlane.quote_transfer_remote");
   same(c.encodeTransferRemote("0x8a51d0619286d937699d85c1a2c88d67a5a1b75d", 11155111, 95085867n), "hyperlane.recorded_transfer_remote");
   same(c.encodeEnrolledRouter(Q), "Q");
@@ -177,7 +181,15 @@ it("reads and reproduces all Portal and standard bridge layouts", () => {
   assert.deepEqual(c.decodeFinalizeWithdrawalTransactionExternalProof(bytes("portal.finalizeWithdrawalTransactionExternalProof")), {
     ...withdrawal, proofSubmitter: checksumAddress("0x" + toHex(sequence(224, 20))),
   });
-  assert.deepEqual(c.decodeProveWithdrawalTransaction(bytes("portal.proveWithdrawalTransaction")), {
+  const proveBytes = bytes("portal.proveWithdrawalTransaction");
+  assert.equal(c.hasZeroProofPadding(proveBytes), true);
+  // Node bytes are 2 + 3 = 5 bytes, padded to offset 8: bytes 5..7 are alignment padding.
+  for (const at of [5, 6, 7]) {
+    const dirtyProve = proveBytes.slice();
+    dirtyProve[at] = 0xa5;
+    assert.equal(c.hasZeroProofPadding(dirtyProve), false, `padding byte ${at}`);
+  }
+  assert.deepEqual(c.decodeProveWithdrawalTransaction(proveBytes), {
     withdrawal, disputeGameIndex: 66051n, withdrawalProof: [fromHex("aabb"), fromHex("ccddee")],
     outputRootProof: { version: sequence(0, 32), stateRoot: sequence(32, 32), messagePasserStorageRoot: sequence(64, 32), latestBlockhash: sequence(96, 32) },
   });

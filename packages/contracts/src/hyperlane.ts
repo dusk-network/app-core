@@ -1,7 +1,7 @@
 import { decodeBase58, isMoonlightKey, keccak256, toHex, type ContractId } from "@dusk-network/primitives";
 import { addressBytes, contractAt, contractBytes, decodeU32, encodeU32, encodeU64, positiveAmount, rawKey, view, type Bytes, type Integer } from "./bytes.js";
 
-export { encodeStakeKey as encodeClaimPendingFor } from "./stake.js";
+export { decodeStakeKey as decodeClaimPendingFor, encodeStakeKey as encodeClaimPendingFor } from "./stake.js";
 export {
   encodeU32 as encodeEnrolledRouter, decodeU32 as decodeStateVersion, contractBytes as encodeRecipientHash,
   contractBytes as encodeMailboxRouteId, contractBytes as encodeMessageId,

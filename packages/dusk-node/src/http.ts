@@ -9,6 +9,12 @@ import { Fault, messageOf, toFault } from "@dusk-network/primitives";
 
 import { fieldOf, parseJsonExact } from "./json.js";
 
+/** Minimal HTTP response needed by GraphQL/text callers (accepts both standard `Response` and lightweight mocks). */
+export type TextResponse = { ok: boolean; status: number; text(): Promise<string> };
+
+/** Fetch adapter returning a `TextResponse`, used by GraphQL and archive clients. */
+export type TextFetch = (url: string, init: RequestInit) => Promise<TextResponse>;
+
 /** What a client sends its requests with: the page's `fetch`, or one that batches contract reads (`createMulticallFetch`). */
 export type Fetch = (url: string, init: RequestInit) => Promise<Response>;
 
@@ -35,16 +41,16 @@ export function limitOf(ms: number | undefined, otherwise: number): number {
   return Math.min(ms, LONGEST_MS);
 }
 
-type Exchange<T> = {
+type Exchange<T, R extends TextResponse = Response> = {
   /** Who answers, at the start of a message: "The node". */
   who: string;
-  fetch: Fetch;
+  fetch: (url: string, init: RequestInit) => Promise<R>;
   url: string;
   init: RequestInit;
   signal: AbortSignal | undefined;
   timeoutMs: number;
   /** Reads an answer that isn't an error. */
-  read: (response: Response) => Promise<T>;
+  read: (response: R) => Promise<T>;
 };
 
 /** An answer, its body read: an error's as text. */
@@ -81,7 +87,7 @@ export async function within<T>(work: (signal: AbortSignal) => Promise<T>, { sig
 }
 
 /** Sends a read, again while the other side is busy, each attempt within the time limit. Any other answer is the caller's to judge. */
-export async function ask<T>({ fetch, init, read, url, ...limits }: Exchange<T>): Promise<Answer<T>> {
+export async function ask<T, R extends TextResponse = Response>({ fetch, init, read, url, ...limits }: Exchange<T, R>): Promise<Answer<T>> {
   for (let attempt = 1; ; attempt++) {
     const answer = await within<Answer<T>>(async (signal) => {
       const response = await fetch(url, { ...init, signal });

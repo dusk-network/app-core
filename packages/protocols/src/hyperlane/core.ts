@@ -5,8 +5,9 @@
  * @module
  */
 
+import { decodeClaimPendingFor } from "@dusk-network/contracts/codecs";
 import type { HyperlaneToken } from "@dusk-network/networks";
-import { U64_MAX, checksumAddress, fromHex, toHex, type EvmAddress } from "@dusk-network/primitives";
+import { U64_MAX, checksumAddress, fromHex, toHex, type EvmAddress, type MoonlightKey } from "@dusk-network/primitives";
 
 /** A 0x hex value, as the EVM chain writes one. */
 export type Hex = `0x${string}`;
@@ -42,6 +43,9 @@ export const HYPERLANE_GAS: Readonly<{
   claimFor: Object.freeze({ limit: 80_000_000n, typical: 59_000_000n }),
   transfer: Object.freeze({ limit: 5_000_000n, typical: 2_200_000n }),
 });
+
+/** What a `transferRemote` on the EVM chain spends until it can be estimated. */
+export const EVM_TRANSFER_GAS_FALLBACK = 300_000n;
 
 /** The synthetic tokens' calls and the Mailbox's, on the EVM chain (HypERC20 12.3.0). */
 export const HYPERLANE_EVM_ABI = [
@@ -214,4 +218,18 @@ export function readTransferRemote(args: Uint8Array | string): TransferRemoteArg
     recipient: padded && /[^0]/.test(tail) ? checksumAddress(`0x${tail}`) : null,
     recipient32: `0x${toHex(data.subarray(0, 32))}`,
   };
+}
+
+/**
+ * The Moonlight account a `claim_pending_for` call's 200 bytes carry, decoded
+ * purely from the rkyv key layout without a data driver; null for anything else.
+ */
+export function readClaimPendingFor(args: Uint8Array | string): MoonlightKey | null {
+  try {
+    const data = typeof args === "string" ? fromHex(args.replace(/^0x/i, "")) : args;
+
+    return decodeClaimPendingFor(data);
+  } catch {
+    return null;
+  }
 }

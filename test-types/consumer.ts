@@ -101,7 +101,10 @@ import {
 
 const url: string = historyArchiveUrl({ archiveUrl: "", chainIdOf: () => 2, nodeUrl: "https://testnet.nodes.dusk.network" });
 const refusals: RefusalStore = { get: async () => null, put: async () => {} };
-const archive: Archive = createArchive({ fetch, now: Date.now, refusals, timeoutMs: 8_000, url });
+const minimalFetch = async () => ({ ok: true, status: 200, text: async () => "{}" });
+const archive: Archive = createArchive({ fetch: minimalFetch, now: Date.now, refusals, timeoutMs: 8_000, url });
+const standardArchive: Archive = createArchive({ fetch, now: Date.now, refusals, timeoutMs: 8_000, url });
+void standardArchive;
 const viaCaller: Archive = createArchive({ query: async (text: string) => ({ text }), url });
 const answer: Promise<any> = archive.query("query { pair: lastBlockPair { json } }", { timeoutMs: 1_000 });
 const checked: Promise<void> = viaCaller.assertArchive();
@@ -166,6 +169,8 @@ const read = history.read({ before: 10, limit: PAGE, pools: ["ab"] }).then(({ co
   const done: boolean = complete;
   const to: number | null = coveredTo;
   const window: number | undefined = kept?.window;
+  const requiredWindow: number = (kept as HistoryState).window;
+  void requiredWindow;
 
   if (bridge?.kind === "deposit") {
     const evm: `0x${string}` = bridge.to;

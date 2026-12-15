@@ -1219,6 +1219,7 @@ describe("staking rewards by calendar year", () => {
     // Nothing to say without a value, as with no price.
     assert.equal(rewardWorth(null, eur), "");
     assert.equal(rewardWorth("0.06", { currency: "", language: "en-US" }), "");
+    assert.equal(rewardWorth("1"), "");
   });
 
   it("says what each year's rewards are, and how taken out is counted, in the words both wallets show", () => {

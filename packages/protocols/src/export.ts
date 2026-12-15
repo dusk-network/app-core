@@ -978,7 +978,8 @@ const isNumeric = (text: string): text is `${number}` => /^-?\d+(?:\.\d+)?$/.tes
  * 0,01 €" for less than a coin; never 0 for what isn't. "" for no worth, as
  * without a price.
  */
-export function rewardWorth(worth: string | null | undefined, { currency, language }: { currency: string; language?: string | undefined }): string {
+export function rewardWorth(worth: string | null | undefined, options: { currency: string; language?: string | undefined }): string {
+  const { currency, language } = options ?? {};
   const match = /^(-?)(\d+)(?:\.(\d*))?$/.exec(String(worth ?? "").trim());
   const code = String(currency ?? "")
     .trim()

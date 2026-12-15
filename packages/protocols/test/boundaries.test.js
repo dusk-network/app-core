@@ -10,7 +10,8 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 const root = fileURLToPath(new URL("../../..", import.meta.url));
 const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
 const ENTRIES = Object.keys(pkg.exports).filter((entry) => entry !== "./package.json");
-const VIEM = ["./duskevm-withdrawals", "./bridge", "./hyperlane"];
+const VIEM = ["./duskevm-withdrawals", "./hyperlane"];
+const DRIVER_ENTRY = "./duskevm-withdrawals";
 const DRIVER_LOADER = "packages/contracts/dist/driver.js";
 
 /** A module's code without its comments. @param {string} file */
@@ -36,7 +37,7 @@ function loads(entry) {
 }
 
 describe("the entries' boundaries", () => {
-  it("keep viem to withdrawals, the bridge and Hyperlane", () => {
+  it("keep viem to withdrawals and Hyperlane", () => {
     for (const entry of ENTRIES) {
       const allowed = VIEM.includes(entry) ? ["@dusk-network/networks", "viem"] : ["@dusk-network/networks"];
 
@@ -44,10 +45,12 @@ describe("the entries' boundaries", () => {
     }
   });
 
-  it("load no WebAssembly but in the Portal's pinned loader", () => {
+  it("load no WebAssembly except in /duskevm-withdrawals via the Portal's pinned loader", () => {
     for (const entry of ENTRIES) {
       for (const file of loads(entry).files) {
-        if (file !== DRIVER_LOADER) assert.doesNotMatch(codeOf(file), /\bWebAssembly\b|\.wasm["']/i, file);
+        if (entry === DRIVER_ENTRY && file === DRIVER_LOADER) continue;
+        assert.notEqual(file, DRIVER_LOADER, `${entry} must not statically import ${DRIVER_LOADER}`);
+        assert.doesNotMatch(codeOf(file), /\bWebAssembly\b|\.wasm["']/i, `${entry}: ${file}`);
       }
     }
   });

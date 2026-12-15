@@ -6,18 +6,21 @@ All notable changes to this package are listed here. It follows [Keep a Changelo
 
 ### Added
 
+- Workspace packages: `@dusk-network/primitives`, `@dusk-network/networks`, `@dusk-network/provider-wire`, `@dusk-network/dusk-node`, `@dusk-network/archive`, `@dusk-network/contracts` (pure `./codecs` and optional `./driver` subpaths), `@dusk-network/protocols` (including `./hyperlane` and `./domains`), and `@dusk-network/connect`.
 - `/history`: `createAccountHistory` and `protocols`, from `@dusk-network/archive` and `@dusk-network/protocols`.
 
 ### Changed
 
-- Every entry point is a compiled re-export of `@dusk-network/primitives` or `@dusk-network/protocols`, shipped from `dist/`.
-- `/duskevm-withdrawals`: only `prepareProof` loads a data driver, the Portal's, from `drivers.optimismPortal` or the pinned file under `driversUrl`.
-- `/payment-links`: `readPaymentLink` refuses words before a link (`LINK_ALONE`), words after it (`LINK_UNCLEAR`) and a second link (`LINK_SEVERAL`).
-- `/history`: the archive's failures are `Fault`s: `timeout`, `unreachable` or `invalid_input`.
+- Every root entry point is a compiled TypeScript re-export of `@dusk-network/primitives` or `@dusk-network/protocols`, shipped from `dist/`.
+- Root `peerDependencies` now requires `@dusk-network/networks@^0.6.0` (matching `@dusk-network/protocols` and `@dusk-network/archive`).
+- `/duskevm-withdrawals`: only `prepareProof` loads a data driver, the Portal's, from `drivers.optimismPortal` or the SHA-256-pinned file under `driversUrl`; both paths enforce canonical zero-filled alignment padding on encoded proof bytes.
+- `/payment-links`: `readPaymentLink` refuses words before a link (`LINK_ALONE`), words after it (`LINK_UNCLEAR`), a second link (`LINK_SEVERAL`), and raw C0/C1 control characters before URL normalization.
+- `/history`: the archive's failures are `Fault`s (`timeout`, `unreachable`, `invalid_input`), and `createArchive` requires `https:` or loopback `http:` URLs when using `fetch`.
 
 ### Removed
 
 - `/payment-links`: `readPastedLink`, `pastedDuskNames`, `LINK_DISAGREES`, `Disagreement` and `PastedLinkRead`.
+- JSR root manifest (`jsr.json`) and `check:jsr`; the workspace publishes directly to npm in dependency order.
 
 ## [0.21.0]
 

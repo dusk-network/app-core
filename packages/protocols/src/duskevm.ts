@@ -26,7 +26,7 @@ import {
   decodeFinalizeWithdrawalTransactionExternalProof,
   decodeProveWithdrawalTransaction,
   encodeDepositETHToWithValue,
-} from "@dusk-network/contracts";
+} from "@dusk-network/contracts/codecs";
 import type { Network, NetworkRef } from "@dusk-network/networks";
 import {
   U32_MAX,
@@ -734,6 +734,8 @@ export function decodeWithdrawal(
  * number reads as -1, which matches nothing.
  */
 function envelopeLux(value: unknown): bigint {
+  if (typeof value === "number" && !Number.isSafeInteger(value)) return -1n;
+
   try {
     return BigInt(String(value ?? "").trim() || "0");
   } catch {

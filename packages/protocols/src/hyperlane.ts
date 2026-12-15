@@ -11,6 +11,7 @@
 
 export {
   DELIVERY_HEIGHTS,
+  EVM_TRANSFER_GAS_FALLBACK,
   HYPERLANE_EVM_ABI,
   HYPERLANE_GAS,
   HyperlaneError,
@@ -20,6 +21,7 @@ export {
   carries,
   evmRecipient,
   isNative,
+  readClaimPendingFor,
   readTransferRemote,
   type Hex,
   type HyperlaneErrorCode,
@@ -30,6 +32,7 @@ export {
   type DuskRequest,
   type Escrow,
   type EvmRpc,
+  type EvmState,
   type EvmTransfer,
   type GasTerms,
   type HyperlaneNode,
@@ -37,4 +40,4 @@ export {
   type HyperlaneRoutes,
   type InboundRequest,
 } from "./hyperlane/create.js";
-export { duskRecipientHash } from "@dusk-network/contracts";
+export { duskRecipientHash } from "@dusk-network/contracts/codecs";

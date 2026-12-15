@@ -63,22 +63,22 @@ describe("the package", () => {
     assert.equal(pkg.license, "MPL-2.0");
     assert.equal(pkg.sideEffects, false);
     assert.deepEqual(pkg.dependencies, { "@dusk-network/primitives": "^0.1.0", "@dusk-network/protocols": "^0.1.0" });
-    assert.deepEqual(pkg.peerDependencies, { "@dusk-network/networks": ">=0.4.0 <0.7.0", viem: "^2.55.2" });
+    assert.deepEqual(pkg.peerDependencies, { "@dusk-network/networks": "^0.6.0", viem: "^2.55.2" });
     assert.deepEqual(pkg.peerDependenciesMeta, { viem: { optional: true } });
   });
 
-  it("tests viem at its minimum version and the workspace's networks, and checks the JSR import map", () => {
+  it("tests viem at its minimum version and the workspace's networks", () => {
     const { packages } = JSON.parse(source("package-lock.json"));
 
     assert.deepEqual(pkg.devDependencies, { typescript: "5.9.3", viem: "2.55.2" });
     assert.equal(packages["node_modules/viem"].version, "2.55.2");
     assert.deepEqual(packages["node_modules/@dusk-network/networks"], { link: true, resolved: "packages/networks" });
-    // In the peer's range, >=0.4.0 <0.7.0.
-    assert.match(packages["packages/networks"].version, /^0\.[456]\.\d+$/);
+    // In the peer's range, ^0.6.0.
+    assert.match(packages["packages/networks"].version, /^0\.6\.\d+$/);
     for (const name of Object.keys(pkg.dependencies)) {
       assert.deepEqual(packages[`node_modules/${name}`], { link: true, resolved: `packages/${name.split("/")[1]}` });
     }
-    assert.deepEqual(JSON.parse(source("jsr.json")).imports, Object.fromEntries(Object.entries(pkg.dependencies).map(([name, range]) => [name, `npm:${name}@${range}`])));
+    assert.equal(existsSync(new URL("../jsr.json", import.meta.url)), false);
   });
 
   it("exports each entry point with its types", async () => {
@@ -183,16 +183,6 @@ describe("the package", () => {
     assert.throws(() => parseWithdrawalReceipt(2, null), WithdrawalError);
   });
 
-  it("is the same package on JSR, as @dusk/app-core, with the same entry points from their TypeScript", () => {
-    const jsr = JSON.parse(source("jsr.json"));
-
-    assert.equal(jsr.name, "@dusk/app-core");
-    assert.equal(jsr.version, pkg.version);
-    assert.equal(jsr.license, pkg.license);
-    assert.deepEqual(jsr.exports, Object.fromEntries(ENTRIES.map((entry) => [entry, `./src/${entry.slice(2)}.ts`])));
-    assert.deepEqual([...jsr.publish.include].sort(), ["CHANGELOG.md", "LICENSE", "README.md", "src"]);
-  });
-
   it("builds each entry point from a module that only re-exports a workspace package's", () => {
     for (const entry of ENTRIES) {
       const { code, from } = moduleOf(`src/${entry.slice(2)}.ts`);
@@ -224,7 +214,12 @@ describe("the package", () => {
         // The code, without its comments.
         const { code } = moduleOf(file);
 
-        if (file !== DRIVER_LOADER) assert.doesNotMatch(code, /\bWebAssembly\b|\.wasm["']/i, file);
+        if (entry === VIEM_ENTRY && file === DRIVER_LOADER) {
+          // Only /duskevm-withdrawals may reference the pinned Portal WASM loader.
+        } else {
+          assert.notEqual(file, DRIVER_LOADER, `${entry} must not statically import ${DRIVER_LOADER}`);
+          assert.doesNotMatch(code, /\bWebAssembly\b|\.wasm["']/i, `${entry}: ${file}`);
+        }
         // The page's globals (a sync's `window` is its span of blocks), and browser storage.
         assert.doesNotMatch(code, /(?<![\w$.])(?:window|document|chrome|browser)\s*[.[]/, file);
         assert.doesNotMatch(code, /\b(?:localStorage|sessionStorage|indexedDB)\b/, file);

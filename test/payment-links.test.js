@@ -948,3 +948,19 @@ it("refuses an off-curve Phoenix recipient with a valid first point, and a bad E
     like(readPaymentLink(input), { link: null, problem: LINK_BAD_ADDRESS, reason: "unreadable" });
   }
 });
+
+it("refuses raw C0/C1 control characters before URL normalization", () => {
+  const httpsLink = /** @type {string} */ (makePaymentLink({ amount: "0.03", language: "en", memo: "Factura 71", network: 2, to: A }).https);
+  const duskLink = `dusk:public-${A}@dusk:2?amount=0.03`;
+
+  for (const bad of [
+    `\u0001${httpsLink}`,
+    `${httpsLink}\0`,
+    `${httpsLink}&memo=a\u0001b`,
+    `dusk:public-alice.dusk?memo=x\0dusk:public-bob.dusk`,
+    `\u0001${duskLink}`,
+  ]) {
+    assert.equal(parsePaymentLink(bad), null, JSON.stringify(bad));
+    like(readPaymentLink(bad, { network: 2 }), { link: null, problem: LINK_UNREADABLE, reason: "unreadable" }, JSON.stringify(bad));
+  }
+});

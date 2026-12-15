@@ -14,6 +14,14 @@
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
+    "./codecs": {
+      "types": "./dist/codecs.d.ts",
+      "default": "./dist/codecs.js"
+    },
+    "./driver": {
+      "types": "./dist/driver.d.ts",
+      "default": "./dist/driver.js"
+    },
     "./package.json": "./package.json"
   },
   "files": [
