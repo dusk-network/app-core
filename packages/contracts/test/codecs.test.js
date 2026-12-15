@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { it } from "node:test";
 import { readFileSync } from "node:fs";
+import vm from "node:vm";
 import { checksumAddress, decodeBase58, fromHex, toHex, U64_MAX } from "@dusk-network/primitives";
 import * as c from "@dusk-network/contracts";
 
@@ -200,6 +201,52 @@ it("refuses misaligned, oversized, overlapping and out-of-bounds vector layouts"
       assert.throws(() => decode(bad), key + " at " + at);
     }
   }
+
+  // Canonical gap & alignment checks (M2): each mutation exercises a distinct boundary check.
+  // 1. Zero deposit rejected on decode.
+  const zeroDeposit = bytes("bridge.depositETHToWithValue");
+  zeroDeposit.fill(0, zeroDeposit.length - 40, zeroDeposit.length - 32);
+  assert.throws(() => c.decodeDepositETHToWithValue(zeroDeposit), /Zero deposit/);
+
+  // 2. prefix(): extra padding beyond alignment (extraData=3B, root=16 instead of 8).
+  const paddedDeposit = Uint8Array.of(...fromHex("deadbe00000000000000000000000000"), ...bytes("bridge.depositETHToWithValue").subarray(8));
+  new DataView(paddedDeposit.buffer).setInt32(paddedDeposit.length - 8, -(paddedDeposit.length - 8), true);
+  assert.throws(() => c.decodeDepositETHToWithValue(paddedDeposit), /Invalid vector prefix/);
+
+  // 3. decodeSozuRewardEvent: rootOf alignment (non-8-byte multiple).
+  assert.throws(() => c.decodeSozuRewardEvent(new Uint8Array(25)), /Invalid archive length/);
+
+  // 4. decodeLatestGames: gap between last record and outer header (`start + length * 112 !== at`).
+  const gameWithTailGap = Uint8Array.of(...bytes("factory.findLatestGames.out").subarray(0, 120), ...new Uint8Array(8), ...bytes("factory.findLatestGames.out").subarray(120));
+  new DataView(gameWithTailGap.buffer).setInt32(gameWithTailGap.length - 8, -120, true);
+  assert.throws(() => c.decodeLatestGames(gameWithTailGap, 32), /Invalid game count/);
+
+  // 5. decodeLatestGames: gap between extra_data and records (`aligned(next, 8) !== start`).
+  const gameBase = bytes("factory.findLatestGames.out");
+  const gameWithHeadGap = Uint8Array.of(...gameBase.subarray(0, 8), ...new Uint8Array(8), ...gameBase.subarray(8));
+  new DataView(gameWithHeadGap.buffer).setInt32(16 + 104, -(16 + 104), true);
+  assert.throws(() => c.decodeLatestGames(gameWithHeadGap, 32), /Invalid game data prefix/);
+
+  // 6. withdrawalAt: gap between withdrawal data and root (`aligned(start + data.length, 4) !== root`).
+  const finBase = bytes("portal.finalizeWithdrawalTransaction");
+  const finWithGap = Uint8Array.of(...finBase.subarray(0, 4), ...new Uint8Array(4), ...finBase.subarray(4));
+  new DataView(finWithGap.buffer).setInt32(8 + 96, -(8 + 96), true);
+  assert.throws(() => c.decodeFinalizeWithdrawalTransaction(finWithGap), /Invalid withdrawal payload/);
+
+  // 7. decodeProveWithdrawalTransaction: gap between proof nodes and headers (`aligned(next, 4) !== start`).
+  const proveBase = bytes("portal.proveWithdrawalTransaction");
+  const proveWithNodeGap = Uint8Array.of(...proveBase.subarray(0, 8), ...new Uint8Array(4), ...proveBase.subarray(8));
+  // Shift node headers by +4 (now at 12 and 20), withdrawal data by +4 (now at 28), root by +4 (now at 32).
+  const pv = new DataView(proveWithNodeGap.buffer);
+  pv.setInt32(12, -12, true);
+  pv.setInt32(20, -18, true);
+  pv.setInt32(32 + 160 + 96, -(32 + 160 + 96 - 28), true);
+  pv.setInt32(32 + 304, -(32 + 304 - 12), true);
+  assert.throws(() => c.decodeProveWithdrawalTransaction(proveWithNodeGap), /Invalid proof data prefix/);
+
+  // 8. Cross-realm Uint8Array acceptance (vm context).
+  const foreignU32 = vm.runInNewContext("new Uint8Array([4, 3, 2, 1])");
+  assert.equal(c.decodeU32(foreignU32), Q);
 });
 
 it("round-trips the recorded bridge corpus including external submitters", () => {

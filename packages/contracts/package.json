@@ -18,7 +18,8 @@
   },
   "files": [
     "dist/**/*.js",
-    "dist/**/*.d.ts"
+    "dist/**/*.d.ts",
+    "README.md"
   ],
   "engines": {
     "node": ">=20.10"
@@ -29,8 +30,7 @@
     "test": "node --test test/*.test.js"
   },
   "dependencies": {
-    "@dusk-network/primitives": "^0.1.0",
-    "@dusk-network/dusk-node": "^0.1.0"
+    "@dusk-network/primitives": "^0.1.0"
   },
   "sideEffects": false
 }

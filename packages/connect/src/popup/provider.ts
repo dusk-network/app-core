@@ -35,7 +35,6 @@ import {
   POPUP_PROTOCOL_ID,
   POPUP_PROTOCOL_VERSION,
   encodePopupEnvelope,
-  parsePopupEnvelope,
   randomHex16,
   resolveWalletConnectUrl,
   toPlainJson,
@@ -46,6 +45,7 @@ import {
   isPopupMethod,
   isRpcMethod,
 } from "@dusk-network/provider-wire";
+import { parsePopupEnvelope } from "./envelope.js";
 
 export const DEFAULT_WEB_WALLET_RDNS = "network.dusk.web-wallet";
 export const DEFAULT_WEB_WALLET_NAME = "Dusk Web Wallet";

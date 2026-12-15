@@ -86,7 +86,7 @@ it("refuses a pinned encoder that changes a proof node, index, root word or part
   const expected = c.decodeProveWithdrawalTransaction(payload);
   state.proof = payload;
   assert.deepEqual(c.encodeProveWithdrawalTransactionWithDriver(driver, expected), payload);
-  for (const at of [0, 3, 28, 60, 92, 124, 156, 188, 220, 252, 292, 312]) {
+  for (const at of [0, 3, 5, 27, 28, 60, 92, 124, 156, 188, 220, 252, 292, 312]) {
     state.proof = payload.slice();
     state.proof[at] ^= 1;
     assert.throws(() => c.encodeProveWithdrawalTransactionWithDriver(driver, expected), /readback mismatch/);
@@ -143,8 +143,24 @@ async function driver(path, sha256) {
 const portal = driverPath("optimism_portal_dd_opt");
 const factory = driverPath("dispute_game_factory_dd_opt");
 
-it("replays recorded claims and proves byte-for-byte with the pinned Portal", { skip: !existsSync(portal) }, async () => {
-  const d = await driver(portal, "9220bf0e96f8d1d20ae8c56459c75d402045bb0fa63851b9413c7db57749b360");
+it("replays recorded claims and proves byte-for-byte with the pinned Portal", { skip: !process.env.CI && !existsSync(portal) }, async () => {
+  const portalPin = "9220bf0e96f8d1d20ae8c56459c75d402045bb0fa63851b9413c7db57749b360";
+  const d = await driver(portal, portalPin);
+  assert.equal(d.encodeOutputFn, undefined);
+  assert.throws(
+    () => c.encodeProveWithdrawalTransactionWithDriver(d, c.decodeProveWithdrawalTransaction(payload), { sha256: "0".repeat(64) }),
+    /expected pin/
+  );
+  // Reject non-zero alignment padding in emitted proof signing bytes.
+  const dirty = {
+    ...d,
+    encodeInputFn: (...args) => {
+      const encoded = d.encodeInputFn(...args).slice();
+      encoded[5] = 0x01; // padding byte between proof node bytes (0..5) and node headers (8..)
+      return encoded;
+    },
+  };
+  assert.throws(() => c.encodeProveWithdrawalTransactionWithDriver(dirty, c.decodeProveWithdrawalTransaction(payload)), /pinned/);
   for (const n of [0, 1, 2, 3, 4, 5, 7, 8, 31, 32, 33, 644]) {
     const { withdrawal } = c.decodeProveWithdrawalTransaction(payload);
     const bytes = c.encodeFinalizeWithdrawalTransaction({ ...withdrawal, data: new Uint8Array(n).fill(0xab) });
@@ -153,7 +169,7 @@ it("replays recorded claims and proves byte-for-byte with the pinned Portal", { 
   }
   assert.equal(d.decodeOutputFn("provenWithdrawals", fromHex(g["op.provenWithdrawals.out"]))[1], "9007199254740993");
   assert.throws(() => d.encodeInputFn("no_fn", "null"), /unknown fn/);
-  const prove = (bytes) => c.encodeProveWithdrawalTransactionWithDriver(d, c.decodeProveWithdrawalTransaction(bytes));
+  const prove = (bytes) => c.encodeProveWithdrawalTransactionWithDriver(d, c.decodeProveWithdrawalTransaction(bytes), { sha256: portalPin });
   assert.deepEqual(prove(payload), payload);
   for (const { prove: proof, claim } of vectors) {
     if (proof) assert.equal("0x" + toHex(prove(fromHex(proof.bridgeSite.slice(2)))), proof.bridgeSite);
@@ -195,7 +211,7 @@ it("checks all 175 successful OP reads and keeps a refused checkWithdrawal separ
   assert.equal(successful, 175);
 });
 
-it("checks game array fields and rejects overlapping inner slices", { skip: !existsSync(factory) }, async () => {
+it("checks game array fields and rejects overlapping inner slices", { skip: !process.env.CI && !existsSync(factory) }, async () => {
   const d = await driver(factory, "dd07f5a584779940bf116fb2ea32f455f8afbe3399c8e1f125f99f98d499afca");
   for (const [key, { body }] of Object.entries(reads.node)) {
     if (!key.includes("/findLatestGames/")) continue;

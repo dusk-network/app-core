@@ -16,7 +16,7 @@ import {
   loadWasmDataDriver,
 } from "@dusk-network/connect";
 
-const driverUrl = new URL("../../../../connect/examples/schema-explorer/data_driver.wasm", import.meta.url);
+const driverUrl = new URL("../../../test/fixtures/drivers/optimism_portal_dd_opt.wasm", import.meta.url);
 const ACCT_0 = hexToAccount(SAMPLE_ACCOUNT_HEX);
 function makeFakeRuesFrame(headers, bodyObj) {
   const enc = new TextEncoder();
@@ -152,11 +152,11 @@ describe("node, driver cache, and contract/app architecture", () => {
   });
   it(
     "verifies the actual driver before instantiation and isolates cache entries by pin",
-    { skip: !existsSync(driverUrl) },
+    { skip: !process.env.CI && !existsSync(driverUrl) },
     async () => {
       const url = "driver.wasm";
       const bytes = Uint8Array.from(readFileSync(driverUrl)).buffer;
-      const sha256 = "8e414705a13359da1954533dffdacfbb481f6119bc1089c8827f088d386bb3a0";
+      const sha256 = "9220bf0e96f8d1d20ae8c56459c75d402045bb0fa63851b9413c7db57749b360";
       const fetch = mock.fn(async () => new Response(bytes));
       const cache = createDriverCache();
       const instantiate = mock.method(WebAssembly, "instantiate");
@@ -166,14 +166,19 @@ describe("node, driver cache, and contract/app architecture", () => {
       const pinned = await correct;
       assert.notEqual(pinned, unpinned);
       assert.equal(pinned.getVersion(), unpinned.getVersion());
+      assert.equal(pinned.encodeOutputFn, undefined);
       assert.ok(pinned.getSchema() instanceof Object);
-      const input = pinned.encodeInputFn("past_total_supply", "42");
-      assert.deepEqual([...input], [42, 0, 0, 0, 0, 0, 0, 0]);
-      assert.equal(pinned.decodeInputFn("past_total_supply", input), 42);
-      assert.equal(pinned.decodeOutputFn("past_total_supply", input), "42");
-      for (const n of [9007199254740993n, 18446744073709551615n]) {
-        const bytes = pinned.encodeInputFn("past_total_supply", encodeDriverJson(n));
-        assert.equal(pinned.decodeInputFn("past_total_supply", bytes), String(n));
+      const addr = Array.from({ length: 20 }, (_, i) => 0xa0 + i);
+      const input = pinned.encodeInputFn("disputeGameBlacklist", encodeDriverJson(addr));
+      assert.deepEqual([...input], addr);
+      assert.deepEqual(pinned.decodeInputFn("disputeGameBlacklist", input), addr);
+      for (const n of [42n, 9007199254740993n, 18446744073709551615n]) {
+        const out = new Uint8Array(32);
+        out.set(addr, 0);
+        new DataView(out.buffer).setBigUint64(24, n, true);
+        const decoded = pinned.decodeOutputFn("provenWithdrawals", out);
+        assert.equal(String(decoded[1]), String(n));
+        if (n > 9007199254740991n) assert.equal(typeof decoded[1], "string");
       }
       assert.throws(() => pinned.encodeInputFn("no_fn", "null"), /unknown fn/);
       for (const bad of [null, "", false, "f".repeat(63)]) {

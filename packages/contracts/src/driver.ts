@@ -2,9 +2,8 @@
  * Rust `ConvertibleContract` WASM data-driver bindings and self-evicting cache.
  */
 
-import { parseJsonExact } from "@dusk-network/dusk-node";
-import { toHex } from "@dusk-network/primitives";
-import { addressBytes, encodeU256, view, type Bytes } from "./bytes.js";
+import { parseJsonExact, toHex } from "@dusk-network/primitives";
+import { addressBytes, encodeU256, vector, view, type Bytes } from "./bytes.js";
 import { decodeProveWithdrawalTransaction, type ProveWithdrawalArgs } from "./duskevm.js";
 
 /**
@@ -101,7 +100,7 @@ export async function loadWasmDataDriver(
   return instantiateDriver(bytes, digestPin(sha256));
 }
 
-const pinned = new WeakSet<DuskDataDriver>();
+const pinned = new WeakMap<DuskDataDriver, string>();
 
 async function instantiateDriver(bytes: Uint8Array | ArrayBuffer, pin?: string): Promise<DuskDataDriver> {
   // Snapshot before the first await. The compiler sees exactly the bytes that were hashed.
@@ -183,7 +182,7 @@ async function instantiateDriver(bytes: Uint8Array | ArrayBuffer, pin?: string):
 
   const driver: DuskDataDriver = Object.freeze({
     encodeInputFn: encode("encode_input_fn"),
-    encodeOutputFn: encode("encode_output_fn"),
+    ...(typeof wasm.encode_output_fn === "function" ? { encodeOutputFn: encode("encode_output_fn") } : {}),
     decodeInputFn: decode("decode_input_fn"),
     decodeOutputFn: decode("decode_output_fn"),
     decodeEvent: decode("decode_event"),
@@ -196,7 +195,7 @@ async function instantiateDriver(bytes: Uint8Array | ArrayBuffer, pin?: string):
       return result;
     },
   });
-  if (pin) pinned.add(driver);
+  if (pin) pinned.set(driver, pin);
   return driver;
 }
 
@@ -280,11 +279,37 @@ function proofInput({ withdrawal, disputeGameIndex, outputRootProof: proof, with
   ]);
 }
 
-/** Only proof construction needs the pinned Portal. Verify every field before handing bytes to the caller. */
-export function encodeProveWithdrawalTransactionWithDriver(driver: DuskDataDriver, args: ProveWithdrawalArgs): Uint8Array {
-  if (!pinned.has(driver)) throw new TypeError("A pinned Portal driver is required");
+function isZeroRange(bytes: Uint8Array, from: number, to: number): boolean {
+  for (let i = from; i < to; i++) if (bytes[i] !== 0) return false;
+  return true;
+}
+
+function hasZeroProofPadding(bytes: Uint8Array, decoded: ProveWithdrawalArgs): boolean {
+  const root = bytes.length - 312;
+  const { start, length } = vector(bytes, root + 304, root, 8);
+  const nodeBytesEnd = decoded.withdrawalProof.reduce((sum, node) => sum + node.length, 0);
+  const withdrawalDataEnd = start + length * 8 + decoded.withdrawal.data.length;
+  return isZeroRange(bytes, nodeBytesEnd, start) && isZeroRange(bytes, withdrawalDataEnd, root);
+}
+
+/**
+ * Only proof construction needs a SHA-256 pinned Portal driver.
+ * Verifies every decoded field and zero-filled alignment padding before handing bytes to the caller.
+ */
+export function encodeProveWithdrawalTransactionWithDriver(
+  driver: DuskDataDriver,
+  args: ProveWithdrawalArgs,
+  options?: { sha256?: string | undefined }
+): Uint8Array {
+  const driverPin = pinned.get(driver);
+  if (!driverPin) throw new TypeError("A SHA-256 pinned Portal driver is required");
+  const expectedPin = digestPin(options?.sha256);
+  if (expectedPin && driverPin !== expectedPin) throw new Error("Portal driver SHA-256 does not match expected pin");
   const input = proofInput(args);
   const bytes = driver.encodeInputFn("proveWithdrawalTransaction", input);
-  if (proofInput(decodeProveWithdrawalTransaction(bytes)) !== input) throw new Error("Portal proof readback mismatch");
+  const decoded = decodeProveWithdrawalTransaction(bytes);
+  if (proofInput(decoded) !== input || !hasZeroProofPadding(bytes, decoded)) {
+    throw new Error("Portal proof readback mismatch");
+  }
   return bytes;
 }

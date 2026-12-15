@@ -26,7 +26,10 @@
   },
   "files": [
     "dist/**/*.js",
-    "dist/**/*.d.ts"
+    "dist/**/*.d.ts",
+    "README.md",
+    "CHANGELOG.md",
+    "docs/typed-data-v1.md"
   ],
   "engines": {
     "node": ">=20.10"

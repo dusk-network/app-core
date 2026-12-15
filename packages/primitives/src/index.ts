@@ -17,6 +17,7 @@ export * from "./format.js";
 export * from "./gas.js";
 export * from "./hex.js";
 export * from "./identifiers.js";
+export * from "./json.js";
 export { keccak256 } from "./keccak.js";
 export * from "./owners.js";
 export * from "./plain.js";

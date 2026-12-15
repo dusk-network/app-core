@@ -11,9 +11,6 @@
   "references": [
     {
       "path": "../primitives"
-    },
-    {
-      "path": "../dusk-node"
     }
   ]
 }

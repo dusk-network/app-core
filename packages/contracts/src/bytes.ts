@@ -12,9 +12,15 @@ export function unsigned(value: Integer, bits: 32 | 64 | 256): bigint {
   return n;
 }
 
-export function view(bytes: Uint8Array, size: number = bytes.length): DataView {
-  if (!(bytes instanceof Uint8Array) || bytes.length !== size) throw new RangeError(`Expected ${size} bytes`);
-  return new DataView(bytes.buffer, bytes.byteOffset, size);
+export function isUint8Array(value: unknown): value is Uint8Array {
+  return ArrayBuffer.isView(value) && Object.prototype.toString.call(value) === "[object Uint8Array]";
+}
+
+export function view(bytes: Uint8Array, size?: number): DataView {
+  if (!isUint8Array(bytes)) throw new TypeError("Expected bytes");
+  const expected = size ?? bytes.length;
+  if (bytes.length !== expected) throw new RangeError(`Expected ${expected} bytes`);
+  return new DataView(bytes.buffer, bytes.byteOffset, expected);
 }
 
 export function tag(value: number | undefined): boolean {

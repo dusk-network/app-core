@@ -1,7 +1,7 @@
 import { type ContractId, type EvmAddress } from "@dusk-network/primitives";
 import {
   addressAt, addressBytes, aligned, contractAt, contractBytes, decodeBool, decodeU32, decodeU64, decodeU256,
-  encodeU32, encodeU256, positiveAmount, prefix, rootOf, unsigned, vector, view, type Bytes, type Integer,
+  encodeU32, encodeU256, isUint8Array, positiveAmount, prefix, rootOf, unsigned, vector, view, type Bytes, type Integer,
 } from "./bytes.js";
 
 // Portal, factory, registry and game hub methods sharing a scalar ABI.
@@ -128,7 +128,7 @@ export { decodeLatestGames as decodeFindLatestGames };
 
 /** A single byte vector before a zero-padded root. Its relative pointer is signed i32. */
 function withData(data: Uint8Array, alignment: number, size: number, header: number): Bytes {
-  if (!(data instanceof Uint8Array)) throw new TypeError("Expected bytes");
+  if (!isUint8Array(data)) throw new TypeError("Expected bytes");
   const root = aligned(data.length, alignment);
   const at = root + header;
   if (at > 0x80000000) throw new RangeError("Data exceeds relative pointer range");
@@ -202,7 +202,6 @@ export type ProveWithdrawalArgs = {
 export function decodeProveWithdrawalTransaction(bytes: Uint8Array): ProveWithdrawalArgs {
   const root = rootOf(bytes, 312, 4);
   const { start, length } = vector(bytes, root + 304, root, 8);
-  if (start % 4) throw new RangeError("Misaligned proof headers");
   const withdrawal = withdrawalAt(bytes, root + 160, root, start + length * 8);
   const withdrawalProof: Uint8Array[] = [];
   let next = 0;
