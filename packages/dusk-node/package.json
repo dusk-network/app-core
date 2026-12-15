@@ -1,0 +1,35 @@
+{
+  "name": "@dusk-network/dusk-node",
+  "version": "0.1.0",
+  "description": "One client for a Dusk node: contract reads, GraphQL, accounts, gas and live events, with every integer read exactly.",
+  "license": "MPL-2.0",
+  "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/dusk-network/app-core.git",
+    "directory": "packages/dusk-node"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist/**/*.js",
+    "dist/**/*.d.ts"
+  ],
+  "engines": {
+    "node": ">=20.10"
+  },
+  "scripts": {
+    "build": "tsc -b",
+    "pretest": "npm run build",
+    "test": "node --test test/*.test.js"
+  },
+  "dependencies": {
+    "@dusk-network/primitives": "^0.1.0"
+  },
+  "sideEffects": false
+}
