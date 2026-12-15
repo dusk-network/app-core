@@ -1,0 +1,50 @@
+{
+  "name": "@dusk-network/connect",
+  "version": "0.1.0",
+  "description": "Wallet discovery, popup transport, contract clients and optional UI for Dusk dApps.",
+  "license": "MIT",
+  "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/dusk-network/app-core.git",
+    "directory": "packages/connect"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./package.json": "./package.json",
+    "./popup": {
+      "types": "./dist/popup/index.d.ts",
+      "default": "./dist/popup/index.js"
+    },
+    "./ui": {
+      "types": "./dist/ui.d.ts",
+      "default": "./dist/ui.js"
+    }
+  },
+  "files": [
+    "dist/**/*.js",
+    "dist/**/*.d.ts"
+  ],
+  "engines": {
+    "node": ">=20.10"
+  },
+  "scripts": {
+    "build": "tsc -b",
+    "pretest": "npm run build",
+    "test": "node --test test/*.test.js"
+  },
+  "dependencies": {
+    "@dusk-network/primitives": "^0.1.0",
+    "@dusk-network/networks": "^0.6.0",
+    "@dusk-network/provider-wire": "^0.1.0",
+    "@dusk-network/dusk-node": "^0.1.0",
+    "@dusk-network/contracts": "^0.1.0"
+  },
+  "sideEffects": false,
+  "devDependencies": {
+    "jsdom": "26.1.0"
+  }
+}
