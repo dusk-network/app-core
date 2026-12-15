@@ -7,7 +7,7 @@ Dusk’s headless JavaScript SDK provides account validation, chain codecs, paym
 Install the SDK and its required [network manifests](https://github.com/dusk-network/networks) together. The npm peer range is `^0.6.0`.
 
 ```sh
-npm install @dusk-network/app-core@^0.21 @dusk-network/networks@^0.6.0
+npm install @dusk-network/app-core@^0.22 @dusk-network/networks@^0.6.0
 ```
 
 Only `/duskevm-withdrawals` needs the optional peer [viem](https://viem.sh). Install it with `npm install viem@^2.55.2` for that entry point. Only a withdrawal's proof uses a data driver, the Portal's: the app's, or the one the network file pins, fetched from `driversUrl`. The package ships no WASM.

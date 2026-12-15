@@ -17,14 +17,14 @@ import { releaseNotes } from "../scripts/release-notes.js";
 
 describe("the release scripts", () => {
   it("validate workspace internal dependency ranges and the release tag", () => {
-    const root = { name: "@dusk-network/app-core", version: "0.21.0", dependencies: { "@dusk-network/primitives": "^0.1.0" }, peerDependencies: { "@dusk-network/networks": "^0.6.0" } };
+    const root = { name: "@dusk-network/app-core", version: "0.22.0", dependencies: { "@dusk-network/primitives": "^0.1.0" }, peerDependencies: { "@dusk-network/networks": "^0.6.0" } };
     const packages = [
       { name: "@dusk-network/primitives", version: "0.1.0" },
       { name: "@dusk-network/networks", version: "0.6.0" },
     ];
 
-    assert.equal(versionProblem({ packages, root, tag: "v0.21.0" }), null);
-    assert.match(versionProblem({ packages, root, tag: "v0.21.1" }) ?? "", /the tag is v0\.21\.1/);
+    assert.equal(versionProblem({ packages, root, tag: "v0.22.0" }), null);
+    assert.match(versionProblem({ packages, root, tag: "v0.22.1" }) ?? "", /the tag is v0\.22\.1/);
     assert.match(versionProblem({ packages: [{ name: "@dusk-network/primitives", version: "0.2.0" }, packages[1]], root }) ?? "", /requires @dusk-network\/primitives@\^0\.1\.0, workspace has 0\.2\.0/);
   });
 

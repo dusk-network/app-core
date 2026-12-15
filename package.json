@@ -1,6 +1,6 @@
 {
   "name": "@dusk-network/app-core",
-  "version": "0.21.0",
+  "version": "0.22.0",
   "description": "Dusk’s headless JavaScript SDK for accounts, payments, history, staking and bridging.",
   "license": "MPL-2.0",
   "type": "module",
