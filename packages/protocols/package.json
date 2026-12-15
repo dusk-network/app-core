@@ -30,6 +30,10 @@
       "types": "./dist/bridge-explorer.d.ts",
       "default": "./dist/bridge-explorer.js"
     },
+    "./hyperlane": {
+      "types": "./dist/hyperlane.d.ts",
+      "default": "./dist/hyperlane.js"
+    },
     "./payment-links": {
       "types": "./dist/payment-links.d.ts",
       "default": "./dist/payment-links.js"
