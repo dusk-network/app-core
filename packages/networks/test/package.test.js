@@ -73,40 +73,7 @@ describe("the package", () => {
     assert.equal(schema.title, "A Dusk network");
   });
 
-  it("is the same package on JSR, as @dusk/networks, with the same entry points", () => {
-    const jsr = JSON.parse(readFileSync(new URL("../jsr.json", import.meta.url), "utf8"));
-    /** @type {Record<string, string>} */
-    const npmExports = {};
-
-    for (const [entry, target] of Object.entries(pkg.exports)) {
-      if (entry === "./package.json") continue;
-
-      const file = typeof target === "string" ? target : target.default;
-
-      if (entry.includes("*")) {
-        for (const name of NAMES) {
-          npmExports[entry.replace("*", name)] = file.replace("*", name);
-        }
-      } else {
-        npmExports[entry] = file;
-      }
-    }
-
-    assert.equal(jsr.name, "@dusk/networks");
-    assert.equal(jsr.version, pkg.version);
-    assert.equal(jsr.license, pkg.license);
-    assert.deepEqual(jsr.exports, npmExports);
-    assert.deepEqual(
-      [...jsr.publish.include].sort(),
-      [...pkg.files.map((/** @type {string} */ f) => f.replace(/\/$/, "")), "LICENSE", "README.md"].sort()
-    );
-    assert.deepEqual(
-      jsr.imports,
-      Object.fromEntries(Object.entries(pkg.dependencies).map(([name, range]) => [name, `npm:${name}@${range}`]))
-    );
-  });
-
-  it("gives JSR the declarations npm uses", () => {
+  it("points Deno at the declarations npm uses", () => {
     const { default: file, types } = pkg.exports["."];
     const first = readFileSync(new URL(`../${file}`, import.meta.url), "utf8").split("\n")[0];
 

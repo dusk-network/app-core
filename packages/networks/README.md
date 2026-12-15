@@ -6,20 +6,11 @@ The web wallet, the wallet extension, the explorer and the bridge use it.
 
 ## Install
 
-From npm:
-
 ```sh
 npm i @dusk-network/networks
 ```
 
-From JSR, where it's `@dusk/networks`:
-
-```sh
-npx jsr add @dusk/networks
-deno add jsr:@dusk/networks
-```
-
-The entry points are the same on both, under each registry's name: `@dusk-network/networks/schema.json` on npm is `@dusk/networks/schema.json` on JSR.
+JSR's `@dusk/networks` stops at 0.5.0, published from the networks repository. Releases from this workspace are on npm only for now.
 
 ## Entry points
 
