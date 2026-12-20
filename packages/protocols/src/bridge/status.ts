@@ -16,6 +16,7 @@ import {
   ETH_BRIDGE_FINALIZED_TOPIC,
   EVM_ADDRESS,
   EVM_HASH,
+  LOGS_GONE,
   RANGE_REFUSED,
   TIMEOUT_MS,
   TRANSFER_TOPIC,
@@ -48,7 +49,7 @@ const MAX_PAGES = 3;
 const MAX_NARROWINGS = 2;
 /** Log searches one read makes, and the blocks each covers, as public RPCs take. */
 const LOG_WINDOWS = 8;
-const LOG_SIZE = 50_000n;
+const LOG_SIZE = 5_000n;
 /** A payout older than this isn't looked for. */
 const LOOK_BACK_MS = 30 * 86_400_000;
 const MIN_LOG_SIZE = 50n;
@@ -220,7 +221,7 @@ async function newestPayment(read: Reader, { address, further, kept, topics, url
   // read upward from there, so a read that runs out leaves no stretch unread.
   let top = known ? known.to : head;
 
-  const search = async (from: bigint, to: bigint): Promise<Payout[] | null> => {
+  const search = async (from: bigint, to: bigint): Promise<Payout[] | "gone" | null> => {
     let logs: unknown;
 
     left -= 1;
@@ -228,7 +229,13 @@ async function newestPayment(read: Reader, { address, further, kept, topics, url
     try {
       logs = await read.rpc(url, "eth_getLogs", [{ address, fromBlock: hex(from), toBlock: hex(to), topics }]);
     } catch (error) {
-      if (size > MIN_LOG_SIZE && RANGE_REFUSED.test(messageOf(error))) {
+      const message = messageOf(error);
+      const gone = LOGS_GONE.test(message);
+
+      // Narrow only until the first window at the head is readable.
+      if (gone && low <= head) return "gone";
+
+      if ((left > 0 || low <= head) && size > MIN_LOG_SIZE && (gone || RANGE_REFUSED.test(message))) {
         size = size / 4n > MIN_LOG_SIZE ? size / 4n : MIN_LOG_SIZE;
 
         return null;
@@ -247,22 +254,35 @@ async function newestPayment(read: Reader, { address, further, kept, topics, url
       const found = await search(top + 1n, to);
 
       if (found === null) continue;
+      if (found === "gone") {
+        // We cannot bridge the gap above the checkpoint. Start at the head
+        // with the remaining requests, discarding the old payout too.
+        if (!left) return { from: low, head, last, size, to: top };
+
+        low = head + 1n;
+        top = head;
+        last = null;
+        size = LOG_SIZE;
+        break;
+      }
       if (found.length) last = newest(found);
 
       top = to;
     }
 
-    if (top < head || last || !further || known.from === 0n) return { from: low, head, last, size, to: top };
+    if (low <= head && (top < head || last || !further || low === 0n)) return { from: low, head, last, size, to: top };
   }
 
-  let to = known ? known.from - 1n : head;
+  let to = low - 1n;
 
   while (left > 0) {
     const from = to - size + 1n > 0n ? to - size + 1n : 0n;
     const found = await search(from, to);
 
     if (found === null) continue;
-    if (from < low) low = from;
+    if (found === "gone") break;
+
+    low = from;
 
     if (found.length) {
       last = newest(found);
@@ -328,11 +348,14 @@ function payoutOf(value: unknown): Payout | null | undefined {
 function logScanOf(value: unknown): LogScan | null {
   const from = prop(value, "from");
   const to = prop(value, "to");
-  const size = prop(value, "size");
+  const width = prop(value, "size");
   const head = prop(value, "head");
   const last = payoutOf(prop(value, "last"));
 
-  if (typeof from !== "bigint" || typeof to !== "bigint" || typeof size !== "bigint" || last === undefined || (head !== undefined && typeof head !== "bigint")) return null;
+  if (typeof from !== "bigint" || typeof to !== "bigint" || typeof width !== "bigint" || last === undefined || (head !== undefined && typeof head !== "bigint")) return null;
+
+  // Older caches used 50,000-block windows. Keep their coverage.
+  const size = width > LOG_SIZE ? LOG_SIZE : width;
 
   return head === undefined ? { from, last, size, to } : { from, head, last, size, to };
 }

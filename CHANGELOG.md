@@ -10,6 +10,8 @@ All notable changes to this package are listed here. It follows [Keep a Changelo
 
 ### Fixed
 
+- `bridgeStatus` reads EVM payouts in windows of up to 5,000 blocks, narrows the first window on short-history RPCs, and keeps recent coverage when PublicNode refuses older logs. If a cached scan can no longer reach the head without a gap, it restarts from the head.
+
 - `@dusk-network/archive` and `@dusk-network/protocols`: reject invalid non-null `network` values (such as network name strings like `"testnet"` or malformed objects) with `TypeError` instead of silently treating them as `null`, while continuing to treat valid unknown Dusk chain IDs (e.g. `0`, `99`, `"dusk:99"`) as manifest-less networks.
 
 ## [0.22.0]
