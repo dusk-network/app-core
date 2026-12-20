@@ -30,6 +30,7 @@ import { U64_MAX, amountLocale, fromHex, isContractId, luxOf, parseContractId, p
 import type { ActivityRow } from "./activity.ts";
 import type { FactCache } from "./internal/cache.ts";
 import { networkOf } from "./internal/network.ts";
+import { batches, readInOrder } from "./internal/parallel.ts";
 import { isObject, prop } from "./internal/util.ts";
 
 export { SOZU_GAS } from "@dusk-network/primitives";
@@ -760,26 +761,30 @@ export async function sozuFacts({ account, archive, cache, rows }: { archive: Ar
     else asked.push(row);
   }
 
-  for (let first = 0; first < asked.length; first += FACTS_BATCH) {
-    const batch = asked.slice(first, first + FACTS_BATCH);
-    const heights = [...new Set(batch.map((row) => row.blockHeight))];
-    const data = await archive.query(
-      `query { ${heights.map((height, i) => `h${i}: moonlightHistory(sender: ${JSON.stringify(account)}, fromBlock: ${height}, toBlock: ${height}) { json }`).join(" ")} }`
-    );
-    const found = heights.flatMap((_, i) => listAt(data, `h${i}`, "json"));
-
-    for (const row of batch) {
-      const fact = factOf(
-        found.find((raw) => lower(prop(raw, "origin")) === row.hash),
-        row
+  await readInOrder(
+    batches(asked, FACTS_BATCH),
+    async (batch) => {
+      const heights = [...new Set(batch.map((row) => row.blockHeight))];
+      const data = await archive.query(
+        `query { ${heights.map((height, i) => `h${i}: moonlightHistory(sender: ${JSON.stringify(account)}, fromBlock: ${height}, toBlock: ${height}) { json }`).join(" ")} }`
       );
 
-      if (!fact) continue;
+      return heights.flatMap((_, i) => listAt(data, `h${i}`, "json"));
+    },
+    (found, batch) => {
+      for (const row of batch) {
+        const fact = factOf(
+          found.find((raw) => lower(prop(raw, "origin")) === row.hash),
+          row
+        );
 
-      facts.set(row.hash, fact);
-      cache?.set(`${CACHE_KEY}${row.hash}`, keptText(fact));
+        if (!fact) continue;
+
+        facts.set(row.hash, fact);
+        cache?.set(`${CACHE_KEY}${row.hash}`, keptText(fact));
+      }
     }
-  }
+  );
 
   return facts;
 }

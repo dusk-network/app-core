@@ -11,6 +11,7 @@
 import { ENTRY_KIND, STAKE_CONTRACT, TRANSFER_CONTRACT, type Direction, type EntryKind } from "@dusk-network/archive";
 import { errorText, isTxHash, positiveBigInt as countOf, toHex as hex, u64 } from "@dusk-network/primitives";
 
+import { batches, readInOrder } from "./internal/parallel.ts";
 import { isObject, oneOf, prop } from "./internal/util.ts";
 
 /** A leaf of the note tree, as its stream gives it: the note, then the block height it entered the tree at. */
@@ -199,7 +200,7 @@ export type ShieldedHistoryOptions = {
   archive: ShieldedArchive;
   /** The profile's notes, unspent and spent, as its shielded sync keeps them. */
   notes: () => Promise<Iterable<OwnedNote>> | Iterable<OwnedNote>;
-  /** A note's value, in lux, from the profile's keys. */
+  /** A note's value, in lux, from the profile's keys. Up to four reads can overlap. */
   valueOf: (note: OwnedNote) => Promise<bigint> | bigint;
   tree: NoteTree;
   /** Where this profile's history is kept. */
@@ -264,11 +265,14 @@ const isHeight = (height: unknown): height is number => typeof height === "numbe
 const always = (): boolean => true;
 
 /** A check that the wallet is still the one a read began with, for between its steps: it throws once `isCurrent` says no. */
-const guardOf =
-  (isCurrent: () => boolean): (() => void) =>
-  () => {
-    if (!isCurrent()) throw new Error(CHANGED);
+function guardOf(isCurrent: () => boolean): () => void {
+  let changed = false;
+
+  return () => {
+    changed ||= !isCurrent();
+    if (changed) throw new Error(CHANGED);
   };
+}
 
 /** Whether `a` and `b` hold the same heights. */
 function sameHeights(a: ReadonlyArray<number>, b: ReadonlyArray<number>): boolean {
@@ -582,15 +586,19 @@ export async function fetchShieldedBlocks(
 
   const out = new Map<number, ShieldedBlock>();
 
-  for (let i = 0; i < list.length; i += HEIGHTS_PER_REQUEST) {
-    const batch = list.slice(i, i + HEIGHTS_PER_REQUEST);
+  await readInOrder(
+    batches(list, HEIGHTS_PER_REQUEST),
+    async (batch) => {
+      current();
+      const data = await archive.query(blocksQuery(batch), { timeoutMs: BLOCKS_TIMEOUT_MS });
+      current();
 
-    current();
-
-    const data = await archive.query(blocksQuery(batch), { timeoutMs: BLOCKS_TIMEOUT_MS });
-
-    for (const h of batch) out.set(h, blockOf(data, h));
-  }
+      return data;
+    },
+    (data, batch) => {
+      for (const h of batch) out.set(h, blockOf(data, h));
+    }
+  );
 
   return out;
 }
@@ -870,10 +878,17 @@ export async function shieldedHistory(options: ShieldedHistoryOptions): Promise<
 
   const valued: ValuedNote[] = [];
 
-  for (const note of owned) {
-    valued.push({ leaf: note.leaf, nullifier: hexOf(note.nullifier), spent: Boolean(note.spent), value: BigInt(await valueOf(note)) });
-    current();
-  }
+  await readInOrder(
+    owned,
+    async (note) => {
+      current();
+      const result = { leaf: note.leaf, nullifier: hexOf(note.nullifier), spent: Boolean(note.spent), value: BigInt(await valueOf(note)) };
+      current();
+
+      return result;
+    },
+    (note) => valued.push(note)
+  );
 
   const pool = await noteTreeHeights(tree, treeHeights, { isCurrent });
 

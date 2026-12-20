@@ -16,6 +16,7 @@ import { evmAddressOf, isAccount, memoText, parseContractId, parseJsonExact } fr
 import { BRIDGE_FUNCTIONS } from "../duskevm.ts";
 import { fetchTxDetails } from "../history.ts";
 import { bytesOf, depositArgsOf } from "../internal/deposit-args.ts";
+import { batches, readInOrder } from "../internal/parallel.ts";
 import { isObject, listOf, prop } from "../internal/util.ts";
 import {
   CREDIT_WINDOW_MS,
@@ -488,6 +489,7 @@ async function searchLogs(
 ): Promise<Searched> {
   // What an earlier search found before `start`.
   const credits: Credit[] = [...known];
+  const seen = new Set(known.map((credit) => credit.hash));
   let from = start;
   let size = width;
   let refused = kept;
@@ -531,13 +533,49 @@ async function searchLogs(
       if (refused === null || wider < refused) size = wider;
     }
 
+    const matches = [];
+    const missing = new Map<bigint, number | undefined>();
+    const stamps = new Map<bigint, number>();
+
     for (const log of listOf(logs)) {
       const found = creditLog(log, { address, amountOf, from: lo, to, topics, wei });
 
-      if (!found || credits.some((credit) => credit.hash === found.hash)) continue;
-      if (found.at !== null) blockTimes?.set(Number(found.block), found.at);
+      if (!found || seen.has(found.hash)) continue;
+      seen.add(found.hash);
 
-      credits.push({ at: found.at ?? (await blockTime(read, url, found.block, blockTimes)), block: found.block, from: found.from, hash: found.hash, success: true, wei });
+      // Only earlier stamps are visible to a cache lookup in log order.
+      const { at, block } = found;
+      let write = at !== null;
+
+      if (at === null) {
+        const kept = stamps.get(block) ?? blockTimes?.get(Number(block));
+
+        if (typeof kept === "number" && Number.isFinite(kept)) found.at = kept;
+        else if (!missing.has(block)) {
+          missing.set(block, undefined);
+          write = true;
+        }
+      } else if (blockTimes) stamps.set(block, at);
+
+      matches.push({ found, write });
+    }
+
+    try {
+      await readInOrder(
+        missing.keys(),
+        (block) => blockTime(read, url, block, undefined),
+        (time, block) => missing.set(block, time)
+      );
+    } finally {
+      // Even on failure the cache keeps exactly the prefix before the failed lookup.
+      for (const { found, write } of matches) {
+        const { at, block, from, hash } = found;
+        const time = at ?? missing.get(block);
+
+        if (time === undefined) break;
+        if (write) blockTimes?.set(Number(block), time);
+        credits.push({ at: time, block, from, hash, success: true, wei });
+      }
     }
 
     from = to + 1n;
@@ -875,26 +913,35 @@ function transferFacts(raw: unknown): TransferFacts | null {
   };
 }
 
-function* batches(hashes: ReadonlyArray<string>, counter: Counter): Generator<string[]> {
-  for (let i = 0; i < hashes.length; i += DETAILS_BATCH) {
-    counter.requests += 1;
-    yield hashes.slice(i, i + DETAILS_BATCH);
-  }
+/** Count only the batches started, including any that fail. */
+function readTransactions<T>(hashes: string[], counter: Counter, read: (batch: string[]) => Promise<T>, apply: (data: T, batch: string[]) => void): Promise<void> {
+  return readInOrder(
+    batches(hashes, DETAILS_BATCH),
+    (batch) => {
+      counter.requests += 1;
+
+      return read(batch);
+    },
+    apply
+  );
 }
 
 /** Transactions as `transferFacts` reads them, by hash, a batch per request: those the archive has. */
 async function transfersOf(archive: Archive, hashes: ReadonlyArray<string>, counter: Counter): Promise<Map<string, TransferFacts>> {
   const out = new Map<string, TransferFacts>();
 
-  for (const batch of batches([...new Set(hashes)], counter)) {
-    const data = await archive.query(`query { ${batch.map((hash, j) => `x${j}: tx(hash: "${hash}") { blockHeight blockTimestamp err tx { memo json } }`).join(" ")} }`);
+  await readTransactions(
+    [...new Set(hashes)],
+    counter,
+    (batch) => archive.query(`query { ${batch.map((hash, j) => `x${j}: tx(hash: "${hash}") { blockHeight blockTimestamp err tx { memo json } }`).join(" ")} }`),
+    (data, batch) => {
+      batch.forEach((hash, j) => {
+        const facts = transferFacts(data[`x${j}`]);
 
-    batch.forEach((hash, j) => {
-      const facts = transferFacts(data[`x${j}`]);
-
-      if (facts) out.set(hash, facts);
-    });
-  }
+        if (facts) out.set(hash, facts);
+      });
+    }
+  );
 
   return out;
 }
@@ -903,9 +950,14 @@ async function transfersOf(archive: Archive, hashes: ReadonlyArray<string>, coun
 async function detailsOf(archive: Archive, hashes: ReadonlyArray<string>, counter: Counter): Promise<Map<string, ReadDetails>> {
   const out = new Map<string, ReadDetails>();
 
-  for (const batch of batches([...new Set(hashes)], counter)) {
-    for (const [hash, found] of await fetchTxDetails(archive, batch)) out.set(hash, found);
-  }
+  await readTransactions(
+    [...new Set(hashes)],
+    counter,
+    (batch) => fetchTxDetails(archive, batch),
+    (data) => {
+      for (const [hash, found] of data) out.set(hash, found);
+    }
+  );
 
   return out;
 }
@@ -996,31 +1048,36 @@ async function depositCalls(archive: Archive, net: BridgeNet, hashes: ReadonlyAr
     else missing.push(hash);
   }
 
-  for (const batch of batches(missing, counter)) {
-    const data = await archive.query(
-      `query { pair: lastBlockPair { json } ${batch.map((hash, j) => `t${j}: tx(hash: "${hash}") { blockHeight blockTimestamp err tx { callData { contractId fnName data } } }`).join(" ")} }`
-    );
-    const finalized = Number(prop(prop(prop(data["pair"], "json"), "last_finalized_block"), 0));
+  await readTransactions(
+    missing,
+    counter,
+    (batch) =>
+      archive.query(
+        `query { pair: lastBlockPair { json } ${batch.map((hash, j) => `t${j}: tx(hash: "${hash}") { blockHeight blockTimestamp err tx { callData { contractId fnName data } } }`).join(" ")} }`
+      ),
+    (data, batch) => {
+      const finalized = Number(prop(prop(prop(data["pair"], "json"), "last_finalized_block"), 0));
 
-    batch.forEach((hash, j) => {
-      const raw = data[`t${j}`];
-      const call = callOf(net, raw);
+      batch.forEach((hash, j) => {
+        const raw = data[`t${j}`];
+        const call = callOf(net, raw);
 
-      if (!call) return;
+        if (!call) return;
 
-      out.set(hash, call);
+        out.set(hash, call);
 
-      const height = heightIn(raw);
+        const height = heightIn(raw);
 
-      if (cache && height !== null && Number.isSafeInteger(finalized) && height <= finalized && decided(call)) {
-        try {
-          cache.set(keyOf(hash), JSON.stringify({ hash, tx: raw }));
-        } catch {
-          // Not kept: asked for again next time.
+        if (cache && height !== null && Number.isSafeInteger(finalized) && height <= finalized && decided(call)) {
+          try {
+            cache.set(keyOf(hash), JSON.stringify({ hash, tx: raw }));
+          } catch {
+            // Not kept: asked for again next time.
+          }
         }
-      }
-    });
-  }
+      });
+    }
+  );
 
   return out;
 }

@@ -575,6 +575,14 @@ describe("what a send moved and with whom", () => {
     like(row, { category: "bridge", counterparty: bsc, direction: "out" });
     assert.equal(row.route?.id, "dusk-to-bsc");
   });
+
+  it("refuses invalid network values instead of silently dropping routes and Sozu", () => {
+    for (const bad of ["testnet", "mainnet", "", 256, {}]) {
+      assert.throws(() => rowsOf({ network: /** @type {any} */ (bad) }), { message: "Not one of the networks", name: "TypeError" });
+    }
+    assert.deepEqual(rowsOf({ network: 0 }), []);
+    assert.deepEqual(rowsOf({ network: "dusk:99" }), []);
+  });
 });
 
 describe("a call to DuskEVM's bridge", () => {
