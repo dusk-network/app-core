@@ -304,6 +304,36 @@ describe("how a route out to another chain is doing", () => {
     assert.equal(status.error, "");
   });
 
+  it("stops probing past the RPC archive horizon on subsequent refreshes", async () => {
+    const cache = new Map();
+    const start = PAYOUT_BLOCK + 50_000n;
+    const firstRoute = bscRoute({ head: start, retention: 10_000n });
+    const first = await bridgeStatus({ cache, fetch: firstRoute.fetch, network: 1, now: NOW, route: "dusk-to-bsc" });
+
+    assert.equal(first.paying, "quiet");
+    assert.equal(first.error, "");
+    assert.equal(firstRoute.chain.ranges().length, 3);
+
+    // Next refresh advances upward only and never pokes below the archive edge again.
+    const nextRoute = bscRoute({ head: start + 1_300n, retention: 10_000n });
+    const next = await bridgeStatus({ cache, fetch: nextRoute.fetch, network: 1, now: NOW + STATUS_MAX_AGE_MS, route: "dusk-to-bsc" });
+
+    assert.deepEqual(nextRoute.chain.ranges(), [[start + 1n, start + 1_300n]]);
+    assert.equal(next.paying, "quiet");
+    assert.equal(next.readSince, first.readSince);
+    assert.equal(next.error, "");
+
+    // After jumping past the retention window, the old edge is cleared and scanning restarts from the new head.
+    const jump = start + 25_000n;
+    const jumpedRoute = bscRoute({ head: jump, retention: 10_000n });
+    const jumped = await bridgeStatus({ cache, fetch: jumpedRoute.fetch, network: 1, now: NOW + 2 * STATUS_MAX_AGE_MS, route: "dusk-to-bsc" });
+
+    assert.deepEqual(jumpedRoute.chain.ranges().slice(0, 2), [[start + 1_301n, start + 6_300n], [jump - 4_999n, jump]]);
+    assert.equal(jumped.readSince, bscTime(jump - 9_999n) * 1000);
+    assert.equal(jumped.paying, "quiet");
+    assert.equal(jumped.error, "");
+  });
+
   it("narrows at the head and reports uncertainty if even the smallest window is refused", async () => {
     const head = PAYOUT_BLOCK + 300n;
     const route = bscRoute({ head, retention: 1_000n });
