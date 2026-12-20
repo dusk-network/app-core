@@ -15,6 +15,7 @@ import { memoTextOf } from "../internal/moved.ts";
 import { isObject, listOf, oneOf, prop } from "../internal/util.ts";
 import {
   EVM_HASH,
+  LOGS_GONE,
   RANGE_REFUSED,
   TIMEOUT_MS,
   TRANSFER_TOPIC,
@@ -46,8 +47,6 @@ const MAX_WINDOW = 50_000;
 const MIN_WINDOW = 100;
 /** Blocks under the head after which what a migration did is kept in a cache: it won't change. */
 const FINAL_BLOCKS = 1_000;
-/** An RPC's refusal of logs it no longer keeps: Ethereum's and Sepolia's publicnode a day on. */
-const LOGS_GONE = /pruned|archive requests/i;
 /** Windows an owner's approvals are read in, back from the head, each twice the last the RPC answers whole. */
 const OWNER_WINDOWS = 8;
 

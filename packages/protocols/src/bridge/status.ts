@@ -16,6 +16,7 @@ import {
   ETH_BRIDGE_FINALIZED_TOPIC,
   EVM_ADDRESS,
   EVM_HASH,
+  LOGS_GONE,
   RANGE_REFUSED,
   TIMEOUT_MS,
   TRANSFER_TOPIC,
@@ -48,7 +49,7 @@ const MAX_PAGES = 3;
 const MAX_NARROWINGS = 2;
 /** Log searches one read makes, and the blocks each covers, as public RPCs take. */
 const LOG_WINDOWS = 8;
-const LOG_SIZE = 50_000n;
+const LOG_SIZE = 5_000n;
 /** A payout older than this isn't looked for. */
 const LOOK_BACK_MS = 30 * 86_400_000;
 const MIN_LOG_SIZE = 50n;
@@ -57,7 +58,7 @@ const NO_USUAL_MS = 86_400_000;
 const WEEK_MS = 7 * 86_400_000;
 
 type Payout = { at: number | null; hash: string; amount: bigint; block: number | null };
-type LogScan = { from: bigint; to: bigint; size: bigint; last: Payout | null; head?: bigint };
+type LogScan = { from: bigint; to: bigint; size: bigint; last: Payout | null; head?: bigint; ended?: boolean };
 type Kept = { at: number; status: BridgeStatus | null; scan?: LogScan | null };
 
 /** A list an answer gives, or none. */
@@ -219,8 +220,10 @@ async function newestPayment(read: Reader, { address, further, kept, topics, url
   // How far up it's been read with no gap: what's newer than the last read is
   // read upward from there, so a read that runs out leaves no stretch unread.
   let top = known ? known.to : head;
+  let ended = known?.ended === true;
+  const done = (): LogScan & { head: bigint } => (ended ? { ended: true, from: low, head, last, size, to: top } : { from: low, head, last, size, to: top });
 
-  const search = async (from: bigint, to: bigint): Promise<Payout[] | null> => {
+  const search = async (from: bigint, to: bigint): Promise<Payout[] | "gone" | null> => {
     let logs: unknown;
 
     left -= 1;
@@ -228,7 +231,13 @@ async function newestPayment(read: Reader, { address, further, kept, topics, url
     try {
       logs = await read.rpc(url, "eth_getLogs", [{ address, fromBlock: hex(from), toBlock: hex(to), topics }]);
     } catch (error) {
-      if (size > MIN_LOG_SIZE && RANGE_REFUSED.test(messageOf(error))) {
+      const message = messageOf(error);
+      const gone = LOGS_GONE.test(message);
+
+      // Narrow only until the first window at the head is readable.
+      if (gone && low <= head) return "gone";
+
+      if ((left > 0 || low <= head) && size > MIN_LOG_SIZE && (gone || RANGE_REFUSED.test(message))) {
         size = size / 4n > MIN_LOG_SIZE ? size / 4n : MIN_LOG_SIZE;
 
         return null;
@@ -247,22 +256,39 @@ async function newestPayment(read: Reader, { address, further, kept, topics, url
       const found = await search(top + 1n, to);
 
       if (found === null) continue;
+      if (found === "gone") {
+        // We cannot bridge the gap above the checkpoint. Start at the head
+        // with the remaining requests, discarding the old payout too.
+        if (!left) return done();
+
+        low = head + 1n;
+        top = head;
+        last = null;
+        size = LOG_SIZE;
+        ended = false;
+        break;
+      }
       if (found.length) last = newest(found);
 
       top = to;
     }
 
-    if (top < head || last || !further || known.from === 0n) return { from: low, head, last, size, to: top };
+    if (low <= head && (top < head || last || !further || ended || low === 0n)) return done();
   }
 
-  let to = known ? known.from - 1n : head;
+  let to = low - 1n;
 
   while (left > 0) {
     const from = to - size + 1n > 0n ? to - size + 1n : 0n;
     const found = await search(from, to);
 
     if (found === null) continue;
-    if (from < low) low = from;
+    if (found === "gone") {
+      ended = true;
+      break;
+    }
+
+    low = from;
 
     if (found.length) {
       last = newest(found);
@@ -274,7 +300,7 @@ async function newestPayment(read: Reader, { address, further, kept, topics, url
     to = from - 1n;
   }
 
-  return { from: low, head, last, size, to: top };
+  return done();
 }
 
 /** A block's time, in milliseconds. */
@@ -328,13 +354,32 @@ function payoutOf(value: unknown): Payout | null | undefined {
 function logScanOf(value: unknown): LogScan | null {
   const from = prop(value, "from");
   const to = prop(value, "to");
-  const size = prop(value, "size");
+  const width = prop(value, "size");
   const head = prop(value, "head");
+  const ended = prop(value, "ended");
   const last = payoutOf(prop(value, "last"));
 
-  if (typeof from !== "bigint" || typeof to !== "bigint" || typeof size !== "bigint" || last === undefined || (head !== undefined && typeof head !== "bigint")) return null;
+  if (
+    typeof from !== "bigint" ||
+    typeof to !== "bigint" ||
+    typeof width !== "bigint" ||
+    last === undefined ||
+    (head !== undefined && typeof head !== "bigint") ||
+    (ended !== undefined && typeof ended !== "boolean")
+  )
+    return null;
 
-  return head === undefined ? { from, last, size, to } : { from, head, last, size, to };
+  // Older caches used 50,000-block windows. Keep their coverage.
+  const size = width > LOG_SIZE ? LOG_SIZE : width;
+
+  return {
+    ...(ended ? { ended: true } : {}),
+    from,
+    ...(head === undefined ? {} : { head }),
+    last,
+    size,
+    to,
+  };
 }
 
 const PAYING = ["yes", "quiet", "late", "stopped", "on-claim", "unknown"] as const;

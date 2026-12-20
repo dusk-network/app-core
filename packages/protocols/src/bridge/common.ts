@@ -51,6 +51,8 @@ export const TRANSFER_TOPIC = "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11
 export const ETH_BRIDGE_FINALIZED_TOPIC = "0x31b2166ff604fc5672ea5df08a78081d2bc6d746cadce880747f3643d819e83d";
 // What an RPC says when it won't search that many blocks at once.
 export const RANGE_REFUSED: RegExp = /limit|range|too many|exceed/i;
+/** The RPC no longer serves logs this far back. */
+export const LOGS_GONE: RegExp = /pruned|archive requests/i;
 
 export const TIMEOUT_MS = 8_000;
 export const EVM_HASH: RegExp = /^0x[0-9a-f]{64}$/;

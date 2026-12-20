@@ -25,9 +25,9 @@ const chainLog = (log) => ({ address: log.address, block: BigInt(log.blockNumber
 /**
  * BSC's route as it was recorded: the node and archive of Dusk, and the chain.
  *
- * @param {{ head?: bigint, logs?: any[], sent?: any[], received?: any[], down?: boolean, chainDown?: boolean, maxRange?: bigint }} [options]
+ * @param {{ head?: bigint, logs?: any[], sent?: any[], received?: any[], retention?: bigint, down?: boolean, chainDown?: boolean, maxRange?: bigint }} [options]
  */
-function bscRoute({ chainDown = false, down = false, head = BigInt(mainnet.bsc.head), logs = mainnet.bsc.logs.map(chainLog), maxRange, received = mainnet.received, sent = mainnet.sent } = {}) {
+function bscRoute({ chainDown = false, down = false, head = BigInt(mainnet.bsc.head), logs = mainnet.bsc.logs.map(chainLog), maxRange, retention, received = mainnet.received, sent = mainnet.sent } = {}) {
   const archive = fakeArchive({ accounts: { [BSC.account]: { receiver: received, sender: sent } }, details: mainnet.details, finalized: mainnet.finalized, url: NODE });
   const chain = fakeChain({ head, logs, maxRange, stamps: true, timeAt: bscTime });
   const route = {
@@ -54,6 +54,12 @@ function bscRoute({ chainDown = false, down = false, head = BigInt(mainnet.bsc.h
       if (chainDown) throw new TypeError("fetch failed");
 
       const { method, params } = JSON.parse(init.body);
+
+      if (method === "eth_getLogs" && retention !== undefined && BigInt(params[0].fromBlock) <= head - retention) {
+        chain.calls.push({ method, params, url: String(url) });
+
+        return Response.json({ error: { code: -32602, message: "Archive requests require a personal token" }, id: 1, jsonrpc: "2.0" }, { status: 403 });
+      }
 
       if (method === "eth_getBalance") {
         chain.calls.push({ method, params, url: String(url) });
@@ -118,7 +124,7 @@ describe("how a route out to another chain is doing", () => {
     // Recorded: none between payouts, though it paid 20,300 DUSK a day before.
     assert.equal(BigInt(mainnet.bsc.tokenBalance), 0n);
 
-    const route = bscRoute({ head: PAYOUT_BLOCK + 100_000n });
+    const route = bscRoute({ head: PAYOUT_BLOCK + 10_000n });
     const status = await bridgeStatus({ fetch: route.fetch, network: 1, now: NOW, route: "dusk-to-bsc" });
 
     assert.equal(status.canPay, null);
@@ -131,7 +137,7 @@ describe("how a route out to another chain is doing", () => {
     assert.equal(BigInt(POISON.data), 0n);
     assert.ok(BigInt(POISON.blockNumber) > PAYOUT_BLOCK);
 
-    const status = await bridgeStatus({ fetch: bscRoute({ head: PAYOUT_BLOCK + 100_000n }).fetch, network: 1, now: NOW, route: "dusk-to-bsc" });
+    const status = await bridgeStatus({ fetch: bscRoute({ head: PAYOUT_BLOCK + 10_000n }).fetch, network: 1, now: NOW, route: "dusk-to-bsc" });
 
     assert.deepEqual(status.lastPayout, { amount: 20_300_000_000_000n, at: PAYOUT_SECONDS * 1000, block: Number(PAYOUT_BLOCK), hash: PAYOUT.transactionHash });
     assert.equal(status.paying, "yes");
@@ -141,7 +147,7 @@ describe("how a route out to another chain is doing", () => {
 
   it("says a transfer in waits, and that it's only late past twice the route's usual time", async () => {
     const newest = mainnet.details[mainnet.received.at(-1).origin].blockTimestamp * 1000;
-    const head = PAYOUT_BLOCK + 100_000n;
+    const head = PAYOUT_BLOCK + 10_000n;
 
     assert.ok(newest > PAYOUT_SECONDS * 1000, "it came in after the last payout");
 
@@ -161,7 +167,7 @@ describe("how a route out to another chain is doing", () => {
 
     unpayable.events[0].data.value = "1000000000";
 
-    const under = await bridgeStatus({ fetch: bscRoute({ head: PAYOUT_BLOCK + 100_000n, received: [...mainnet.received.slice(0, -1), unpayable] }).fetch, network: 1, now: NOW, route: "dusk-to-bsc" });
+    const under = await bridgeStatus({ fetch: bscRoute({ head: PAYOUT_BLOCK + 10_000n, received: [...mainnet.received.slice(0, -1), unpayable] }).fetch, network: 1, now: NOW, route: "dusk-to-bsc" });
 
     // The one before it was paid, as its payout came after it.
     assert.equal(under.waitingSince, null);
@@ -170,7 +176,7 @@ describe("how a route out to another chain is doing", () => {
 
     noAddress.events[0].data.memo = Buffer.from("hello").toString("hex");
 
-    const none = await bridgeStatus({ fetch: bscRoute({ head: PAYOUT_BLOCK + 100_000n, received: [...mainnet.received.slice(0, -1), noAddress] }).fetch, network: 1, now: NOW, route: "dusk-to-bsc" });
+    const none = await bridgeStatus({ fetch: bscRoute({ head: PAYOUT_BLOCK + 10_000n, received: [...mainnet.received.slice(0, -1), noAddress] }).fetch, network: 1, now: NOW, route: "dusk-to-bsc" });
 
     assert.equal(none.waitingSince, null);
   });
@@ -186,27 +192,26 @@ describe("how a route out to another chain is doing", () => {
   });
 
   it("makes a few requests at most, and says how far back it read where it found none", async () => {
-    // As it was recorded: the last payout 213,837 blocks back, past what one read reaches at 50,000 a search.
-    const route = bscRoute();
+    const route = bscRoute({ head: PAYOUT_BLOCK + 21_383n });
     const cache = new Map();
     const first = await bridgeStatus({ cache, fetch: route.fetch, network: 1, now: NOW, route: "dusk-to-bsc" });
     const logs = route.chain.ranges();
 
-    assert.equal(logs.length, 5, "a search for each 50,000 blocks, up to the payout");
-    assert.ok(logs.every(([from, to]) => to - from < 50_000n));
+    assert.equal(logs.length, 5, "a search for each 5,000 blocks, up to the payout");
+    assert.ok(logs.every(([from, to]) => to - from < 5_000n));
     assert.equal(first.lastPayout?.hash, PAYOUT.transactionHash);
     assert.ok(first.requests <= 12, String(first.requests));
   });
 
   it("reads on from where it stopped, and only the new blocks once it's found one", async () => {
     // Its payout further back than one read reaches.
-    const head = PAYOUT_BLOCK + 700_000n;
+    const head = PAYOUT_BLOCK + 70_000n;
     const route = bscRoute({ head });
     const cache = new Map();
     const first = await bridgeStatus({ cache, fetch: route.fetch, network: 1, now: NOW, route: "dusk-to-bsc" });
 
     assert.equal(first.lastPayout, null);
-    assert.equal(first.readSince, bscTime(head - 400_000n + 1n) * 1000);
+    assert.equal(first.readSince, bscTime(head - 40_000n + 1n) * 1000);
     assert.equal(first.paying, "quiet");
     assert.equal(route.chain.ranges().length, 8);
 
@@ -216,7 +221,7 @@ describe("how a route out to another chain is doing", () => {
     const second = await bridgeStatus({ cache, fetch: route.fetch, network: 1, now: NOW + STATUS_MAX_AGE_MS + 1, route: "dusk-to-bsc" });
 
     assert.equal(second.lastPayout?.hash, PAYOUT.transactionHash);
-    assert.ok(route.chain.ranges().every(([, to]) => to < head - 400_000n + 1n), "under what was read");
+    assert.ok(route.chain.ranges().every(([, to]) => to < head - 40_000n + 1n), "under what was read");
 
     // The next only reads what's new, which is nothing yet.
     route.chain.calls.length = 0;
@@ -229,11 +234,11 @@ describe("how a route out to another chain is doing", () => {
 
   it("starts afresh after a long time, rather than leave blocks unread", async () => {
     const cache = new Map();
-    const first = bscRoute({ head: PAYOUT_BLOCK + 100_000n });
+    const first = bscRoute({ head: PAYOUT_BLOCK + 10_000n });
 
     await bridgeStatus({ cache, fetch: first.fetch, network: 1, now: NOW, route: "dusk-to-bsc" });
 
-    const later = bscRoute({ head: PAYOUT_BLOCK + 100_000n + 9n * 50_000n });
+    const later = bscRoute({ head: PAYOUT_BLOCK + 10_000n + 9n * 5_000n });
     const status = await bridgeStatus({ cache, fetch: later.fetch, network: 1, now: NOW + 86_400_000, route: "dusk-to-bsc" });
 
     assert.equal(later.chain.ranges().length, 8);
@@ -241,10 +246,109 @@ describe("how a route out to another chain is doing", () => {
   });
 
   it("takes fewer blocks at once where an RPC asks for it", async () => {
-    const route = bscRoute({ head: PAYOUT_BLOCK + 2_000n, maxRange: 10_000n });
+    const route = bscRoute({ head: PAYOUT_BLOCK + 2_000n, maxRange: 1_250n });
     const status = await bridgeStatus({ fetch: route.fetch, network: 1, now: NOW, route: "dusk-to-bsc" });
 
     assert.equal(status.lastPayout?.hash, PAYOUT.transactionHash);
+  });
+
+  it("finds a recent payout in one PublicNode window", async () => {
+    const head = PAYOUT_BLOCK + 4_999n;
+    const route = bscRoute({ head, retention: 10_000n });
+    const status = await bridgeStatus({ fetch: route.fetch, network: 1, now: NOW, route: "dusk-to-bsc" });
+
+    assert.deepEqual(route.chain.ranges(), [[PAYOUT_BLOCK, head]]);
+    assert.equal(status.lastPayout?.hash, PAYOUT.transactionHash);
+    assert.equal(status.paying, "yes");
+    assert.equal(status.readSince, null);
+    assert.equal(status.error, "");
+  });
+
+  it("only calls a waiting transfer late when the readable windows cover it", async () => {
+    const waiting = mainnet.details[mainnet.received.at(-1).origin].blockTimestamp * 1000;
+    const now = waiting + 2 * 86_400_000;
+
+    const at = PAYOUT_BLOCK + BigInt(Math.round((waiting / 1000 - PAYOUT_SECONDS) / 0.45));
+
+    assert.equal(bscTime(at) * 1000, waiting);
+
+    for (const low of [at, at + 10_000n]) {
+      const head = low + 9_999n;
+      const route = bscRoute({ head, retention: 10_000n });
+      const status = await bridgeStatus({ fetch: route.fetch, network: 1, now, route: "dusk-to-bsc" });
+
+      assert.equal(route.chain.ranges().length, 3);
+      assert.equal(status.lastPayout, null);
+      assert.equal(status.waitingSince, waiting);
+      assert.equal(status.readSince, bscTime(head - 9_999n) * 1000);
+      assert.equal(status.paying, low === at ? "late" : "quiet");
+      assert.equal(status.error, "");
+    }
+  });
+
+  it("drops the old payout and coverage when the first block after a checkpoint is pruned", async () => {
+    const cache = new Map();
+    const start = PAYOUT_BLOCK + 100n;
+    const first = await bridgeStatus({ cache, fetch: bscRoute({ head: start }).fetch, network: 1, now: NOW, route: "dusk-to-bsc" });
+
+    assert.equal(first.lastPayout?.hash, PAYOUT.transactionHash);
+
+    const head = start + 24_000n;
+    const route = bscRoute({ head, retention: 10_000n });
+    const status = await bridgeStatus({ cache, fetch: route.fetch, network: 1, now: NOW + STATUS_MAX_AGE_MS, route: "dusk-to-bsc" });
+
+    assert.deepEqual(route.chain.ranges().slice(0, 2), [[start + 1n, start + 5_000n], [head - 4_999n, head]]);
+    assert.equal(status.lastPayout, null);
+    assert.equal(status.readSince, bscTime(head - 9_999n) * 1000);
+    assert.equal(status.paying, "quiet");
+    assert.equal(status.error, "");
+  });
+
+  it("stops probing past the RPC archive horizon on subsequent refreshes", async () => {
+    const cache = new Map();
+    const start = PAYOUT_BLOCK + 50_000n;
+    const firstRoute = bscRoute({ head: start, retention: 10_000n });
+    const first = await bridgeStatus({ cache, fetch: firstRoute.fetch, network: 1, now: NOW, route: "dusk-to-bsc" });
+
+    assert.equal(first.paying, "quiet");
+    assert.equal(first.error, "");
+    assert.equal(firstRoute.chain.ranges().length, 3);
+
+    // Next refresh advances upward only and never pokes below the archive edge again.
+    const nextRoute = bscRoute({ head: start + 1_300n, retention: 10_000n });
+    const next = await bridgeStatus({ cache, fetch: nextRoute.fetch, network: 1, now: NOW + STATUS_MAX_AGE_MS, route: "dusk-to-bsc" });
+
+    assert.deepEqual(nextRoute.chain.ranges(), [[start + 1n, start + 1_300n]]);
+    assert.equal(next.paying, "quiet");
+    assert.equal(next.readSince, first.readSince);
+    assert.equal(next.error, "");
+
+    // After jumping past the retention window, the old edge is cleared and scanning restarts from the new head.
+    const jump = start + 25_000n;
+    const jumpedRoute = bscRoute({ head: jump, retention: 10_000n });
+    const jumped = await bridgeStatus({ cache, fetch: jumpedRoute.fetch, network: 1, now: NOW + 2 * STATUS_MAX_AGE_MS, route: "dusk-to-bsc" });
+
+    assert.deepEqual(jumpedRoute.chain.ranges().slice(0, 2), [[start + 1_301n, start + 6_300n], [jump - 4_999n, jump]]);
+    assert.equal(jumped.readSince, bscTime(jump - 9_999n) * 1000);
+    assert.equal(jumped.paying, "quiet");
+    assert.equal(jumped.error, "");
+  });
+
+  it("narrows at the head and reports uncertainty if even the smallest window is refused", async () => {
+    const head = PAYOUT_BLOCK + 300n;
+    const route = bscRoute({ head, retention: 1_000n });
+    const status = await bridgeStatus({ fetch: route.fetch, network: 1, now: NOW, route: "dusk-to-bsc" });
+
+    assert.deepEqual(route.chain.ranges().map(([from, to]) => to - from + 1n), [5_000n, 1_250n, 312n]);
+    assert.equal(status.lastPayout?.hash, PAYOUT.transactionHash);
+    assert.equal(status.paying, "yes");
+    assert.equal(status.error, "");
+
+    const refused = await bridgeStatus({ fetch: bscRoute({ head, retention: 0n }).fetch, network: 1, now: NOW, route: "dusk-to-bsc" });
+
+    assert.equal(refused.paying, "unknown");
+    assert.equal(refused.readSince, null);
+    assert.equal(refused.error, "Archive requests require a personal token");
   });
 
   it("doesn't call a quiet route late on what it hasn't read", async () => {
@@ -262,7 +366,7 @@ describe("how DuskEVM's routes are doing", () => {
   const [LOG] = testnet.logs;
 
   it("says a deposit's last credit, on DuskEVM's own bridge; it has no balance to run out of", async () => {
-    const chain = fakeChain({ head: BigInt(testnet.head), logs: testnet.logs.map(chainLog), stamps: true, timeAt: (block) => Number(LOG.blockTimestamp) + 2 * Number(block - BigInt(LOG.blockNumber)) });
+    const chain = fakeChain({ head: BigInt(LOG.blockNumber) + 10_000n, logs: testnet.logs.map(chainLog), stamps: true, timeAt: (block) => Number(LOG.blockTimestamp) + 2 * Number(block - BigInt(LOG.blockNumber)) });
     const status = await bridgeStatus({ fetch: chain.fetch, network: 2, now: NOW_TESTNET, route: "dusk-to-dusk-evm" });
 
     assert.deepEqual(status.lastPayout, { amount: 3_000_000_000n, at: Number(LOG.blockTimestamp) * 1000, block: Number(BigInt(LOG.blockNumber)), hash: LOG.transactionHash });
@@ -349,7 +453,7 @@ describe("a read of a route's status", () => {
     assert.equal(chainDown.lastPayout, null);
     assert.match(chainDown.error, /fetch failed/);
 
-    const fixed = bscRoute({ head: PAYOUT_BLOCK + 100_000n });
+    const fixed = bscRoute({ head: PAYOUT_BLOCK + 10_000n });
     const again = await bridgeStatus({ cache, fetch: fixed.fetch, network: 1, now: NOW + 1, route: "dusk-to-bsc" });
 
     assert.ok(fixed.asked.length > 0);
@@ -408,9 +512,9 @@ describe("a read that can't finish", () => {
   });
 
   it("finds a payout in a stretch a narrowed read didn't reach, on the reads after", async () => {
-    const start = BigInt(mainnet.bsc.head);
+    const start = PAYOUT_BLOCK + 10_000n;
     const cache = new Map();
-    const at = start + 30_000n;
+    const at = start + 15_000n;
     const logs = [...mainnet.bsc.logs.map(chainLog), { ...chainLog(PAYOUT), block: at, hash: `0x${"ab".repeat(32)}` }];
 
     await bridgeStatus({ cache, fetch: bscRoute({ head: start, logs: mainnet.bsc.logs.map(chainLog) }).fetch, network: 1, now: NOW, route: "dusk-to-bsc" });
@@ -418,7 +522,7 @@ describe("a read that can't finish", () => {
     let status;
 
     for (let read = 1; read <= 12; read += 1) {
-      status = await bridgeStatus({ cache, fetch: bscRoute({ head: start + 90_000n, logs, maxRange: 5_000n }).fetch, network: 1, now: NOW + read * (STATUS_MAX_AGE_MS + 1), route: "dusk-to-bsc" });
+      status = await bridgeStatus({ cache, fetch: bscRoute({ head: start + 30_000n, logs, maxRange: 1_250n }).fetch, network: 1, now: NOW + read * (STATUS_MAX_AGE_MS + 1), route: "dusk-to-bsc" });
 
       // Reading on doesn't lose the payout already known, nor say a route is late while it's still behind.
       assert.notEqual(status.lastPayout, null);
