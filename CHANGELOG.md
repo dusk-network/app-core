@@ -4,15 +4,16 @@ All notable changes to this package are listed here. It follows [Keep a Changelo
 
 ## [Unreleased]
 
+## [0.22.1]
+
 ### Changed
 
-- `/bridge`, `/shielded`, and `/sozu` (`@dusk-network/protocols`): run independent block-time, transaction-detail, deposit-call, shielded-block, note-valuation, and Sozu-fact reads with bounded 4-way concurrency while preserving input-order application, prefix-only cache writes, and first-in-order error reporting. `shieldedHistory`'s `valueOf` callback may now overlap up to 4 concurrent reads, and bridge `requests` counts every batch started in a failing wave.
+- `/bridge`, `/shielded`, and `/sozu` (`@dusk-network/protocols@0.1.1`): run independent block-time, transaction-detail, deposit-call, shielded-block, note-valuation, and Sozu-fact reads with bounded 4-way concurrency while preserving input-order application, prefix-only cache writes, and first-in-order error reporting. `shieldedHistory`'s `valueOf` callback may now overlap up to 4 concurrent reads, and bridge `requests` counts every batch started in a failing wave.
 
 ### Fixed
 
-- `bridgeStatus` reads EVM payouts in windows of up to 5,000 blocks, narrows the first window on short-history RPCs, and keeps recent coverage when PublicNode refuses older logs. If a cached scan can no longer reach the head without a gap, it restarts from the head.
-
-- `@dusk-network/archive` and `@dusk-network/protocols`: reject invalid non-null `network` values (such as network name strings like `"testnet"` or malformed objects) with `TypeError` instead of silently treating them as `null`, while continuing to treat valid unknown Dusk chain IDs (e.g. `0`, `99`, `"dusk:99"`) as manifest-less networks.
+- `bridgeStatus` (`@dusk-network/protocols@0.1.1`): reads EVM payouts in windows of up to 5,000 blocks, narrows the first window on short-history RPCs, keeps recent coverage when PublicNode refuses older logs, persists the archive horizon edge so cached refreshes stop re-probing past pruned blocks, and restarts from the head if a cached scan can no longer bridge to the tip without a gap.
+- `@dusk-network/archive@0.1.1` and `@dusk-network/protocols@0.1.1`: reject invalid non-null `network` values (such as network name strings like `"testnet"` or malformed objects) with `TypeError` instead of silently treating them as `null`, while continuing to treat valid unknown Dusk chain IDs (e.g. `0`, `99`, `"dusk:99"`) as manifest-less networks.
 
 ## [0.22.0]
 

@@ -1,6 +1,6 @@
 {
   "name": "@dusk/app-core",
-  "version": "0.22.0",
+  "version": "0.22.1",
   "license": "MPL-2.0",
   "lock": false,
   "exports": {
@@ -39,9 +39,9 @@
     "@dusk-network/networks": "jsr:@dusk/networks@^0.6.0",
     "@dusk-network/provider-wire": "jsr:@dusk/provider-wire@^0.1.0",
     "@dusk-network/dusk-node": "jsr:@dusk/dusk-node@^0.1.0",
-    "@dusk-network/archive": "jsr:@dusk/archive@^0.1.0",
+    "@dusk-network/archive": "jsr:@dusk/archive@^0.1.1",
     "@dusk-network/contracts": "jsr:@dusk/contracts@^0.1.0",
-    "@dusk-network/protocols": "jsr:@dusk/protocols@^0.1.0",
+    "@dusk-network/protocols": "jsr:@dusk/protocols@^0.1.1",
     "@dusk-network/connect": "jsr:@dusk/connect@^0.7.0",
     "viem": "npm:viem@^2.55.2"
   },

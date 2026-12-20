@@ -1,6 +1,6 @@
 {
   "name": "@dusk-network/protocols",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Dusk protocol flows on the shared codecs: Sozu, DuskEVM deposits and withdrawals, bridge arrivals, Hyperlane, Dusk Domains, payment links, requests, activity and history.",
   "license": "MPL-2.0",
   "type": "module",
@@ -89,7 +89,7 @@
     "@dusk-network/primitives": "^0.1.0",
     "@dusk-network/networks": "^0.6.0",
     "@dusk-network/dusk-node": "^0.1.0",
-    "@dusk-network/archive": "^0.1.0",
+    "@dusk-network/archive": "^0.1.1",
     "@dusk-network/contracts": "^0.1.0"
   },
   "peerDependencies": {
