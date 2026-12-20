@@ -286,8 +286,12 @@ describe("historyEntry", () => {
     assert.equal(historyEntry({ ...stake, fnName: undefined }, { network: 2 }).sozu, false);
   });
 
-  it("finds no route or Sozu on a network there's no file for", () => {
+  it("finds no route or Sozu on a network there's no file for, and refuses invalid network references", () => {
     like(historyEntry(row, { network: 0 }), { route: null, sozu: false });
+    like(historyEntry(row, { network: "dusk:99" }), { route: null, sozu: false });
+    for (const bad of ["testnet", "", 256, {}]) {
+      assert.throws(() => historyEntry(row, { network: /** @type {any} */ (bad) }), { message: "Not one of the networks", name: "TypeError" });
+    }
   });
 });
 

@@ -455,6 +455,11 @@ describe("createHistory", () => {
     assert.throws(() => createHistory({ account: "", archive, store }), TypeError);
     assert.throws(() => createHistory({ account: A, archive, store: /** @type {any} */ (null) }), { message: "A store is required" });
     assert.throws(() => createHistory({ account: A, archive: /** @type {any} */ ({}), store }), { message: "An archive is required" });
+    for (const bad of ["testnet", "mainnet", "", -1, 256, { chainId: 2 }, {}]) {
+      assert.throws(() => createHistory({ account: A, archive, network: /** @type {any} */ (bad), store }), { message: "Not one of the networks", name: "TypeError" });
+    }
+    assert.equal(createHistory({ account: A, archive, network: 0, store }).account, A);
+    assert.equal(createHistory({ account: A, archive, network: "dusk:99", store }).account, A);
     assert.equal(createHistory({ account: A, archive, store }).account, A);
   });
 });

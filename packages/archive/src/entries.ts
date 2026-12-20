@@ -7,7 +7,7 @@
 
 import { fieldOf } from "@dusk-network/dusk-node";
 import { networkFor, networks, routeForAccount, type Network, type NetworkRef, type Route } from "@dusk-network/networks";
-import { decodeUtf8, u64 } from "@dusk-network/primitives";
+import { decodeUtf8, duskChainId, u64 } from "@dusk-network/primitives";
 
 /** The transfer contract, whose events say what moved: the same on every Dusk network. */
 export const TRANSFER_CONTRACT: string = networks.mainnet.contracts.transfer;
@@ -154,9 +154,20 @@ export type ProtocolReaders = {
   isSozuCall(net: Network, call: { contractId?: string | null; fnName?: string | null }, options?: { pools?: Iterable<string> }): boolean;
 };
 
-/** A network as given, by itself or by its chain ID, or null. */
-export const resolveNetwork = (network: NetworkRef | null | undefined): Network | null =>
-  network === null || network === undefined ? null : typeof network === "object" ? network : networkFor(network);
+/** A network as given, by itself or by its Dusk chain ID, or null for an unknown Dusk chain ID. Throws for anything else. */
+export function resolveNetwork(network: NetworkRef | null | undefined): Network | null {
+  if (network === null || network === undefined) return null;
+
+  if (typeof network === "object") {
+    if (typeof network.chainId !== "number" || !network.display) throw new TypeError("Not one of the networks");
+
+    return network;
+  }
+
+  if (duskChainId(network) === null) throw new TypeError("Not one of the networks");
+
+  return networkFor(network);
+}
 
 const HASH = /^[0-9a-f]{64}$/;
 
