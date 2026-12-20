@@ -2,6 +2,12 @@
 
 All notable changes to this package are listed here. It follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Changed
+
+- `/bridge`, `/shielded`, and `/sozu` (`@dusk-network/protocols`): run independent block-time, transaction-detail, deposit-call, shielded-block, note-valuation, and Sozu-fact reads with bounded 4-way concurrency while preserving input-order application, prefix cache writes, and first-in-order error reporting. `shieldedHistory`'s `valueOf` callback may now overlap up to 4 concurrent reads, and bridge `requests` counts every batch started in a failing wave.
+
 ## [0.22.0]
 
 ### Added
