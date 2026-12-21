@@ -136,7 +136,7 @@ describe("the game a proof goes against, as the web wallet chose it", withDriver
     assert.deepEqual(prepared.claim, { at: (2_000_000 + 604_800 + 1) * 1_000, exact: true, overdue: false });
     // The proof whose date was shown, with the gas a claim of it gets.
     assert.deepEqual(/** @type {any[]} */ (prepared.call.args)[1], u256(229));
-    assert.equal(prepared.call.gasLimit, 51_000_000n);
+    assert.equal(prepared.call.gasLimit, 101_000_000n);
     like(prepared.call.decoded, { disputeGameIndex: 229n, kind: "prove" });
   });
 
@@ -546,7 +546,7 @@ describe("a proof that isn't prepared", () => {
   it("is one whose claim would need more gas than the bound: refused before any read on Dusk", async () => {
     const { chain, withdrawals } = proved({ provenAt: 0 });
 
-    await refused(withdrawals.prepareProof(TX, { gasLimitUpper: 50_000_000n, submitter: SUBMITTER }), "gas");
+    await refused(withdrawals.prepareProof(TX, { gasLimitUpper: 100_999_999n, submitter: SUBMITTER }), "gas");
     assert.deepEqual(chain.calls, []);
   });
 

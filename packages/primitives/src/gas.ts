@@ -185,56 +185,70 @@ function priced(asked: bigint | null, least: bigint, most: bigint): DefaultGasPr
   return { busy: asked > most, ceiling: most, median: asked, minimum: least, price: asked < least ? least : asked > most ? most : asked };
 }
 
-/** An operation's gas: its limit, the floor to warn under while typing, and what it usually spends. */
+/**
+ * Cerberus gas defaults. `minimum` is the wallet's warning threshold and
+ * `typical` estimates actual spend. Successful calls refund unused gas.
+ * Failed calls cost the full `limit`.
+ */
 export type OperationGas = Readonly<{ limit: bigint; minimum: bigint; typical: bigint }>;
 
 /**
- * Gas for a wallet's own calls of the pool, at the node's price. Under Rusk
- * 1.7.1 a stake spends about 2.2M and an unstake 2.8M to 3.7M, about 6.3M
- * for one that reaches every provisioner of the mainnet pool. A failed call
- * is charged its whole limit, so the limits stay close; warn while typing
- * under `minimum`.
+ * Sozu stake and unstake each spent about 16M with one provisioner.
+ * Each newly occupied 4 KiB state block adds 6.144M. Unstaking can also
+ * reach up to 14 provisioners through nested calls on mainnet.
  */
 export const SOZU_GAS: Readonly<{
   sozu_stake: Readonly<{ limit: bigint; minimum: bigint }>;
   sozu_unstake: Readonly<{ limit: bigint; minimum: bigint }>;
 }> = Object.freeze({
-  sozu_stake: Object.freeze({ limit: 5_000_000n, minimum: 2_500_000n }),
-  sozu_unstake: Object.freeze({
-    limit: 10_000_000n,
-    minimum: 4_000_000n,
-  }),
+  sozu_stake: Object.freeze({ limit: 35_000_000n, minimum: 18_000_000n }),
+  sozu_unstake: Object.freeze({ limit: 60_000_000n, minimum: 20_000_000n }),
 });
 
 /**
- * A public transfer: 1.81M to 1.87M gas under Rusk 1.7.1, memos included,
- * so 2.5M, and a floor 5% over what they spend.
+ * Moonlight admission requires 4.3M plus 1,000 gas per byte, up to 5.113M
+ * with a 512-byte memo. A plain transfer spends about 4.14M.
  */
-export const TRANSFER_GAS: OperationGas = Object.freeze({ limit: 2_500_000n, minimum: 2_000_000n, typical: 1_850_000n });
+export const TRANSFER_GAS: OperationGas = Object.freeze({ limit: 8_000_000n, minimum: 5_500_000n, typical: 4_200_000n });
 
-/** A deposit to DuskEVM: about 1.99M gas (1,986,599 on testnet, 25 Oct 2026). */
-export const DEPOSIT_GAS: OperationGas = Object.freeze({ limit: 5_000_000n, minimum: 2_500_000n, typical: 2_000_000n });
+/** Phoenix transfers and unshielding need 28.7M plus transaction data (about 1.7M–2.8M) for admission. */
+export const SHIELDED_TRANSFER_GAS: Readonly<{ limit: bigint; minimum: bigint }> = Object.freeze({ limit: 50_000_000n, minimum: 35_000_000n });
+
+/** Shielding from Moonlight to Phoenix spent 41.51M on a sparse notes tree. Allow for deeper trees. */
+export const SHIELD_GAS: OperationGas = Object.freeze({ limit: 70_000_000n, minimum: 45_000_000n, typical: 42_000_000n });
+
+/** Native staking. Withdrawing rewards alone spent 55.26M under Cerberus. */
+export const STAKE_GAS: Readonly<{
+  stake: OperationGas;
+  unstake: OperationGas;
+  withdrawReward: OperationGas;
+}> = Object.freeze({
+  stake: Object.freeze({ limit: 80_000_000n, minimum: 50_000_000n, typical: 46_200_000n }),
+  unstake: Object.freeze({ limit: 80_000_000n, minimum: 55_000_000n, typical: 49_300_000n }),
+  withdrawReward: Object.freeze({ limit: 80_000_000n, minimum: 60_000_000n, typical: 55_300_000n }),
+});
+
+/** A DuskEVM deposit spent 13.81M, plus 6.144M for each newly occupied 4 KiB state block. */
+export const DEPOSIT_GAS: OperationGas = Object.freeze({ limit: 30_000_000n, minimum: 15_000_000n, typical: 14_000_000n });
 
 /**
- * A DuskEVM withdrawal's proof or claim: about 2.3M gas (a proof: 2,209,505).
- * The claim hands the Portal's remaining gas to the withdrawal's own call,
- * and consumes the withdrawal even when that call runs out, so both steps
- * get a far larger limit, with the withdrawal's own gas on top.
+ * A DuskEVM proof or claim can cost 25M–45M or more for contract loads,
+ * proof verification, events and state growth. The Portal consumes a
+ * withdrawal even if the inner call runs out of gas, so both steps get
+ * extra headroom plus the withdrawal's own gas.
  */
-export const WITHDRAWAL_GAS: Readonly<{ limit: bigint; typical: bigint }> = Object.freeze({ limit: 50_000_000n, typical: 2_300_000n });
+export const WITHDRAWAL_GAS: Readonly<{ limit: bigint; typical: bigint }> = Object.freeze({ limit: 100_000_000n, typical: 25_000_000n });
 
 /**
- * The most gas a withdrawal's own call asks for, before it's known: the
- * bridge's withdrawals forward a 200,000 minimum, which DuskEVM's messenger
- * raises to about 520,000 (519,542 for a 10 DUSK testnet withdrawal).
+ * Minimum relay budget. DuskEVM's messenger raises the bridge's 200,000
+ * minimum to about 520,000 gas (519,542 for a 10 DUSK testnet withdrawal).
  */
 export const WITHDRAWAL_RELAY_GAS = 1_000_000n;
 
 /**
- * The limit to prove or to claim a withdrawal with, one for both steps:
- * 50M, and the gas the withdrawal's own call asks for, at least 1M. Throws
- * a RangeError for a negative gas. An app refuses it over its own upper
- * bound: less gas could leave the withdrawal's call short.
+ * Proving and claiming each get 100M plus the withdrawal's own gas,
+ * with a 1M relay minimum. Negative gas throws a RangeError. Apps should
+ * reject limits above their ceiling to avoid underfunding the relay.
  */
 export function withdrawalGasLimit(withdrawalGas: bigint | number | string = 0n): bigint {
   const own = BigInt(withdrawalGas);

@@ -184,10 +184,10 @@ describe("Sozu's amounts", () => {
     assert.throws(() => sozuCall(pool, SOZU_FN.STAKE, 0n), RangeError);
   });
 
-  it("gives a stake 5M gas, warned under 2.5M, and an unstake 10M, warned under 4M", () => {
+  it("exports the Cerberus limits and warning thresholds for the pool", () => {
     assert.deepEqual(SOZU_GAS, {
-      sozu_stake: { limit: 5_000_000n, minimum: 2_500_000n },
-      sozu_unstake: { limit: 10_000_000n, minimum: 4_000_000n },
+      sozu_stake: { limit: 35_000_000n, minimum: 18_000_000n },
+      sozu_unstake: { limit: 60_000_000n, minimum: 20_000_000n },
     });
   });
 });

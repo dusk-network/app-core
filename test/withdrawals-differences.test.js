@@ -139,7 +139,7 @@ describe("where the apps differed", () => {
     // The web wallet found the proof first, and refused it as it sent it.
     const chain = chainOf({ games: true, provenAt: 0 });
 
-    await refused(createWithdrawals(withdrawalsOn(chain)).prepareProof(TX, { gasLimitUpper: 50_000_000n, submitter: SUBMITTER }), "gas");
+    await refused(createWithdrawals(withdrawalsOn(chain)).prepareProof(TX, { gasLimitUpper: 100_999_999n, submitter: SUBMITTER }), "gas");
     assert.deepEqual(chain.calls, []);
   });
 

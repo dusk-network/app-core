@@ -1,8 +1,16 @@
 // Types only: `npm run typecheck` checks what an app may and may not write. It isn't run.
 import {
-  DUSK_ASSET, Fault, addAmounts, amountOf, formatChainId, isAddress, isContractId, parseChainId, parseContractId, parseEvmAddress, parseMoonlightKey, parsePrincipal, parseTxHash, rescaleAmount, toWireHex,
-  type Amount, type Asset, type Chain, type ContractId, type EvmAddress, type MoonlightKey, type PhoenixAddress, type Principal, type SchnorrKey, type Submission, type TxHash,
+  DUSK_ASSET, SHIELD_GAS, SHIELDED_TRANSFER_GAS, STAKE_GAS,
+  Fault, addAmounts, amountOf, formatChainId, isAddress, isContractId, parseChainId, parseContractId, parseEvmAddress, parseMoonlightKey, parsePrincipal, parseTxHash, rescaleAmount, toWireHex,
+  type Amount, type Asset, type Chain, type ContractId, type EvmAddress, type MoonlightKey, type OperationGas, type PhoenixAddress, type Principal, type SchnorrKey, type Submission, type TxHash,
 } from "@dusk-network/primitives";
+
+const shielded: Readonly<{ limit: bigint; minimum: bigint }> = SHIELDED_TRANSFER_GAS;
+const operations: OperationGas[] = [SHIELD_GAS, STAKE_GAS.stake, STAKE_GAS.unstake, STAKE_GAS.withdrawReward];
+// @ts-expect-error Phoenix transfers have no typical spend estimate
+SHIELDED_TRANSFER_GAS.typical;
+// @ts-expect-error native staking defaults are read-only
+STAKE_GAS.withdrawReward.limit = 1n;
 
 // An identifier is text, and only a check makes one.
 const account: MoonlightKey | null = parseMoonlightKey("x");

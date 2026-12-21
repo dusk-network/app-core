@@ -24,10 +24,10 @@ export const MAILBOX_NEW_PAYER_MEMORY: bigint = 3n * 1024n ** 3n - 13n * 65_536n
 export const DELIVERY_HEIGHTS = 41;
 
 /**
- * Gas for the routes' calls on Dusk. A failed call is charged its whole
- * limit, so each has its own, with room over what it spends: a transfer
- * 2.13M to 2.22M, an approval 1.84M, a claim 1.87M to 1.91M, and a claim for
- * another account about 59M, its key decoded on chain.
+ * Cerberus charges for contract loads, events and newly occupied 4 KiB
+ * state blocks (6.144M each). Transfers can nest seven calls deep with
+ * 93% gas forwarding. Claiming for another account adds about 56.8M
+ * to decode its BLS key on chain.
  */
 export const HYPERLANE_GAS: Readonly<{
   approve: Readonly<{ limit: bigint; typical: bigint }>;
@@ -35,10 +35,10 @@ export const HYPERLANE_GAS: Readonly<{
   claimFor: Readonly<{ limit: bigint; typical: bigint }>;
   transfer: Readonly<{ limit: bigint; typical: bigint }>;
 }> = Object.freeze({
-  approve: Object.freeze({ limit: 3_000_000n, typical: 1_850_000n }),
-  claim: Object.freeze({ limit: 3_000_000n, typical: 1_900_000n }),
-  claimFor: Object.freeze({ limit: 80_000_000n, typical: 59_000_000n }),
-  transfer: Object.freeze({ limit: 5_000_000n, typical: 2_200_000n }),
+  approve: Object.freeze({ limit: 20_000_000n, typical: 6_200_000n }),
+  claim: Object.freeze({ limit: 35_000_000n, typical: 12_000_000n }),
+  claimFor: Object.freeze({ limit: 120_000_000n, typical: 70_000_000n }),
+  transfer: Object.freeze({ limit: 60_000_000n, typical: 25_000_000n }),
 });
 
 /** What a `transferRemote` on the EVM chain spends until it can be estimated. */

@@ -78,7 +78,7 @@ describe("a claim's call", () => {
   });
 
   it("is refused when it needs more gas than the bound", async () => {
-    await refused(setup().withdrawals.claimCall(TX, { gasLimitUpper: 50_000_000n, submitter: SUBMITTER }), "gas");
+    await refused(setup().withdrawals.claimCall(TX, { gasLimitUpper: 100_999_999n, submitter: SUBMITTER }), "gas");
   });
 
   it("sends the withdrawal as the SDK serializes it, through the Portal's data driver, with its own gas on top", withDriver, async () => {
@@ -87,8 +87,8 @@ describe("a claim's call", () => {
     const args = /** @type {any} */ (call.args);
 
     assert.equal(call.fnName, "finalizeWithdrawalTransaction");
-    // 50M plus the 519,542 gas the withdrawal asks for, raised to the 1M the proof uses too.
-    assert.equal(call.gasLimit, 51_000_000n);
+    // 100M plus the 519,542 gas the withdrawal asks for, raised to the 1M the proof uses too.
+    assert.equal(call.gasLimit, 101_000_000n);
     assert.equal(call.deposit, 0n);
     assert.deepEqual(Object.keys(args), ["data", "gas_limit", "nonce", "sender", "target", "value"]);
     assert.deepEqual(args.data.slice(0, 4), [0xd7, 0x64, 0xad, 0x0b]);
@@ -101,19 +101,19 @@ describe("a claim's call", () => {
     assert.deepEqual([...new Set(chain.callsOf("checkWithdrawal").map(({ args: [, who] }) => hexOf(who)))], [SUBMITTER]);
   });
 
-  it("gets 50M and the withdrawal's own gas, at least 1M, up to the bound", withDriver, async () => {
+  it("gets 100M and the withdrawal's own gas, at least 1M, up to the bound", withDriver, async () => {
     for (const [own, limit] of /** @type {const} */ ([
-      [519_542n, 51_000_000n],
-      [1_500_000n, 51_500_000n],
-      [9_000_000n, 59_000_000n],
-      [950_000_000n, 1_000_000_000n],
+      [519_542n, 101_000_000n],
+      [1_500_000n, 101_500_000n],
+      [9_000_000n, 109_000_000n],
+      [900_000_000n, 1_000_000_000n],
     ])) {
       const { withdrawals } = setup({ log: passedLog({ gasLimit: own }) });
 
       assert.equal((await withdrawals.claimCall(TX, { submitter: SUBMITTER })).gasLimit, limit, String(own));
     }
 
-    await refused(setup({ log: passedLog({ gasLimit: 950_000_001n }) }).withdrawals.claimCall(TX, { submitter: SUBMITTER }), "gas");
+    await refused(setup({ log: passedLog({ gasLimit: 900_000_001n }) }).withdrawals.claimCall(TX, { submitter: SUBMITTER }), "gas");
     await refused(setup({ log: passedLog({ gasLimit: 2_000_000_000n }) }).withdrawals.claimCall(TX, { submitter: SUBMITTER }), "gas");
   });
 

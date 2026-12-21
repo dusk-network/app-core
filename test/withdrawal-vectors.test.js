@@ -1,14 +1,16 @@
 // Byte for byte: for real testnet withdrawals, the package builds the proofs
-// and claims the web wallet and the bridge site build today, from the same
+// and claims the web wallet and the bridge site built, from the same
 // chain. The fixture holds what testnet answered to every read, and the
 // arguments each app hands its wallet to sign, as the Portal's data driver
 // encodes them; here the package reads the same answers, through the same
-// pinned drivers.
+// pinned drivers. The recorded 51M outer limit was wallet policy. Apply
+// today's policy to the relay gas encoded in those same call bytes.
 
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import { createWithdrawals } from "@dusk-network/app-core/duskevm-withdrawals";
+import { withdrawalGasLimit } from "@dusk-network/app-core/gas";
 import { readFixture } from "./fixtures/helpers.js";
 import { DRIVERS_MISSING, PAID, pinnedDriver } from "./fixtures/withdrawals.js";
 
@@ -101,7 +103,7 @@ describe("testnet's withdrawals, built as the apps build them", { skip: drivers.
           assert.equal(`0x${hex(call.fnArgs)}`, vector.prove.bridgeSite);
           assert.equal(call.contractId, vector.prove.contractId);
           assert.equal(call.fnName, vector.prove.fnName);
-          assert.equal(String(call.gasLimit), vector.prove.gasLimit);
+          assert.equal(call.gasLimit, withdrawalGasLimit(call.decoded.gasLimit));
           assert.deepEqual(prepared.claim, vector.prove.claimIfProvedNow);
           assert.equal(call.decoded.hash, vector.status.bridgeSite.withdrawalHash);
         });
@@ -115,7 +117,7 @@ describe("testnet's withdrawals, built as the apps build them", { skip: drivers.
           assert.equal(`0x${hex(call.fnArgs)}`, vector.claim.bridgeSite);
           assert.equal(call.contractId, vector.claim.contractId);
           assert.equal(call.fnName, vector.claim.fnName);
-          assert.equal(String(call.gasLimit), vector.claim.gasLimit);
+          assert.equal(call.gasLimit, withdrawalGasLimit(call.decoded.gasLimit));
         });
       }
     });
@@ -155,14 +157,14 @@ describe("testnet's withdrawals, built as the apps build them", { skip: drivers.
           const { call } = await withdrawals.prepareProof(vector.tx, { submitter: vector.prove.submitter });
 
           assert.equal(`0x${hex(call.fnArgs)}`, vector.prove.webWallet);
-          assert.equal(String(call.gasLimit), vector.prove.gasLimit);
+          assert.equal(call.gasLimit, withdrawalGasLimit(call.decoded.gasLimit));
         }
 
         if (vector.claim) {
           const call = await withdrawals.claimCall(vector.tx, { submitter: vector.claim.submitter });
 
           assert.equal(`0x${hex(call.fnArgs)}`, vector.claim.webWallet);
-          assert.equal(String(call.gasLimit), vector.claim.gasLimit);
+          assert.equal(call.gasLimit, withdrawalGasLimit(call.decoded.gasLimit));
         }
 
         assert.deepEqual(
