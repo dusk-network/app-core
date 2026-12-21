@@ -66,7 +66,7 @@ describe("the package", () => {
       "@dusk-network/primitives": `^${JSON.parse(source("packages/primitives/package.json")).version}`,
       "@dusk-network/protocols": `^${JSON.parse(source("packages/protocols/package.json")).version}`,
     });
-    assert.deepEqual(pkg.peerDependencies, { "@dusk-network/networks": "^0.6.0", viem: "^2.55.2" });
+    assert.deepEqual(pkg.peerDependencies, { "@dusk-network/networks": `^${JSON.parse(source("packages/networks/package.json")).version}`, viem: "^2.55.2" });
     assert.deepEqual(pkg.peerDependenciesMeta, { viem: { optional: true } });
   });
 

@@ -4,6 +4,8 @@ All notable changes to this package are listed here. It follows [Keep a Changelo
 
 ## [Unreleased]
 
+## [0.23.0]
+
 ### Added
 
 - `@dusk-network/dusk-node` exposes node error codes, retry hints and retry delays in seconds on `Fault.detail`. Contract reads use the node code to detect feeder calls.

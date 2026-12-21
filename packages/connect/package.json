@@ -1,6 +1,6 @@
 {
   "name": "@dusk-network/connect",
-  "version": "0.7.0",
+  "version": "0.7.1",
   "description": "Wallet discovery, popup transport, contract clients and optional UI for Dusk dApps.",
   "license": "MIT",
   "type": "module",
@@ -40,11 +40,11 @@
     "test": "node --test test/*.test.js"
   },
   "dependencies": {
-    "@dusk-network/primitives": "^0.1.0",
-    "@dusk-network/networks": "^0.6.0",
+    "@dusk-network/primitives": "^0.2.0",
+    "@dusk-network/networks": "^0.6.1",
     "@dusk-network/provider-wire": "^0.1.0",
-    "@dusk-network/dusk-node": "^0.1.0",
-    "@dusk-network/contracts": "^0.1.0"
+    "@dusk-network/dusk-node": "^0.2.0",
+    "@dusk-network/contracts": "^0.1.1"
   },
   "sideEffects": false,
   "devDependencies": {

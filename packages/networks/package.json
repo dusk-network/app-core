@@ -1,6 +1,6 @@
 {
   "name": "@dusk-network/networks",
-  "version": "0.6.0",
+  "version": "0.6.1",
   "description": "Dusk's networks for the Dusk apps, as frozen data: endpoints, contracts, routes, labels and the recipient blocklist.",
   "license": "MPL-2.0",
   "type": "module",
@@ -42,7 +42,7 @@
     "check:chain": "node scripts/check-chain.mjs"
   },
   "dependencies": {
-    "@dusk-network/primitives": "^0.1.0"
+    "@dusk-network/primitives": "^0.2.0"
   },
   "sideEffects": false
 }

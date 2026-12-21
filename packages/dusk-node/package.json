@@ -1,6 +1,6 @@
 {
   "name": "@dusk-network/dusk-node",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "One client for a Dusk node: contract reads, GraphQL, accounts, gas and live events, with every integer read exactly.",
   "license": "MPL-2.0",
   "type": "module",
@@ -29,7 +29,7 @@
     "test": "node --test test/*.test.js"
   },
   "dependencies": {
-    "@dusk-network/primitives": "^0.1.0"
+    "@dusk-network/primitives": "^0.2.0"
   },
   "sideEffects": false
 }
