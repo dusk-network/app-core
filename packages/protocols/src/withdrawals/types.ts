@@ -176,7 +176,7 @@ export type PortalCall = {
   args: unknown;
   /** DUSK sent along: none. */
   deposit: 0n;
-  /** 50M and the withdrawal's own gas, at least 1M. */
+  /** 100M plus the withdrawal's own gas, with a 1M relay minimum. */
   gasLimit: bigint;
   /** What the call does, as `decodeBridgeCall` reads its `fnArgs`: what Dusk Wallet shows. */
   decoded: ProveCall | ClaimCall;

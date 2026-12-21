@@ -360,6 +360,20 @@ describe("a message, followed", () => {
   });
 });
 
+it("sets distinct Cerberus limits and typical costs for Dusk route calls", () => {
+  assert.deepEqual(HYPERLANE_GAS, {
+    approve: { limit: 20_000_000n, typical: 6_200_000n },
+    claim: { limit: 35_000_000n, typical: 12_000_000n },
+    claimFor: { limit: 120_000_000n, typical: 70_000_000n },
+    transfer: { limit: 60_000_000n, typical: 25_000_000n },
+  });
+  assert.ok(Object.isFrozen(HYPERLANE_GAS));
+  for (const gas of Object.values(HYPERLANE_GAS)) {
+    assert.ok(Object.isFrozen(gas));
+    assert.ok(gas.typical < gas.limit);
+  }
+});
+
 describe("a transfer to the EVM chain", () => {
   it("deposits DUSK's amount and the route's fee, read now, and is the route's transfer_remote", async () => {
     const { asked, routes } = routesOf();
@@ -453,12 +467,12 @@ describe("a claim of a route's escrow", () => {
   it("is claim_pending by the account, or claim_pending_for its raw key by another, at a far larger limit", async () => {
     const own = await routesOf(held).routes.claimRequest({ account: TRAFFIC, gasPrice: PRICE, signer: TRAFFIC, token: EURD });
 
-    assert.deepEqual(own, { contractId: EURD.route, deposit: 0n, fnArgs: new Uint8Array(), fnName: "claim_pending", gasLimit: 3_000_000n, gasPrice: PRICE, pending: 10_000_000n });
+    assert.deepEqual(own, { contractId: EURD.route, deposit: 0n, fnArgs: new Uint8Array(), fnName: "claim_pending", gasLimit: HYPERLANE_GAS.claim.limit, gasPrice: PRICE, pending: 10_000_000n });
 
     const other = await routesOf(held).routes.claimRequest({ account: TRAFFIC, gasPrice: PRICE, signer: OTHER, token: EURD });
 
     assert.equal(other.fnName, "claim_pending_for");
-    assert.equal(other.gasLimit, 80_000_000n);
+    assert.equal(other.gasLimit, HYPERLANE_GAS.claimFor.limit);
     assert.equal(toHex(other.fnArgs), `${toHex(accountToRawKey(TRAFFIC) ?? [])}${"00".repeat(7)}`);
     assert.equal(readClaimPendingFor(other.fnArgs), TRAFFIC);
     assert.equal(readClaimPendingFor(`0x${toHex(other.fnArgs)}`), TRAFFIC);
@@ -474,7 +488,8 @@ describe("a claim of a route's escrow", () => {
     await assert.rejects(routesOf({ ...held, [`${EURD.token}/paused`]: Uint8Array.of(1) }).routes.claimRequest(base), refused("paused"));
     await assert.rejects(routesOf(held).routes.claimRequest({ ...base, gasLimitUpper: 50_000_000n }), refused("over-gas-ceiling"));
     await routesOf(held).routes.claimRequest({ ...base, gasLimitUpper: 50_000_000n, signer: TRAFFIC });
-    await assert.rejects(routesOf(held, { balance: 80_000_000n * PRICE - 1n }).routes.claimRequest(base), refused("not-enough", { needed: 80_000_000n }));
+    const needed = HYPERLANE_GAS.claimFor.limit * PRICE;
+    await assert.rejects(routesOf(held, { balance: needed - 1n }).routes.claimRequest(base), refused("not-enough", { needed }));
     await assert.rejects(routesOf(held).routes.claimRequest({ ...base, signer: TRAFFIC_EVM }), refused("not-an-account"));
   });
 });

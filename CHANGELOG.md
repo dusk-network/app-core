@@ -9,6 +9,12 @@ All notable changes to this package are listed here. It follows [Keep a Changelo
 - `@dusk-network/dusk-node` exposes node error codes, retry hints and retry delays in seconds on `Fault.detail`. Contract reads use the node code to detect feeder calls.
 - `DuskNode.feeSummary()` reads a v1 snapshot of eligible demand, queued count, prices and admission limits. Unsupported endpoints return `null`. Malformed or unknown versions throw `bad_response`.
 - `@dusk-network/primitives` and `@dusk-network/app-core/gas` export `FeeSummary`, `FeeSummaryLimits` and `FeeSummaryGasPrice`. `defaultGasPrice({ summary })` uses the higher of the client and node minima until eligible count, gas or bytes reach a block limit, then clamps the median. The ceiling defaults to five times the client minimum (5 lux by default). A node minimum above it yields the ceiling with `busy: true`.
+- `@dusk-network/primitives` and `@dusk-network/app-core/gas` export `SHIELDED_TRANSFER_GAS` for Phoenix transfers and unshielding, `SHIELD_GAS` for shielding, and `STAKE_GAS` for native staking, unstaking and reward withdrawals.
+
+### Changed
+
+- Recalibrated public transfer, Sozu, DuskEVM deposit and Hyperlane gas defaults for Cerberus. Higher limits increase the maximum fee and the balance required to cover it.
+- DuskEVM proofs and claims now reserve 100M gas plus the withdrawal's own gas, with the same 1M relay minimum. The default total rises from 51M to 101M.
 
 ## [0.22.1]
 
