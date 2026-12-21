@@ -1,6 +1,6 @@
 {
   "name": "@dusk-network/contracts",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Binary codecs for Dusk contracts and the optional WASM data-driver binding.",
   "license": "MPL-2.0",
   "type": "module",
@@ -38,7 +38,7 @@
     "test": "node --test test/*.test.js"
   },
   "dependencies": {
-    "@dusk-network/primitives": "^0.1.0"
+    "@dusk-network/primitives": "^0.2.0"
   },
   "sideEffects": false
 }
