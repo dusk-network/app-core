@@ -535,3 +535,76 @@ describe("retries, time limits and signals", () => {
     assert.deepEqual(asked, [post, post]);
   });
 });
+
+describe("structured node replies", () => {
+  it("keeps the transport code while exposing header and body metadata", async () => {
+    const { node } = nodeOf(Response.json({ error: "Wait", code: "service_unavailable", retryable: true }, {
+      status: 503, headers: { "Rusk-Error-Code": "queue_full", "Retry-After": "7" },
+    }));
+    await assert.rejects(node.preverify(new Uint8Array()), fault({
+      code: "busy", message: "Wait", detail: { status: 503, nodeCode: "queue_full", retryable: true, retryAfter: 7 },
+    }));
+    const refused = nodeOf(Response.json({ error: "No", code: "nonce_too_low", retryable: false }, { status: 400 }));
+    await assert.rejects(refused.node.query("query {}"), fault({
+      code: "refused", message: "No", detail: { status: 400, nodeCode: "nonce_too_low", retryable: false },
+    }));
+    const server = nodeOf(Response.json({ error: "Internal server error", code: "vm" }, { status: 500, headers: { "Retry-After": "7s" } }));
+    await assert.rejects(server.node.info(), fault({ code: "http", detail: { status: 500, nodeCode: "vm" } }));
+  });
+
+  it("uses the feeder code before considering legacy wording", async () => {
+    for (const response of [
+      new Response("Try again", { status: 400, headers: { "Rusk-Error-Code": "missing_feeder_header" } }),
+      Response.json({ code: "missing_feeder_header", error: "Try again" }, { status: 400 }),
+    ]) {
+      const { calls, node } = nodeOf(response, "ok");
+      await node.readContract(CONTRACT, "list");
+      assert.deepEqual(calls.map(({ headers }) => headers["rusk-feeder"]), [undefined, "true"]);
+    }
+    const { calls, node } = nodeOf(Response.json({ code: "invalid_input", error: "Missing feed" }, { status: 400 }));
+    await assert.rejects(node.readContract(CONTRACT, "list"), fault({ code: "refused" }));
+    assert.equal(calls.length, 1);
+  });
+});
+
+describe("feeSummary", () => {
+  const summary = {
+    version: 1, tip_height: "9007199254740993", admission_height: "9007199254740994",
+    eligible_count: 1001, queued_count: 5, eligible_gas: "18446744073709551616", eligible_bytes: 18432,
+    limits: { block_gas: "3000000000", block_transactions: 1000, block_bytes: 1048320, min_gas_price: "1" },
+    gas_price: { min: "1", median: "2", p50: "2", p75: "4", p90: "10", max: "25", average: "4" },
+  };
+
+  it("posts an empty request and preserves all prices, heights and aggregate gas", async () => {
+    const { calls, node } = nodeOf(Response.json(summary), Response.json({ ...summary, gas_price: null }));
+    assert.deepEqual(await node.feeSummary(), {
+      version: 1, tipHeight: 9007199254740993n, admissionHeight: 9007199254740994n,
+      eligibleCount: 1001, queuedCount: 5, eligibleGas: 1n << 64n, eligibleBytes: 18432,
+      limits: { blockGas: 3000000000n, blockTransactions: 1000, blockBytes: 1048320, minGasPrice: 1n },
+      gasPrice: { min: 1n, median: 2n, p50: 2n, p75: 4n, p90: 10n, max: 25n, average: 4n },
+    });
+    assert.deepEqual(calls, [{ body: undefined, headers: {}, method: "POST", url: `${NODE}/on/node/fee-summary` }]);
+    assert.equal((await node.feeSummary()).gasPrice, null);
+  });
+
+  it("returns null only for unsupported endpoints", async () => {
+    for (const status of [404, 405, 501]) assert.equal(await nodeOf(new Response("", { status })).node.feeSummary(), null);
+    assert.equal(await nodeOf(Response.json({ code: "unsupported" }, { status: 400 })).node.feeSummary(), null);
+    await assert.rejects(nodeOf(refusal("Internal server error", 500)).node.feeSummary(), fault({ code: "http" }));
+    await assert.rejects(nodeOf(never).node.feeSummary({ timeoutMs: 5 }), fault({ code: "timeout" }));
+  });
+
+  it("rejects unknown versions, missing fields, wrong wire types and out-of-range values", async () => {
+    const text = JSON.stringify(summary);
+    const invalid = [
+      { version: 2 }, { version: "1" }, { tip_height: 1 }, { admission_height: String(1n << 64n) },
+      { eligible_gas: String(1n << 128n) }, { eligible_count: "1001" }, { queued_count: -1 },
+      { eligible_bytes: 2 ** 53 }, { gas_price: undefined }, { gas_price: { ...summary.gas_price, p75: 4 } },
+      { limits: { ...summary.limits, block_bytes: 1.5 } }, { limits: { ...summary.limits, min_gas_price: " 1" } },
+    ];
+    for (const body of [
+      "", "null", text.replace('"9007199254740993"', "9007199254740993"), text.replace("1001", "1e3"),
+      text.replace('"version":1', '"version":2,"version":1'), ...invalid.map((fields) => JSON.stringify({ ...summary, ...fields })),
+    ]) await assert.rejects(nodeOf(body).node.feeSummary(), fault({ code: "bad_response", phase: "read" }), body);
+  });
+});

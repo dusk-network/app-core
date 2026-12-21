@@ -10,7 +10,7 @@ import { Fault, messageOf, toFault } from "@dusk-network/primitives";
 import { fieldOf, parseJsonExact } from "./json.ts";
 
 /** Minimal HTTP response needed by GraphQL/text callers (accepts both standard `Response` and lightweight mocks). */
-export type TextResponse = { ok: boolean; status: number; text(): Promise<string> };
+export type TextResponse = { ok: boolean; status: number; headers?: Pick<Headers, "get">; text(): Promise<string> };
 
 /** Fetch adapter returning a `TextResponse`, used by GraphQL and archive clients. */
 export type TextFetch = (url: string, init: RequestInit) => Promise<TextResponse>;
@@ -54,8 +54,16 @@ type Exchange<T, R extends TextResponse = Response> = {
   read: (response: R) => Promise<T>;
 };
 
-/** An answer, its body read: an error's as text. */
-export type Answer<T> = { ok: true; status: number; body: T } | { ok: false; status: number; text: string };
+type Failure = {
+  ok: false;
+  status: number;
+  detail: { status: number; nodeCode?: string; retryable?: boolean; retryAfter?: number };
+  json: unknown;
+  words: string;
+};
+
+/** An answer with its body read. */
+export type Answer<T> = { ok: true; status: number; body: T } | Failure;
 
 const abortedBy = (signal: AbortSignal): Fault => new Fault(messageOf(signal.reason) || "Aborted", { cause: signal.reason, code: "aborted", phase: "read" });
 
@@ -95,7 +103,7 @@ export async function ask<T, R extends TextResponse = Response>({ fetch, init, r
 
       return response.ok
         ? { body: await read(response), ok: true, status: response.status }
-        : { ok: false, status: response.status, text: await response.text().catch(() => "") };
+        : failureOf(response, await response.text().catch(() => ""));
     }, limits);
 
     if (answer.ok || attempt === ATTEMPTS || !BUSY.has(answer.status)) return answer;
@@ -104,19 +112,28 @@ export async function ask<T, R extends TextResponse = Response>({ fetch, init, r
   }
 }
 
-/** What Rusk says in an error's body, `{"error": "…"}`, or "". */
-export function ruskWordsOf(text: string): string {
+/** Preserve the node's classification separately from the client's stable Fault codes. */
+function failureOf({ headers, status }: TextResponse, text: string): Failure {
+  let json: unknown;
   try {
-    const error = fieldOf(parseJsonExact(text), "error");
-
-    return typeof error === "string" ? error : "";
+    json = parseJsonExact(text);
   } catch {
-    return "";
+    // Older nodes answer in plain text and gateways may send HTML.
   }
-}
 
-/** What an error's body says, or "": Rusk's words, or the body where it's the words alone, as a Rusk before 1.7 writes it. A gateway's page isn't words. */
-export const wordsOf = (text: string): string => ruskWordsOf(text) || (/^\s*</.test(text) ? "" : text.trim());
+  const detail: Failure["detail"] = { status };
+  const code = headers?.get("Rusk-Error-Code") || fieldOf(json, "code");
+  const retryable = fieldOf(json, "retryable");
+  const seconds = headers?.get("Retry-After");
+  if (typeof code === "string" && code) detail.nodeCode = code;
+  if (typeof retryable === "boolean") detail.retryable = retryable;
+  if (seconds && /^\d+$/.test(seconds) && Number.isSafeInteger(Number(seconds))) detail.retryAfter = Number(seconds);
+
+  const error = fieldOf(json, "error");
+  const words = typeof error === "string" && error ? error : /^\s*</.test(text) ? "" : text.trim();
+
+  return { detail, json, ok: false, status, words };
+}
 
 /**
  * An error's answer as a Fault, in the other side's words where it has any:
@@ -124,8 +141,8 @@ export const wordsOf = (text: string): string => ruskWordsOf(text) || (/^\s*</.t
  * why, else "http". Rusk says "Internal server error" of everything that
  * fails inside it, a contract's panic included, so that's no refusal.
  */
-export function faultOf(status: number, words: string, otherwise: string): Fault {
+export function faultOf({ detail, status, words }: Failure, otherwise: string): Fault {
   const code = BUSY.has(status) ? "busy" : words && !/^Internal server error$/i.test(words) ? "refused" : "http";
 
-  return new Fault(words || otherwise, { code, detail: { status }, phase: "read" });
+  return new Fault(words || otherwise, { code, detail, phase: "read" });
 }

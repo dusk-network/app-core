@@ -4,6 +4,11 @@ All notable changes to this package are listed here. It follows [Keep a Changelo
 
 ## [Unreleased]
 
+### Added
+
+- `@dusk-network/dusk-node` exposes node error codes, retry hints and retry delays in seconds on `Fault.detail`. Contract reads use the node code to detect feeder calls.
+- `feeSummary()` reads eligible demand and block limits or returns `null` on older nodes. Pass the result to `defaultGasPrice({ summary })` to account for transaction count, gas and serialized bytes.
+
 ## [0.22.1]
 
 ### Changed

@@ -24,6 +24,41 @@ export const BLOCK_TRANSACTIONS = 1000;
 /** The gas a block takes, as Rusk's settings have it on mainnet and testnet: 3,000,000,000. */
 export const BLOCK_GAS = 3_000_000_000n;
 
+/** Default block size in bytes. Use the node's admission limit when available. */
+export const BLOCK_BYTES = 1_048_576;
+
+/** Block capacity and minimum price at the admission height. */
+export type FeeSummaryLimits = Readonly<{
+  blockGas: bigint;
+  blockTransactions: number;
+  blockBytes: number;
+  minGasPrice: bigint;
+}>;
+
+/** Gas prices in lux over all eligible transactions. */
+export type FeeSummaryGasPrice = Readonly<{
+  min: bigint;
+  median: bigint;
+  p50: bigint;
+  p75: bigint;
+  p90: bigint;
+  max: bigint;
+  average: bigint;
+}>;
+
+/** The node's v1 fee snapshot. Queued transactions do not compete for this block. */
+export type FeeSummary = Readonly<{
+  version: 1;
+  tipHeight: bigint;
+  admissionHeight: bigint;
+  eligibleCount: number;
+  queuedCount: number;
+  eligibleGas: bigint;
+  eligibleBytes: number;
+  limits: FeeSummaryLimits;
+  gasPrice: FeeSummaryGasPrice | null;
+}>;
+
 /**
  * A whole number of lux as given, or null for what isn't one.
  */
@@ -90,7 +125,8 @@ export type DefaultGasPrice = {
 type Whole = bigint | number | string | null;
 
 /**
- * Use the network minimum while pending transactions fit below both block limits.
+ * Prefer the node summary, using the minimum while count, gas and bytes all fit.
+ * A legacy mempool reports only count and gas.
  * Otherwise clamp the median to the minimum and ceiling and report busy above the ceiling.
  * Without a mempool, use the supplied median or the minimum.
  */
@@ -99,17 +135,30 @@ export function defaultGasPrice({
   mempool,
   median,
   minimum,
+  summary,
 }: {
+  summary?: FeeSummary | null | undefined;
   mempool?: ReadonlyArray<{ gasPrice?: Whole; gasLimit?: Whole }> | null | undefined;
   median?: Whole | undefined;
   minimum?: Whole | undefined;
   ceiling?: Whole | undefined;
 } = {}): DefaultGasPrice {
-  const given = luxOf(minimum);
+  const given = luxOf(minimum ?? summary?.limits.minGasPrice);
   // Never under 1 lux, which no transaction can pay.
-  const least = given !== null && given > 1n ? given : GAS_PRICE_MINIMUM;
+  const least = given !== null && given > GAS_PRICE_MINIMUM ? given : GAS_PRICE_MINIMUM;
   const top = luxOf(ceiling) ?? least * GAS_PRICE_CEILING_TIMES;
   const most = top > least ? top : least;
+
+  if (summary) {
+    const { eligibleCount, eligibleGas, eligibleBytes, limits } = summary;
+    const asked = summary.gasPrice?.median ?? null;
+
+    if (eligibleCount < limits.blockTransactions && eligibleGas < limits.blockGas && eligibleBytes < limits.blockBytes) {
+      return { busy: false, ceiling: most, median: asked, minimum: least, price: least };
+    }
+
+    return priced(asked, least, most);
+  }
 
   if (Array.isArray(mempool)) {
     const queue = waiting(mempool);

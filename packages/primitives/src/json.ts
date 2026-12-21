@@ -13,6 +13,8 @@ export type ParseJsonOptions = {
    * out, only an integer a JavaScript number can't hold is text.
    */
   numbersAsText?: boolean;
+  /** Reject bare numbers other than safe integers, preserving the distinction between large decimal strings and numbers. */
+  safeIntegersOnly?: boolean;
   /**
    * Throws for a key that two fields of the same object share, as one
    * reader takes the first and another the last, and for `__proto__`,
@@ -32,11 +34,11 @@ const PROTOTYPE_KEYS: ReadonlySet<unknown> = new Set(["__proto__", "constructor"
  * or an exponent is a JavaScript number, as in `JSON.parse`. Throws a
  * SyntaxError for what isn't JSON.
  */
-export function parseJsonExact(text: string, { numbersAsText = false, strictKeys = false }: ParseJsonOptions = {}): unknown {
+export function parseJsonExact(text: string, { numbersAsText = false, safeIntegersOnly = false, strictKeys = false }: ParseJsonOptions = {}): unknown {
   const json = String(text);
 
   // No integer here is long enough to be rounded, and nothing else is asked.
-  if (!numbersAsText && !strictKeys && !/\d{16}/.test(json)) return JSON.parse(json);
+  if (!numbersAsText && !safeIntegersOnly && !strictKeys && !/\d{16}/.test(json)) return JSON.parse(json);
 
   // A character escaped, a quote, a bracket, or a number in JSON's grammar. Escapes are read one by one: one pattern
   // for a whole string overflows the regular expression's stack on a long one.
@@ -83,6 +85,8 @@ export function parseJsonExact(text: string, { numbersAsText = false, strictKeys
       frames.push(null);
     } else if (token === "}" || token === "]") {
       frames.pop();
+    } else if (safeIntegersOnly && (!INTEGER.test(token) || token === "-0" || !Number.isSafeInteger(Number(token)))) {
+      throw new SyntaxError("A number of this JSON isn't a safe integer");
     } else if (numbersAsText || (INTEGER.test(token) && !Number.isSafeInteger(Number(token)))) {
       // A number isn't a key, and quoting it must not make it one.
       if (isKey()) throw new SyntaxError("A key of this JSON isn't quoted");

@@ -5,11 +5,15 @@
  */
 
 export {
+  BLOCK_BYTES,
   BLOCK_GAS,
   BLOCK_TRANSACTIONS,
   type DefaultGasPrice,
   defaultGasPrice,
   DEPOSIT_GAS,
+  type FeeSummary,
+  type FeeSummaryGasPrice,
+  type FeeSummaryLimits,
   GAS_PRICE_BUSY,
   GAS_PRICE_CEILING_TIMES,
   GAS_PRICE_MINIMUM,
