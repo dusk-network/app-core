@@ -5,7 +5,6 @@
  */
 
 export {
-  BLOCK_BYTES,
   BLOCK_GAS,
   BLOCK_TRANSACTIONS,
   type DefaultGasPrice,

@@ -13,7 +13,6 @@ import {
   parseMoonlightKey,
   parseServiceUrl,
   parseTxHash,
-  type FeeSummary,
   type TxHash,
   U64_MAX,
 } from "@dusk-network/primitives";
@@ -65,6 +64,20 @@ export type NodeInfo = Readonly<{
 
 /** What the transactions waiting in the mempool pay for gas, in lux. */
 export type GasPrices = Readonly<{ average: bigint; max: bigint; median: bigint; min: bigint }>;
+
+// Keep the declaration usable with primitives 0.1.0, which predates FeeSummary.
+// The consumer type test checks this snapshot against the pricing API.
+type FeeSummary = Readonly<{
+  version: 1;
+  tipHeight: bigint;
+  admissionHeight: bigint;
+  eligibleCount: number;
+  queuedCount: number;
+  eligibleGas: bigint;
+  eligibleBytes: number;
+  limits: Readonly<{ blockGas: bigint; blockTransactions: number; blockBytes: number; minGasPrice: bigint }>;
+  gasPrice: (GasPrices & Readonly<{ p50: bigint; p75: bigint; p90: bigint }>) | null;
+}>;
 
 /** Summary of a single transaction currently waiting in the node mempool. */
 export type PendingTransaction = Readonly<{ hash: TxHash; gasLimit: bigint; gasPrice: bigint }>;
@@ -171,39 +184,46 @@ function u64At(body: unknown, name: string, what: string): bigint {
 function feeSummaryOf(text: string): FeeSummary {
   const what = "a fee summary";
   let body: unknown;
+  let exact: unknown;
   try {
-    body = parseJsonExact(text, { safeIntegersOnly: true, strictKeys: true });
+    // Check wire types and original number tokens independently, only for v1 fields.
+    body = JSON.parse(text);
+    exact = parseJsonExact(text, { numbersAsText: true, strictKeys: true });
   } catch (cause) {
     throw unreadable(what, cause);
   }
-  if (!isJsonObject(body) || body.version !== 1 || !isJsonObject(body.limits)) throw unreadable(what);
+  if (!isJsonObject(body) || !isJsonObject(body.limits) || body.version !== 1 || fieldOf(exact, "version") !== "1") throw unreadable(what);
 
-  const count = (value: unknown): number => {
-    const n = countOf(value);
-    if (n === null) throw unreadable(what);
+  const count = (...path: string[]): number => {
+    const n = countOf(fieldOf(body, ...path));
+    if (n === null || String(n) !== fieldOf(exact, ...path)) throw unreadable(what);
     return n;
   };
   const decimal = (value: unknown, max = U64_MAX): bigint => {
-    if (typeof value !== "string" || !/^\d{1,39}$/.test(value)) throw unreadable(what);
+    if (typeof value !== "string" || !/^(?:0|[1-9]\d{0,38})$/.test(value)) throw unreadable(what);
     const n = BigInt(value);
     if (n > max) throw unreadable(what);
     return n;
   };
   const { limits, gas_price: prices } = body;
   if (prices !== null && !isJsonObject(prices)) throw unreadable(what);
+  const blockGas = decimal(limits.block_gas);
+  const blockTransactions = count("limits", "block_transactions");
+  const blockBytes = count("limits", "block_bytes");
+  if (blockGas === 0n || blockTransactions === 0 || blockBytes === 0) throw unreadable(what);
 
   return Object.freeze({
     version: 1,
     tipHeight: decimal(body.tip_height),
     admissionHeight: decimal(body.admission_height),
-    eligibleCount: count(body.eligible_count),
-    queuedCount: count(body.queued_count),
+    eligibleCount: count("eligible_count"),
+    queuedCount: count("queued_count"),
     eligibleGas: decimal(body.eligible_gas, (1n << 128n) - 1n),
-    eligibleBytes: count(body.eligible_bytes),
+    eligibleBytes: count("eligible_bytes"),
     limits: Object.freeze({
-      blockGas: decimal(limits.block_gas),
-      blockTransactions: count(limits.block_transactions),
-      blockBytes: count(limits.block_bytes),
+      blockGas,
+      blockTransactions,
+      blockBytes,
       minGasPrice: decimal(limits.min_gas_price),
     }),
     gasPrice: prices === null ? null : Object.freeze({

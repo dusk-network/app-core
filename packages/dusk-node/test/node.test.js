@@ -587,6 +587,11 @@ describe("feeSummary", () => {
     assert.equal((await node.feeSummary()).gasPrice, null);
   });
 
+  it("ignores additional fields with fractional or unsafe integer values", async () => {
+    const text = JSON.stringify(summary).replace("{", '{"util":0.5,"extra":9007199254740993,');
+    assert.deepEqual(await nodeOf(text).node.feeSummary(), await nodeOf(Response.json(summary)).node.feeSummary());
+  });
+
   it("returns null only for unsupported endpoints", async () => {
     for (const status of [404, 405, 501]) assert.equal(await nodeOf(new Response("", { status })).node.feeSummary(), null);
     assert.equal(await nodeOf(Response.json({ code: "unsupported" }, { status: 400 })).node.feeSummary(), null);
@@ -600,10 +605,13 @@ describe("feeSummary", () => {
       { version: 2 }, { version: "1" }, { tip_height: 1 }, { admission_height: String(1n << 64n) },
       { eligible_gas: String(1n << 128n) }, { eligible_count: "1001" }, { queued_count: -1 },
       { eligible_bytes: 2 ** 53 }, { gas_price: undefined }, { gas_price: { ...summary.gas_price, p75: 4 } },
+      { eligible_gas: "000010" }, { limits: { ...summary.limits, block_gas: "0" } },
+      { limits: { ...summary.limits, block_bytes: 0 } }, { limits: { ...summary.limits, block_transactions: 0 } },
       { limits: { ...summary.limits, block_bytes: 1.5 } }, { limits: { ...summary.limits, min_gas_price: " 1" } },
     ];
     for (const body of [
       "", "null", text.replace('"9007199254740993"', "9007199254740993"), text.replace("1001", "1e3"),
+      text.replace('"version":1', '"version":1.0'), text.replace('"block_transactions":1000', '"block_transactions":1e3'),
       text.replace('"version":1', '"version":2,"version":1'), ...invalid.map((fields) => JSON.stringify({ ...summary, ...fields })),
     ]) await assert.rejects(nodeOf(body).node.feeSummary(), fault({ code: "bad_response", phase: "read" }), body);
   });

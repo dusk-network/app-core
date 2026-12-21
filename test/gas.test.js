@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { BLOCK_BYTES, BLOCK_GAS, BLOCK_TRANSACTIONS, GAS_PRICE_BUSY, GAS_PRICE_CEILING_TIMES, GAS_PRICE_MINIMUM, defaultGasPrice } from "@dusk-network/app-core/gas";
+import { BLOCK_GAS, BLOCK_TRANSACTIONS, GAS_PRICE_BUSY, GAS_PRICE_CEILING_TIMES, GAS_PRICE_MINIMUM, defaultGasPrice } from "@dusk-network/app-core/gas";
 
 describe("the default gas price", () => {
   it("follows the mempool's median, from the network's minimum up to its ceiling", () => {
@@ -72,7 +72,7 @@ describe("the default gas price", () => {
     const spam = Array.from({ length: BLOCK_TRANSACTIONS - 1 }, () => ({ gasLimit: 2_500_000, gasPrice: 1_000_000 }));
 
     assert.deepEqual(defaultGasPrice({ mempool: spam }), { busy: false, ceiling: 5n, median: 1_000_000n, minimum: 1n, price: 1n });
-    assert.deepEqual([BLOCK_TRANSACTIONS, BLOCK_GAS, BLOCK_BYTES], [1000, 3_000_000_000n, 1_048_576]);
+    assert.deepEqual([BLOCK_TRANSACTIONS, BLOCK_GAS], [1000, 3_000_000_000n]);
   });
 
   it("follows the median of what waits once more waits than a block takes, by count or by gas, up to the ceiling", () => {
