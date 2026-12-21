@@ -1,10 +1,6 @@
 /**
- * The gas price both wallets start a transaction from: the network's
- * minimum while what waits in the node's mempool fits in the next block, as
- * then every transaction at it goes in; once more waits, the mempool's
- * median, up to a ceiling, so a mempool filled at a high price can't raise
- * every default fee. Above it, the ceiling, and Review says the network is
- * busy.
+ * Default transaction pricing. The caller sets the safety ceiling. Eligible
+ * demand and the node's minimum determine the quote within that ceiling.
  *
  * @module
  */
@@ -12,7 +8,7 @@
 /** The lowest gas price a network takes, in lux, where its settings say none: 1. */
 export const GAS_PRICE_MINIMUM = 1n;
 
-/** How many times its minimum a network's default gas price goes up to, where its settings say no ceiling: 5. */
+/** Multiplier for the client minimum when no ceiling is configured. */
 export const GAS_PRICE_CEILING_TIMES = 5n;
 
 /** What Review says while the network asks more than the default gas price pays. */
@@ -23,6 +19,38 @@ export const BLOCK_TRANSACTIONS = 1000;
 
 /** The gas a block takes, as Rusk's settings have it on mainnet and testnet: 3,000,000,000. */
 export const BLOCK_GAS = 3_000_000_000n;
+
+/** Block capacity and minimum price at the admission height. */
+export type FeeSummaryLimits = Readonly<{
+  blockGas: bigint;
+  blockTransactions: number;
+  blockBytes: number;
+  minGasPrice: bigint;
+}>;
+
+/** Gas prices in lux over all eligible transactions. */
+export type FeeSummaryGasPrice = Readonly<{
+  min: bigint;
+  median: bigint;
+  p50: bigint;
+  p75: bigint;
+  p90: bigint;
+  max: bigint;
+  average: bigint;
+}>;
+
+/** The node's v1 fee snapshot. Queued transactions do not compete for this block. */
+export type FeeSummary = Readonly<{
+  version: 1;
+  tipHeight: bigint;
+  admissionHeight: bigint;
+  eligibleCount: number;
+  queuedCount: number;
+  eligibleGas: bigint;
+  eligibleBytes: number;
+  limits: FeeSummaryLimits;
+  gasPrice: FeeSummaryGasPrice | null;
+}>;
 
 /**
  * A whole number of lux as given, or null for what isn't one.
@@ -78,10 +106,11 @@ function waiting(mempool: Iterable<unknown>): { count: number; gas: bigint; medi
 export type DefaultGasPrice = {
   /** The gas price a transaction starts from: the minimum while what waits fits in a block, else the median, within the minimum and the ceiling. */
   price: bigint;
-  /** Whether the median the price follows is over the ceiling: the default is the ceiling, and Review says `GAS_PRICE_BUSY` while the price is under the median. */
+  /** True when the node minimum or the median used for pricing exceeds the client ceiling. */
   busy: boolean;
   /** The median of what waits in the node's mempool, or the node's own; null until it answers, where it can't, or where nothing waits. */
   median: bigint | null;
+  /** The higher of the client and node minima, or the client minimum if the node exceeds the ceiling. */
   minimum: bigint;
   ceiling: bigint;
 };
@@ -90,7 +119,11 @@ export type DefaultGasPrice = {
 type Whole = bigint | number | string | null;
 
 /**
- * Use the network minimum while pending transactions fit below both block limits.
+ * The ceiling defaults to five times the client minimum (at least 1 lux).
+ * A higher node minimum raises the floor only up to the ceiling. Above it,
+ * quote the ceiling and flag the network as busy even if there is room.
+ * Prefer the node summary, using the floor while count, gas and bytes all fit.
+ * A legacy mempool reports only count and gas.
  * Otherwise clamp the median to the minimum and ceiling and report busy above the ceiling.
  * Without a mempool, use the supplied median or the minimum.
  */
@@ -99,7 +132,9 @@ export function defaultGasPrice({
   mempool,
   median,
   minimum,
+  summary,
 }: {
+  summary?: FeeSummary | null | undefined;
   mempool?: ReadonlyArray<{ gasPrice?: Whole; gasLimit?: Whole }> | null | undefined;
   median?: Whole | undefined;
   minimum?: Whole | undefined;
@@ -107,21 +142,38 @@ export function defaultGasPrice({
 } = {}): DefaultGasPrice {
   const given = luxOf(minimum);
   // Never under 1 lux, which no transaction can pay.
-  const least = given !== null && given > 1n ? given : GAS_PRICE_MINIMUM;
-  const top = luxOf(ceiling) ?? least * GAS_PRICE_CEILING_TIMES;
-  const most = top > least ? top : least;
+  const baseLeast = given !== null && given > GAS_PRICE_MINIMUM ? given : GAS_PRICE_MINIMUM;
+  const top = luxOf(ceiling) ?? baseLeast * GAS_PRICE_CEILING_TIMES;
+  const most = top > baseLeast ? top : baseLeast;
+
+  if (summary) {
+    const { eligibleCount, eligibleGas, eligibleBytes, limits } = summary;
+    const asked = summary.gasPrice?.median ?? null;
+    const nodeMin = luxOf(limits.minGasPrice) ?? GAS_PRICE_MINIMUM;
+    const effectiveFloor = nodeMin > baseLeast ? nodeMin : baseLeast;
+
+    if (effectiveFloor > most) {
+      return { busy: true, ceiling: most, median: asked, minimum: baseLeast, price: most };
+    }
+
+    if (eligibleCount < limits.blockTransactions && eligibleGas < limits.blockGas && eligibleBytes < limits.blockBytes) {
+      return { busy: false, ceiling: most, median: asked, minimum: effectiveFloor, price: effectiveFloor };
+    }
+
+    return priced(asked, effectiveFloor, most);
+  }
 
   if (Array.isArray(mempool)) {
     const queue = waiting(mempool);
 
     // What waits fits in the next block, which takes every transaction at the minimum too: a price above it buys
     // nothing, as with Sozu's own activation at 2 waiting alone after each stake.
-    if (queue.count < BLOCK_TRANSACTIONS && queue.gas < BLOCK_GAS) return { busy: false, ceiling: most, median: queue.median, minimum: least, price: least };
+    if (queue.count < BLOCK_TRANSACTIONS && queue.gas < BLOCK_GAS) return { busy: false, ceiling: most, median: queue.median, minimum: baseLeast, price: baseLeast };
 
-    return priced(queue.median, least, most);
+    return priced(queue.median, baseLeast, most);
   }
 
-  return priced(luxOf(median), least, most);
+  return priced(luxOf(median), baseLeast, most);
 }
 
 /**

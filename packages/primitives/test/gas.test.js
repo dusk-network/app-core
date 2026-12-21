@@ -93,3 +93,37 @@ describe("the default gas price", () => {
     assert.equal(defaultGasPrice({ mempool: [...many(998, 4), { gasLimit: 2_500_000n, gasPrice: 4n }, { gasLimit: 1 }] }).price, 4n);
   });
 });
+
+describe("node fee summaries", () => {
+  const summary = {
+    version: 1, tipHeight: 1n, admissionHeight: 2n, eligibleCount: 9, eligibleGas: 99n, eligibleBytes: 999, queuedCount: 1000,
+    limits: { blockTransactions: 10, blockGas: 100n, blockBytes: 1000, minGasPrice: 2n },
+    gasPrice: { min: 1n, median: 11n, p50: 11n, p75: 11n, p90: 11n, max: 11n, average: 10n },
+  };
+  it("uses the node minimum while all three limits have room, ignoring queued transactions", () => {
+    assert.deepEqual(defaultGasPrice({ summary, median: 4 }), { busy: false, ceiling: 5n, median: 11n, minimum: 2n, price: 2n });
+    assert.deepEqual(defaultGasPrice({ summary, ceiling: 20n }), { busy: false, ceiling: 20n, median: 11n, minimum: 2n, price: 2n });
+    assert.equal(defaultGasPrice({ summary: null, median: 3 }).price, 3n);
+  });
+  it("honors the node floor up to the client ceiling, even with room in the block", () => {
+    const at = (minGasPrice) => ({ ...summary, limits: { ...summary.limits, minGasPrice } });
+    for (const minimum of [0n, 1n]) {
+      assert.deepEqual(defaultGasPrice({ minimum, summary: at(5n) }), { busy: false, ceiling: 5n, median: 11n, minimum: 5n, price: 5n });
+    }
+    const high = at(18446744073709551615n);
+    assert.deepEqual(defaultGasPrice({ summary: high }), { busy: true, ceiling: 5n, median: 11n, minimum: 1n, price: 5n });
+    assert.deepEqual(defaultGasPrice({ summary: { ...high, eligibleCount: 10, gasPrice: null }, minimum: 3n }), {
+      busy: true, ceiling: 15n, median: null, minimum: 3n, price: 15n,
+    });
+  });
+  it("uses the capped median at any single limit, ahead of the legacy page", () => {
+    for (const full of [{ eligibleCount: 10 }, { eligibleGas: 100n }, { eligibleBytes: 1000 }]) {
+      assert.deepEqual(defaultGasPrice({ summary: { ...summary, ...full }, mempool: [] }), {
+        busy: true, ceiling: 5n, median: 11n, minimum: 2n, price: 5n,
+      });
+    }
+    const full = { ...summary, eligibleCount: 1001 };
+    assert.equal(defaultGasPrice({ summary: full, minimum: 3n, ceiling: 20n }).price, 11n);
+    assert.equal(defaultGasPrice({ summary: { ...full, gasPrice: null }, median: 4 }).price, 2n);
+  });
+});

@@ -4,6 +4,12 @@ All notable changes to this package are listed here. It follows [Keep a Changelo
 
 ## [Unreleased]
 
+### Added
+
+- `@dusk-network/dusk-node` exposes node error codes, retry hints and retry delays in seconds on `Fault.detail`. Contract reads use the node code to detect feeder calls.
+- `DuskNode.feeSummary()` reads a v1 snapshot of eligible demand, queued count, prices and admission limits. Unsupported endpoints return `null`. Malformed or unknown versions throw `bad_response`.
+- `@dusk-network/primitives` and `@dusk-network/app-core/gas` export `FeeSummary`, `FeeSummaryLimits` and `FeeSummaryGasPrice`. `defaultGasPrice({ summary })` uses the higher of the client and node minima until eligible count, gas or bytes reach a block limit, then clamps the median. The ceiling defaults to five times the client minimum (5 lux by default). A node minimum above it yields the ceiling with `busy: true`.
+
 ## [0.22.1]
 
 ### Changed

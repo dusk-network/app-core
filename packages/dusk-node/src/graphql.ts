@@ -6,7 +6,7 @@
 
 import { Fault, messageOf } from "@dusk-network/primitives";
 
-import { ask, faultOf, limitOf, ruskWordsOf, type ReadOptions, type TextFetch } from "./http.ts";
+import { ask, faultOf, limitOf, type ReadOptions, type TextFetch } from "./http.ts";
 import { fieldOf, parseJsonExact } from "./json.ts";
 
 /** An object of parsed JSON, whose fields are to be checked. */
@@ -35,22 +35,25 @@ export function createQuery({ fetch, timeoutMs, url, who }: { url: string; fetch
       who,
     });
     const { status } = answer;
-    const failed = answer.ok ? null : faultOf(status, ruskWordsOf(answer.text), `${who} answers with HTTP ${status}`);
     let body: unknown;
 
     try {
-      body = parseJsonExact(answer.ok ? answer.body : answer.text);
+      body = answer.ok ? parseJsonExact(answer.body) : answer.json;
     } catch (cause) {
-      throw failed ?? new Fault(`${who}'s answer isn't JSON`, { cause, code: "bad_response", phase: "read" });
+      throw new Fault(`${who}'s answer isn't JSON`, { cause, code: "bad_response", phase: "read" });
     }
 
     // GraphQL's errors first: a node may answer them with an error status.
     const errors = Array.isArray(body) ? body : fieldOf(body, "errors");
 
     if (Array.isArray(errors) && errors.length) {
-      throw new Fault(errors.map((error: unknown) => messageOf(error)).join("; "), { code: "refused", detail: { status }, phase: "read" });
+      throw new Fault(errors.map((error: unknown) => messageOf(error)).join("; "), { code: "refused", detail: answer.ok ? { status } : answer.detail, phase: "read" });
     }
-    if (failed) throw failed;
+    if (!answer.ok) {
+      // Only a JSON error is a node message on the GraphQL endpoint.
+      const error = fieldOf(body, "error");
+      throw faultOf({ ...answer, words: typeof error === "string" ? error : "" }, `${who} answers with HTTP ${status}`);
+    }
 
     const data = fieldOf(body, "data");
 

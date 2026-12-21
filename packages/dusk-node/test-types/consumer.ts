@@ -1,5 +1,5 @@
 import { createDuskNode, fieldOf, parseJsonExact, type AccountStatus, type DuskNode, type Fetch, type TxReceipt } from "@dusk-network/dusk-node";
-import type { TxHash } from "@dusk-network/primitives";
+import { defaultGasPrice, type FeeSummary, type TxHash } from "@dusk-network/primitives";
 
 // A page's fetch, and one that batches reads.
 const batching: (input: string | URL | Request, init?: RequestInit) => Promise<Response> = globalThis.fetch;
@@ -8,6 +8,8 @@ const node: DuskNode = createDuskNode({ fetch: asFetch, url: "https://nodes.dusk
 
 export async function reads(signal: AbortSignal | undefined): Promise<bigint> {
   const status: AccountStatus = await node.account("account", { signal });
+  const summary: FeeSummary | null = await node.feeSummary({ signal });
+  defaultGasPrice({ summary });
   const transaction = await node.transaction("ab");
   const bytes: Uint8Array = await node.readContract("ab", "root", new Uint8Array(), { feeder: true, signal, timeoutMs: 5 });
   const hash: TxHash | undefined = transaction?.hash;

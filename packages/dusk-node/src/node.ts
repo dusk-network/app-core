@@ -14,10 +14,11 @@ import {
   parseServiceUrl,
   parseTxHash,
   type TxHash,
+  U64_MAX,
 } from "@dusk-network/primitives";
 
 import { createQuery, isJsonObject, type JsonObject, type Query } from "./graphql.ts";
-import { LONGEST_MS, ask, faultOf, limitOf, within, wordsOf, type Fetch, type ReadOptions } from "./http.ts";
+import { LONGEST_MS, ask, faultOf, limitOf, within, type Fetch, type ReadOptions } from "./http.ts";
 import { countOf, fieldOf, parseJsonExact } from "./json.ts";
 import { acceptedBlockOf, listen, receiptOf, type AcceptedBlock, type Listener, type Subscription, type TxReceipt } from "./rues.ts";
 
@@ -64,6 +65,20 @@ export type NodeInfo = Readonly<{
 /** What the transactions waiting in the mempool pay for gas, in lux. */
 export type GasPrices = Readonly<{ average: bigint; max: bigint; median: bigint; min: bigint }>;
 
+// Keep the declaration usable with primitives 0.1.0, which predates FeeSummary.
+// The consumer type test checks this snapshot against the pricing API.
+type FeeSummary = Readonly<{
+  version: 1;
+  tipHeight: bigint;
+  admissionHeight: bigint;
+  eligibleCount: number;
+  queuedCount: number;
+  eligibleGas: bigint;
+  eligibleBytes: number;
+  limits: Readonly<{ blockGas: bigint; blockTransactions: number; blockBytes: number; minGasPrice: bigint }>;
+  gasPrice: (GasPrices & Readonly<{ p50: bigint; p75: bigint; p90: bigint }>) | null;
+}>;
+
 /** Summary of a single transaction currently waiting in the node mempool. */
 export type PendingTransaction = Readonly<{ hash: TxHash; gasLimit: bigint; gasPrice: bigint }>;
 
@@ -107,6 +122,8 @@ export type DuskNode = Readonly<{
   readContract: (contractId: string, fnName: string, args?: Uint8Array, options?: ContractReadOptions) => Promise<Uint8Array<ArrayBuffer>>;
   account: (account: string, options?: ReadOptions) => Promise<AccountStatus>;
   info: (options?: ReadOptions) => Promise<NodeInfo>;
+  /** Eligible demand and block limits, or null on nodes without the fee summary endpoint. */
+  feeSummary: (options?: ReadOptions) => Promise<FeeSummary | null>;
   /** The gas prices of the mempool's transactions, the first `maxTransactions` of them where it's given. */
   gasPrices: (options?: ReadOptions & { maxTransactions?: number | undefined }) => Promise<GasPrices>;
   /** What waits in the mempool: what `defaultGasPrice` works a gas price out from. */
@@ -161,6 +178,64 @@ function u64At(body: unknown, name: string, what: string): bigint {
   if (amount === null) throw unreadable(what);
 
   return amount;
+}
+
+/** The aggregate gas can exceed u64. All other decimal strings are u64. */
+function feeSummaryOf(text: string): FeeSummary {
+  const what = "a fee summary";
+  let body: unknown;
+  let exact: unknown;
+  try {
+    // Check wire types and original number tokens independently, only for v1 fields.
+    body = JSON.parse(text);
+    exact = parseJsonExact(text, { numbersAsText: true, strictKeys: true });
+  } catch (cause) {
+    throw unreadable(what, cause);
+  }
+  if (!isJsonObject(body) || !isJsonObject(body.limits) || body.version !== 1 || fieldOf(exact, "version") !== "1") throw unreadable(what);
+
+  const count = (...path: string[]): number => {
+    const n = countOf(fieldOf(body, ...path));
+    if (n === null || String(n) !== fieldOf(exact, ...path)) throw unreadable(what);
+    return n;
+  };
+  const decimal = (value: unknown, max = U64_MAX): bigint => {
+    if (typeof value !== "string" || !/^(?:0|[1-9]\d{0,38})$/.test(value)) throw unreadable(what);
+    const n = BigInt(value);
+    if (n > max) throw unreadable(what);
+    return n;
+  };
+  const { limits, gas_price: prices } = body;
+  if (prices !== null && !isJsonObject(prices)) throw unreadable(what);
+  const blockGas = decimal(limits.block_gas);
+  const blockTransactions = count("limits", "block_transactions");
+  const blockBytes = count("limits", "block_bytes");
+  if (blockGas === 0n || blockTransactions === 0 || blockBytes === 0) throw unreadable(what);
+
+  return Object.freeze({
+    version: 1,
+    tipHeight: decimal(body.tip_height),
+    admissionHeight: decimal(body.admission_height),
+    eligibleCount: count("eligible_count"),
+    queuedCount: count("queued_count"),
+    eligibleGas: decimal(body.eligible_gas, (1n << 128n) - 1n),
+    eligibleBytes: count("eligible_bytes"),
+    limits: Object.freeze({
+      blockGas,
+      blockTransactions,
+      blockBytes,
+      minGasPrice: decimal(limits.min_gas_price),
+    }),
+    gasPrice: prices === null ? null : Object.freeze({
+      min: decimal(prices.min),
+      median: decimal(prices.median),
+      p50: decimal(prices.p50),
+      p75: decimal(prices.p75),
+      p90: decimal(prices.p90),
+      max: decimal(prices.max),
+      average: decimal(prices.average),
+    }),
+  });
 }
 
 function pathOf(path: string): string {
@@ -248,7 +323,7 @@ export function createDuskNode({
   async function textAt(path: string, options: ReadOptions, init: RequestInit = {}): Promise<string> {
     const answer = await send(path, { method: "POST", ...init }, options, (response) => response.text());
 
-    if (!answer.ok) throw faultOf(answer.status, wordsOf(answer.text), `${WHO} answers with HTTP ${answer.status}`);
+    if (!answer.ok) throw faultOf(answer, `${WHO} answers with HTTP ${answer.status}`);
 
     return answer.body;
   }
@@ -290,8 +365,11 @@ export function createDuskNode({
       );
     let answer = await read(options.feeder === true);
 
-    if (!answer.ok && options.feeder === undefined && NEEDS_FEEDER.test(wordsOf(answer.text))) answer = await read(true);
-    if (!answer.ok) throw faultOf(answer.status, wordsOf(answer.text), `The ${fnName} read failed with HTTP ${answer.status}`);
+    if (!answer.ok && options.feeder === undefined) {
+      const { nodeCode } = answer.detail;
+      if (nodeCode ? nodeCode === "missing_feeder_header" : NEEDS_FEEDER.test(answer.words)) answer = await read(true);
+    }
+    if (!answer.ok) throw faultOf(answer, `The ${fnName} read failed with HTTP ${answer.status}`);
 
     return new Uint8Array(answer.body);
   };
@@ -320,6 +398,14 @@ export function createDuskNode({
     const chainId = luxOf(fieldOf(said, "chain_id"));
 
     return Object.freeze({ chainId: chainId === null || chainId > 255n ? null : Number(chainId), json: said, version: textOr(fieldOf(said, "version")) ?? "" });
+  };
+
+  const feeSummary: DuskNode["feeSummary"] = async (options = {}) => {
+    const answer = await send("/on/node/fee-summary", { method: "POST" }, options, (response) => response.text());
+
+    if (answer.ok) return feeSummaryOf(answer.body);
+    if ([404, 405, 501].includes(answer.status) || answer.detail.nodeCode === "unsupported") return null;
+    throw faultOf(answer, `${WHO} answers with HTTP ${answer.status}`);
   };
 
   const gasPrices: DuskNode["gasPrices"] = async ({ maxTransactions, ...options } = {}) => {
@@ -413,7 +499,7 @@ export function createDuskNode({
       subscribe: async (session, signal) => {
         const answer = await send(path, { headers: { "Rusk-Session-Id": session }, method: "GET" }, { signal }, (response) => response.text());
 
-        if (!answer.ok) throw faultOf(answer.status, wordsOf(answer.text), `${WHO} refused the subscription with HTTP ${answer.status}`);
+        if (!answer.ok) throw faultOf(answer, `${WHO} refused the subscription with HTTP ${answer.status}`);
       },
       url: `${base.replace(/^http/, "ws")}/on`,
       WebSocket: WebSocket ?? globalThis.WebSocket,
@@ -456,5 +542,5 @@ export function createDuskNode({
     });
   };
 
-  return Object.freeze({ account, gasPrices, info, json, latestBlock, mempool, preverify, query, readContract, subscribe, transaction, url: base, waitForTx, watchBlocks });
+  return Object.freeze({ account, feeSummary, gasPrices, info, json, latestBlock, mempool, preverify, query, readContract, subscribe, transaction, url: base, waitForTx, watchBlocks });
 }
