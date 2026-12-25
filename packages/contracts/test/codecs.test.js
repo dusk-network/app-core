@@ -92,6 +92,11 @@ it("decodes pool changes, the reward tail and a burn to the zero contract", () =
   assert.deepEqual(c.decodeStDuskTransferEvent(bytes("stDusk.transfer.event")), {
     value: V, from: { Account: account }, to: { Contract: "00".repeat(32) },
   });
+  // Two provisioners, packed 193 bytes apart and padded to 8 only after the last.
+  const two = fromHex(g.raw2 + g.raw + "00".repeat(6) + g["sozu.unstake.event"].slice(400));
+  new DataView(two.buffer).setInt32(392, -392, true);
+  new DataView(two.buffer).setUint32(396, 2, true);
+  assert.deepEqual(c.decodeSozuUnstakeEvent(two), { ...change, provisioners: [account2, account] });
   const bad = bytes("sozu.unstake.event");
   bad[204] = 2;
   assert.throws(() => c.decodeSozuUnstakeEvent(bad));
