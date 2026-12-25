@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import vm from "node:vm";
 
 import { accountToRawKey, decodeBase58, encodeBase58, identifierKind, isAccount, isAddress, isEvmAddress, rawKeyToAccount } from "@dusk-network/primitives";
 
@@ -139,8 +140,30 @@ describe("accounts and their raw keys", () => {
     assert.equal(accountToRawKey(/** @type {any} */ (key)), null);
   });
 
+  it("read a raw key from another realm, a Buffer, a subclass or a larger buffer", () => {
+    class TaggedBytes extends Uint8Array {
+      get [Symbol.toStringTag]() {
+        return "TaggedBytes";
+      }
+    }
+    for (const [account, args] of VECTORS) {
+      const padded = `Uint8Array.of(9, ${bytes(args.slice(2))}, 9)`;
+
+      for (const raw of [
+        Buffer.from(args.slice(2), "hex"),
+        new TaggedBytes(bytes(args.slice(2))),
+        bytes(`${args}09`).subarray(1, -1),
+        vm.runInNewContext(`${padded}.slice(1, -1)`),
+        vm.runInNewContext(`${padded}.subarray(1, -1)`),
+      ]) {
+        assert.equal(rawKeyToAccount(raw), account);
+      }
+    }
+  });
+
   it("refuse a raw key that isn't one", () => {
     const raw = /** @type {Uint8Array} */ (accountToRawKey(VECTORS[1][0]));
+    const P = 0x1a0111ea397fe69a4b1ba7b6434bacd764774b84f38512bf6730d2a0f6b0f6241eabfffeb153ffffb9feffffffffaaabn;
     /** @param {(bytes: Uint8Array) => void} change */
     const changed = (change) => {
       const copy = Uint8Array.from(raw);
@@ -149,18 +172,54 @@ describe("accounts and their raw keys", () => {
 
       return copy;
     };
+    const addModulusToX0 = changed((b) => {
+      let x0 = 0n;
+      for (let i = 47; i >= 0; i--) x0 = (x0 << 8n) | BigInt(b[i]);
+      let shifted = x0 + P;
+      for (let i = 0; i < 48; i++) {
+        b[i] = Number(shifted & 0xffn);
+        shifted >>= 8n;
+      }
+    });
 
     for (const [why, bytes193] of /** @type {const} */ ([
       ["all 0xff", new Uint8Array(193).fill(0xff)],
       ["192 bytes", raw.subarray(0, 192)],
+      ["200-byte rkyv key", Uint8Array.of(...raw, 0, 0, 0, 0, 0, 0, 0)],
       ["the identity flag", changed((b) => (b[192] = 1))],
       ["a coordinate past the modulus", changed((b) => b.fill(0xff, 0, 48))],
+      ["x0 + P (non-canonical but equivalent mod P)", addModulusToX0],
       ["off the curve", changed((b) => (b[100] ^= 1))],
     ])) {
       assert.equal(rawKeyToAccount(bytes193), null, why);
     }
 
-    assert.equal(rawKeyToAccount(/** @type {any} */ (Array.from(raw))), null);
+    const detached = Uint8Array.from(raw);
+
+    structuredClone(detached.buffer, { transfer: [detached.buffer] });
+    const taggedWide = Object.defineProperty(Uint16Array.from(raw), Symbol.toStringTag, { value: "Uint8Array" });
+    const taggedClamped = Object.defineProperty(Uint8ClampedArray.from(raw), Symbol.toStringTag, { value: "Uint8Array" });
+    const throwingTag = Object.defineProperty(Uint16Array.from(raw), Symbol.toStringTag, {
+      get() {
+        throw new Error("should not read Symbol.toStringTag");
+      },
+    });
+
+    for (const [why, value] of /** @type {[string, any][]} */ ([
+      ["an array", Array.from(raw)],
+      ["wider elements", Uint16Array.from(raw)],
+      ["another realm's wider elements", vm.runInNewContext(`Uint16Array.of(${raw})`)],
+      ["wider elements with forged tag", taggedWide],
+      ["clamped bytes", Uint8ClampedArray.from(raw)],
+      ["clamped bytes with forged tag", taggedClamped],
+      ["wider elements with throwing tag getter", throwingTag],
+      ["a DataView", new DataView(raw.buffer)],
+      ["an ArrayBuffer", raw.buffer],
+      ["an object by the name", { ...raw, length: 193, [Symbol.toStringTag]: "Uint8Array" }],
+      ["a detached buffer", detached],
+    ])) {
+      assert.equal(rawKeyToAccount(value), null, why);
+    }
   });
 });
 

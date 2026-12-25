@@ -92,6 +92,11 @@ it("decodes pool changes, the reward tail and a burn to the zero contract", () =
   assert.deepEqual(c.decodeStDuskTransferEvent(bytes("stDusk.transfer.event")), {
     value: V, from: { Account: account }, to: { Contract: "00".repeat(32) },
   });
+  // Two provisioners, packed 193 bytes apart and padded to 8 only after the last.
+  const two = fromHex(g.raw2 + g.raw + "00".repeat(6) + g["sozu.unstake.event"].slice(400));
+  new DataView(two.buffer).setInt32(392, -392, true);
+  new DataView(two.buffer).setUint32(396, 2, true);
+  assert.deepEqual(c.decodeSozuUnstakeEvent(two), { ...change, provisioners: [account2, account] });
   const bad = bytes("sozu.unstake.event");
   bad[204] = 2;
   assert.throws(() => c.decodeSozuUnstakeEvent(bad));
@@ -259,6 +264,26 @@ it("refuses misaligned, oversized, overlapping and out-of-bounds vector layouts"
   // 8. Cross-realm Uint8Array acceptance (vm context).
   const foreignU32 = vm.runInNewContext("new Uint8Array([4, 3, 2, 1])");
   assert.equal(c.decodeU32(foreignU32), Q);
+});
+
+it("reads every account layout from another realm's bytes", () => {
+  class TaggedBytes extends Uint8Array {
+    get [Symbol.toStringTag]() {
+      return "TaggedBytes";
+    }
+  }
+  for (const [key, decode] of [
+    ["hyperlane.claim_pending_for", c.decodeStakeKey], ["hyperlane.claim_pending_for", c.decodeClaimPendingFor],
+    ["stake.get_stake_keys.account", c.decodeStakeKeys], ["stake.reward.event", c.decodeNativeRewardEvent],
+    ["sozu.balance_of", c.decodeSozuAccount], ["sozu.deposit.event", c.decodeSozuDepositEvent], ["sozu.unstake.event", c.decodeSozuUnstakeEvent],
+    ["stDusk.transfer.event", c.decodeStDuskTransferEvent],
+  ]) {
+    const foreign = vm.runInNewContext(`Uint8Array.of(${bytes(key)})`);
+    assert.deepEqual(decode(foreign), decode(bytes(key)), key);
+    assert.deepEqual(decode(new TaggedBytes(bytes(key))), decode(bytes(key)), `${key} subclass`);
+  }
+  const clamped = Object.defineProperty(Uint8ClampedArray.from(bytes("hyperlane.claim_pending_for")), Symbol.toStringTag, { value: "Uint8Array" });
+  assert.throws(() => c.decodeStakeKey(clamped), { name: "TypeError", message: /Expected bytes/ });
 });
 
 it("round-trips the recorded bridge corpus including external submitters", () => {

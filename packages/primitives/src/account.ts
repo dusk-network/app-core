@@ -128,9 +128,14 @@ export const parsePhoenixAddress = (value: unknown): PhoenixAddress | null => (i
 export const identifierKind = (value: unknown): "account" | "address" | null => (isAccount(value) ? "account" : isAddress(value) ? "address" : null);
 
 /**
- * An account's key in the raw form contracts take: x.c0, x.c1, y.c0 and
- * y.c1 in Montgomery form, each as six little-endian u64 limbs, then the
- * identity flag, 0. 193 bytes; null when `account` isn't an account.
+ * An account's key as `G2Affine::to_raw_bytes` gives it, the form Sozu,
+ * Hyperlane's principals and DuskEVM use: x.c0, x.c1, y.c0 and y.c1 in
+ * Montgomery form, each as six little-endian u64 limbs, then the identity
+ * flag, 0. 193 bytes; null when `account` isn't an account.
+ *
+ * A contract argument that is a `BlsPublicKey`, as native stake and transfer
+ * reads and Hyperlane's `claim_pending_for` take, is rkyv's: these bytes
+ * zero-padded to 200, as `encodeStakeKey` of `@dusk-network/contracts` gives.
  */
 export function accountToRawKey(account: string): Uint8Array<ArrayBuffer> | null {
   const key = keyOf(account);
