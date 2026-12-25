@@ -4,6 +4,11 @@ All notable changes to this package are listed here. It follows [Keep a Changelo
 
 ## [Unreleased]
 
+### Fixed
+
+- Accept cross-realm `Uint8Array` in `rawKeyToAccount`, `@dusk-network/contracts` account decoders and `readClaimPendingFor` ([#89](https://github.com/dusk-network/app-core/issues/89)).
+- Reject forged `Symbol.toStringTag` on non-`Uint8Array` views in `rawKeyToAccount`, `@dusk-network/contracts` codecs and Sozu/bridge readers ([#89](https://github.com/dusk-network/app-core/issues/89)).
+
 ## [0.23.0]
 
 ### Added
