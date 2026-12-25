@@ -188,6 +188,17 @@ function inSubgroup(point: Point): boolean {
   return equal(q.x, mul(image.x, z2)) && equal(negate(q.y), mul(image.y, mul(z2, q.z)));
 }
 
+const typedArrayTag = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(Uint8Array.prototype), Symbol.toStringTag)?.get;
+
+/** By its intrinsic TypedArray brand, so another realm's Uint8Array matches without trusting Symbol.toStringTag. */
+const isBytes = (value: unknown): value is Uint8Array => {
+  try {
+    return typedArrayTag?.call(value) === "Uint8Array";
+  } catch {
+    return false;
+  }
+};
+
 const bigEndian = (bytes: Uint8Array): bigint => bytes.reduce((value, byte) => (value << 8n) | BigInt(byte), 0n);
 
 function littleEndian(bytes: Uint8Array, at: number): bigint {
@@ -213,7 +224,7 @@ function write(out: Uint8Array, at: number, value: bigint, little: boolean): voi
  * point has, or a point outside G2.
  */
 export function decompress(bytes: unknown): Point | null {
-  if (!(bytes instanceof Uint8Array) || bytes.length !== COMPRESSED_BYTES) return null;
+  if (!isBytes(bytes) || bytes.length !== COMPRESSED_BYTES) return null;
 
   const flags = bytes[0] ?? 0;
 
@@ -253,7 +264,7 @@ export function compress({ x, y }: Point): Uint8Array<ArrayBuffer> {
  * off the curve or outside G2.
  */
 export function fromRaw(raw: unknown): Point | null {
-  if (!(raw instanceof Uint8Array) || raw.length !== RAW_KEY_BYTES || raw[RAW_KEY_BYTES - 1] !== 0) return null;
+  if (!isBytes(raw) || raw.length !== RAW_KEY_BYTES || raw[RAW_KEY_BYTES - 1] !== 0) return null;
 
   /** The coordinate at `i`, out of Montgomery form; past the modulus it isn't one. */
   const coordinate = (i: number): bigint | null => {
