@@ -14,8 +14,14 @@ export function unsigned(value: Integer, bits: 32 | 64 | 256): bigint {
   return n;
 }
 
+const typedArrayTag = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(Uint8Array.prototype), Symbol.toStringTag)?.get;
+
 export function isUint8Array(value: unknown): value is Uint8Array {
-  return ArrayBuffer.isView(value) && Object.prototype.toString.call(value) === "[object Uint8Array]";
+  try {
+    return typedArrayTag?.call(value) === "Uint8Array";
+  } catch {
+    return false;
+  }
 }
 
 export function view(bytes: Uint8Array, size?: number): DataView {

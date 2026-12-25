@@ -261,6 +261,26 @@ it("refuses misaligned, oversized, overlapping and out-of-bounds vector layouts"
   assert.equal(c.decodeU32(foreignU32), Q);
 });
 
+it("reads every account layout from another realm's bytes", () => {
+  class TaggedBytes extends Uint8Array {
+    get [Symbol.toStringTag]() {
+      return "TaggedBytes";
+    }
+  }
+  for (const [key, decode] of [
+    ["hyperlane.claim_pending_for", c.decodeStakeKey], ["hyperlane.claim_pending_for", c.decodeClaimPendingFor],
+    ["stake.get_stake_keys.account", c.decodeStakeKeys], ["stake.reward.event", c.decodeNativeRewardEvent],
+    ["sozu.balance_of", c.decodeSozuAccount], ["sozu.deposit.event", c.decodeSozuDepositEvent], ["sozu.unstake.event", c.decodeSozuUnstakeEvent],
+    ["stDusk.transfer.event", c.decodeStDuskTransferEvent],
+  ]) {
+    const foreign = vm.runInNewContext(`Uint8Array.of(${bytes(key)})`);
+    assert.deepEqual(decode(foreign), decode(bytes(key)), key);
+    assert.deepEqual(decode(new TaggedBytes(bytes(key))), decode(bytes(key)), `${key} subclass`);
+  }
+  const clamped = Object.defineProperty(Uint8ClampedArray.from(bytes("hyperlane.claim_pending_for")), Symbol.toStringTag, { value: "Uint8Array" });
+  assert.throws(() => c.decodeStakeKey(clamped), { name: "TypeError", message: /Expected bytes/ });
+});
+
 it("round-trips the recorded bridge corpus including external submitters", () => {
   for (const { fnName, args, expected } of fixture("../../../test/fixtures/duskevm-bridge-calls.json").calls) {
     const decoded = c["decode" + fnName[0].toUpperCase() + fnName.slice(1)](fromHex(args));
