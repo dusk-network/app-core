@@ -1,9 +1,10 @@
 /**
  * The BLS12-381 G2 points Dusk's public keys are: read from an account's 96
- * bytes, written back, and in the raw form contracts take a key in, each
- * checked to be a key: on the curve, in its prime-order subgroup, and not
- * the identity, as Dusk's `G2Affine::from_compressed` checks one. Keys are
- * public, so plain BigInt arithmetic does.
+ * bytes, written back, and in the 193-byte raw form `G2Affine::to_raw_bytes`
+ * gives, not rkyv's 200-byte `BlsPublicKey`, each checked to be a key: on the
+ * curve, in its prime-order subgroup, and not the identity, as Dusk's
+ * `G2Affine::from_compressed` checks one. Keys are public, so plain BigInt
+ * arithmetic does.
  *
  * @module
  */
