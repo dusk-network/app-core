@@ -1,0 +1,20 @@
+{
+  "name": "dusk-tip-page",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Send a public tip with a message on Dusk testnet and check its finality.",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "license": "ISC",
+  "dependencies": {
+    "@dusk-network/connect": "0.7.1",
+    "@dusk-network/dusk-node": "0.2.0"
+  },
+  "devDependencies": {
+    "vite": "8.4.6"
+  }
+}

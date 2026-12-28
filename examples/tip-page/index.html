@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Tip page on Dusk testnet</title>
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <main>
+      <h1>Send me a tip</h1>
+      <p>This page runs on Dusk testnet. Test DUSK has no real value.</p>
+
+      <dusk-connect-button app-name="Tip page"></dusk-connect-button>
+      <p id="balance"></p>
+
+      <form id="tip-form">
+        <label>Amount in DUSK <input id="amount" value="1" inputmode="decimal" required /></label>
+        <div>
+          <label for="message">Message</label>
+          <input id="message" maxlength="100" placeholder="Great work!" aria-describedby="hint" />
+          <small id="hint">Anyone can see the amount and message onchain.</small>
+        </div>
+        <button id="send" disabled>Send tip</button>
+      </form>
+
+      <p id="status" role="status"></p>
+      <a id="explorer" target="_blank" rel="noreferrer" hidden>View on the explorer</a>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
