@@ -37,6 +37,7 @@ import {
   durationWords,
   fromHex,
   isEvmAddress,
+  isUint8Array,
   keccak256,
   parseContractId,
   rawKeyToAccount,
@@ -436,8 +437,6 @@ function fail(): never {
   throw new Error("Not the bridge's call");
 }
 
-const isBytes = (value: unknown): value is Uint8Array => value instanceof Uint8Array;
-
 function uintBe(bytes: Uint8Array, at: number, length: number): bigint {
   let out = 0n;
 
@@ -484,7 +483,7 @@ function abiCall(data: Uint8Array, selector: string, types: readonly AbiType[]):
   });
 }
 
-const wordBytes = (value: bigint | Uint8Array | undefined): Uint8Array => (isBytes(value) ? value : fail());
+const wordBytes = (value: bigint | Uint8Array | undefined): Uint8Array => (isUint8Array(value) ? value : fail());
 const wordUint = (value: bigint | Uint8Array | undefined): bigint => (typeof value === "bigint" ? value : fail());
 
 function recipientOf(b: Uint8Array): DuskRecipient | null {

@@ -17,6 +17,9 @@ All notable changes to this package are listed here. It follows [Keep a Changelo
 - Reject views other than `Uint8Array` in `loadWasmDataDriver` ([#92](https://github.com/dusk-network/app-core/issues/92)).
 - Reject forged `Symbol.toStringTag` on non-`Uint8Array` views in `DuskNode.preverify` and `DuskNode.readContract` ([#92](https://github.com/dusk-network/app-core/issues/92)).
 - Accept `Uint8Array` subclasses with their own `Symbol.toStringTag` in `DuskNode.preverify` and `DuskNode.readContract` ([#92](https://github.com/dusk-network/app-core/issues/92)).
+- Accept cross-realm `Uint8Array` in `duskRecipientOf`, `decodeBridgeCall`, `decodeWithdrawal`, `recordsOf`, `createLeafHeightTap` and `readSozuStatus` ([#92](https://github.com/dusk-network/app-core/issues/92)).
+- `readTransferRemote` returns `null` for a value that is neither a `Uint8Array` nor hex ([#92](https://github.com/dusk-network/app-core/issues/92)).
+- Reject views other than `Uint8Array` in the `args` of `readContract` from `/history` ([#92](https://github.com/dusk-network/app-core/issues/92)).
 
 ## [0.23.0]
 

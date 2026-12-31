@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import vm from "node:vm";
 
 import { DECOYS_PER_HEIGHT, LEAF_BYTES, createLeafHeightTap, leafInfo, noteTreeHeights, pickHeights, readNoteHeights } from "@dusk-network/app-core/shielded";
 import { FIRST, GROWN, L492, L493, L494, L495, memoryStores, noteTree, treeLeaves } from "./fixtures/shielded.js";
@@ -52,6 +53,38 @@ describe("the note tree's leaves", () => {
     assert.deepEqual(tap.heights(6), [184423, 226951, 234329, 234369]);
     // Fewer leaves than the tree has: no heights.
     assert.equal(tap.heights(7), null);
+  });
+
+  it("are tapped the same from another realm's chunks, and not from another type", async () => {
+    /** @param {(chunk: Uint8Array) => unknown} as */
+    const tapped = async (as) => {
+      const tap = createLeafHeightTap();
+      const chunks = new TransformStream({ transform: (chunk, controller) => controller.enqueue(as(chunk)) });
+
+      await streamOf(FIRST).pipeThrough(chunks).pipeThrough(tap.stream()).pipeTo(new WritableStream());
+
+      return tap.heights(6);
+    };
+
+    assert.deepEqual(await tapped((chunk) => vm.runInNewContext(`Uint8Array.of(${chunk})`)), [184423, 226951, 234329, 234369]);
+    assert.deepEqual(await tapped((chunk) => chunk.slice().buffer), [184423, 226951, 234329, 234369]);
+
+    // Wider elements over a buffer that starts with the first leaf: only their type tells them from its bytes.
+    const wide = new Uint16Array(LEAF_BYTES);
+
+    new Uint8Array(wide.buffer).set(FIRST[0]);
+    Object.defineProperty(wide, Symbol.toStringTag, { value: "Uint8Array" });
+    assert.equal(leafInfo(/** @type {any} */ (wide)).height, 184423);
+
+    const tap = createLeafHeightTap();
+
+    await new ReadableStream({
+      start(controller) {
+        controller.enqueue(wide);
+        controller.close();
+      },
+    }).pipeThrough(tap.stream()).pipeTo(new WritableStream());
+    assert.equal(tap.heights(1), null);
   });
 
   it("give no heights from a stream that doesn't start at the tap's first position, or skips one", async () => {

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import vm from "node:vm";
 
 import { createDuskNode } from "@dusk-network/dusk-node";
 import { compileDeployment } from "@dusk-network/networks";
@@ -389,6 +390,10 @@ describe("a transfer to the EVM chain", () => {
       gasPrice: PRICE,
     });
     assert.deepEqual(readTransferRemote(request.fnArgs), { amount: 1_000_000_000n, destination: SEPOLIA, recipient: TRAFFIC_EVM, recipient32: `0x${"00".repeat(12)}${TRAFFIC_EVM.slice(2).toLowerCase()}` });
+    assert.deepEqual(readTransferRemote(vm.runInNewContext(`Uint8Array.of(${request.fnArgs})`)), readTransferRemote(request.fnArgs));
+    for (const wrong of [Uint16Array.from(request.fnArgs), Object.defineProperty(Uint16Array.from(request.fnArgs), Symbol.toStringTag, { value: "Uint8Array" }), Array.from(request.fnArgs)]) {
+      assert.equal(readTransferRemote(wrong), null);
+    }
     // The route, its quote for this transfer, the Mailbox's room, then the account.
     assert.deepEqual(asked.map((each) => each.fn ?? "account"), ["enrolled_router", "state_version", "quote_transfer_remote", "fee_credit", "memory_bytes", "account"]);
   });

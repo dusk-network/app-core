@@ -8,7 +8,7 @@
 
 import * as archive from "@dusk-network/archive";
 import type { NetworkRef } from "@dusk-network/networks";
-import { parseContractId } from "@dusk-network/primitives";
+import { isUint8Array, parseContractId } from "@dusk-network/primitives";
 
 import { decodeBridgeCall, isBridgeContract } from "./duskevm.ts";
 import { isSozuCall } from "./sozu.ts";
@@ -65,7 +65,8 @@ async function retryBusy(request: () => Promise<Response>): Promise<Response> {
  * A read-only binary query of a contract. Pass a batching fetch to share one
  * call across several reads. Keeps the contract's refusal as the error's
  * message, and retries HTTP 429, 502, 503 and 504 twice. Throws a TypeError
- * for an endpoint that isn't one.
+ * for an endpoint that isn't one, or arguments in a view that isn't a
+ * `Uint8Array`.
  */
 export async function readContract({
   args,
@@ -86,6 +87,8 @@ export async function readContract({
   const id = parseContractId(contractId);
 
   if (!/^https?:\/\/[^/]/i.test(base) || !id || typeof fnName !== "string" || !/^[a-zA-Z_]\w*$/.test(fnName)) throw new TypeError("Invalid contract read endpoint");
+
+  if (ArrayBuffer.isView(args) && !isUint8Array(args)) throw new TypeError("A contract read's arguments are bytes");
 
   const body = Uint8Array.from(args);
   const response = await retryBusy(() =>

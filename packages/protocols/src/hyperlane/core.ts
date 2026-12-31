@@ -7,7 +7,7 @@
 
 import { decodeClaimPendingFor } from "@dusk-network/contracts/codecs";
 import type { HyperlaneToken } from "@dusk-network/networks";
-import { U64_MAX, checksumAddress, fromHex, toHex, type EvmAddress, type MoonlightKey } from "@dusk-network/primitives";
+import { U64_MAX, checksumAddress, fromHex, isUint8Array, toHex, type EvmAddress, type MoonlightKey } from "@dusk-network/primitives";
 
 /** A 0x hex value, as the EVM chain writes one. */
 export type Hex = `0x${string}`;
@@ -193,7 +193,7 @@ export type TransferRemoteArgs = {
 /**
  * What a `transfer_remote` call's 48 bytes carry: the recipient's 32 bytes,
  * the destination domain as a little-endian u32, four bytes of padding, the
- * amount as a little-endian u64. Null for bytes, or hex, of another size.
+ * amount as a little-endian u64. Null for anything else.
  */
 export function readTransferRemote(args: Uint8Array | string): TransferRemoteArgs | null {
   let data: Uint8Array;
@@ -204,7 +204,7 @@ export function readTransferRemote(args: Uint8Array | string): TransferRemoteArg
     return null;
   }
 
-  if (data.length !== 48) return null;
+  if (!isUint8Array(data) || data.length !== 48) return null;
 
   const tail = toHex(data.subarray(12, 32));
   const padded = data.subarray(0, 12).every((byte) => byte === 0);

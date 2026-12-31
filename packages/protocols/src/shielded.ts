@@ -9,7 +9,7 @@
  */
 
 import { ENTRY_KIND, STAKE_CONTRACT, TRANSFER_CONTRACT, type Direction, type EntryKind } from "@dusk-network/archive";
-import { errorText, isTxHash, positiveBigInt as countOf, toHex as hex, u64 } from "@dusk-network/primitives";
+import { errorText, isTxHash, isUint8Array, positiveBigInt as countOf, toHex as hex, u64 } from "@dusk-network/primitives";
 
 import { batches, readInOrder } from "./internal/parallel.ts";
 import { isObject, oneOf, prop } from "./internal/util.ts";
@@ -374,7 +374,7 @@ export function createLeafHeightTap({ from = 0n }: { from?: bigint | number | un
           try {
             const raw: unknown = chunk;
 
-            take(raw instanceof Uint8Array ? raw : raw instanceof ArrayBuffer ? new Uint8Array(raw) : new Uint8Array(0));
+            take(isUint8Array(raw) ? raw : raw instanceof ArrayBuffer ? new Uint8Array(raw) : new Uint8Array(0));
           } catch {
             broken = true;
           }

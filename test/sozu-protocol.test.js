@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
+import vm from "node:vm";
 
 import vectors from "./fixtures/sozu-vectors.json" with { type: "json" };
 import { networks } from "@dusk-network/networks";
@@ -338,6 +339,21 @@ describe("reading what an account has with Sozu", () => {
 
     assert.equal(again.contracts.pool, OTHER_POOL);
     assert.equal(next.calls.length, 10);
+  });
+
+  it("takes the account's bytes from another realm, and no other type", async () => {
+    const { calls, read } = chainOf();
+    const status = await readSozuStatus({ account: vm.runInNewContext("Uint8Array.of(9, 9, 9)"), contracts, named: new Map(), read });
+
+    assert.deepEqual(status.position, { balance: 21n, stDusk: 7n });
+    assert.equal(calls.filter((call) => call.endsWith(" balance_of 090909")).length, 2);
+
+    const forged = Object.defineProperty(Uint16Array.from(ACCOUNT), Symbol.toStringTag, { value: "Uint8Array" });
+
+    await assert.rejects(readSozuStatus({ account: /** @type {any} */ (forged), contracts, named: new Map(), read }), {
+      message: "Invalid Moonlight account",
+      name: "TypeError",
+    });
   });
 
   it("keeps the contract the hub named last when it names none, or can't answer", async () => {

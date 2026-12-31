@@ -8,7 +8,7 @@
  * @module
  */
 
-import { decodeBase58, encodeBase58, isAddress, isMoonlightKey, type MoonlightKey, type PhoenixAddress } from "@dusk-network/primitives";
+import { decodeBase58, encodeBase58, isAddress, isMoonlightKey, isUint8Array, type MoonlightKey, type PhoenixAddress } from "@dusk-network/primitives";
 
 /**
  * What is wrong with a typed `.dusk` name, the first that applies: nothing
@@ -123,7 +123,7 @@ export function nameToShow(name: unknown, maxLength: number = NAME_SHOWN_MAX): s
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null;
 
 const bytesOf = (value: unknown): Uint8Array | null =>
-  value instanceof Uint8Array
+  isUint8Array(value)
     ? value
     : Array.isArray(value) && value.every((byte) => Number.isInteger(byte) && byte >= 0 && byte <= 255)
       ? Uint8Array.from(value)
