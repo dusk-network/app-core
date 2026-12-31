@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import vm from "node:vm";
 
 import { decodeBase58 } from "@dusk-network/primitives";
 
@@ -102,6 +103,20 @@ describe("Dusk Domains", () => {
     assert.deepEqual(validAccounts({ account: ` ${ACCOUNT}`, address: ACCOUNT }), {});
     assert.deepEqual(validAccounts({ account: ADDRESS, address: `${ADDRESS}\n` }), {});
     assert.deepEqual(validAccounts(null), {});
+  });
+
+  it("take a record's bytes from another realm, and no other type", () => {
+    const foreign = (bytes) => vm.runInNewContext(`Uint8Array.of(${bytes})`);
+    const forged = (value) => Object.defineProperty(value, Symbol.toStringTag, { value: "Uint8Array" });
+    const records = (of) => recordsOf(active([
+      { key: "moonlight_address", value: of(KEY) },
+      { key: "phoenix_payment_endpoint", value: of(TEXT(ADDRESS)) },
+    ]));
+
+    assert.deepEqual(records((bytes) => Uint8Array.from(bytes)), { account: ACCOUNT, address: ADDRESS });
+    assert.deepEqual(records(foreign), { account: ACCOUNT, address: ADDRESS });
+    assert.deepEqual(records((bytes) => forged(Uint16Array.from(bytes))), {});
+    assert.deepEqual(records((bytes) => forged(Uint8ClampedArray.from(bytes))), {});
   });
 
   it("say what a name points to, or why it points nowhere", async () => {

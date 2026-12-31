@@ -174,6 +174,11 @@ describe("values & codecs", () => {
     assert.equal(bytesToHex(vm.runInNewContext("new Uint8Array([1, 255])")), "01ff");
     assert.deepEqual([...toBytes(vm.runInNewContext("new Uint8Array([1, 255]).buffer"))], [1, 255]);
     assert.deepEqual([...toBytes(vm.runInNewContext("new Uint8Array([1, 255])"))], [1, 255]);
+    const own = Uint8Array.of(1, 255);
+    assert.equal(toBytes(own), own);
+    assert.ok(toBytes(vm.runInNewContext("new Uint8Array([1, 255])")) instanceof Uint8Array);
+    const forged = Object.defineProperty(Uint16Array.of(1, 258), Symbol.toStringTag, { value: "Uint8Array" });
+    for (const bad of [Uint16Array.of(1, 258), forged]) assert.throws(() => toBytes(bad), /Unsupported byte encoding/);
     for (const bad of [
       "0x01ff",
       "01ff",

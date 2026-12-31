@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { describe, it } from "node:test";
+import vm from "node:vm";
 
 import fixtures from "./fixtures/duskevm-bridge-calls.json" with { type: "json" };
 import {
@@ -30,6 +31,21 @@ const bytes = (hex) => Uint8Array.from(hex.replace(/^0x/, "").match(/../g) ?? []
 
 /** @param {Uint8Array} b */
 const hex = (b) => Buffer.from(b).toString("hex");
+
+/**
+ * The same bytes, made in another realm.
+ *
+ * @param {Uint8Array} b
+ * @returns {Uint8Array}
+ */
+const foreign = (b) => vm.runInNewContext(`Uint8Array.of(${b})`);
+
+/**
+ * The same values in wider elements, tagged as bytes.
+ *
+ * @param {Uint8Array} b
+ */
+const forged = (b) => Object.defineProperty(Uint16Array.from(b), Symbol.toStringTag, { value: "Uint8Array" });
 
 /** @param {string} name */
 const call = (name) => {
@@ -419,6 +435,18 @@ describe("the bridge's calls", () => {
   });
 });
 
+describe("a call's arguments as bytes", () => {
+  it("read the same from another realm, and not at all from another type", () => {
+    for (const { args, name } of fixtures.calls.filter(({ expected }) => expected)) {
+      const read = decode(name);
+
+      assert.notEqual(read, null, name);
+      assert.deepEqual(decode(name, { args: foreign(bytes(args)) }), read, name);
+      assert.equal(decode(name, { args: forged(bytes(args)) }), null, name);
+    }
+  });
+});
+
 describe("a withdrawal as DuskEVM recorded it", () => {
   // wallet-both.dusk's withdrawal 41, as DuskEVM's MessagePassed event gives it.
   const passed = fixtures.messagePassed;
@@ -438,6 +466,11 @@ describe("a withdrawal as DuskEVM recorded it", () => {
       }),
       facts
     );
+  });
+
+  it("reads the same from another realm's data, and not at all from another type", () => {
+    assert.deepEqual(decodeWithdrawal(testnet, { ...passed, data: foreign(bytes(passed.data)) }), facts);
+    assert.equal(decodeWithdrawal(testnet, { ...passed, data: forged(bytes(passed.data)) }), null);
   });
 
   it("pays a contract only at its address, and only whole lux, as Dusk's L1 bridge does", () => {
@@ -491,6 +524,14 @@ describe("whom a withdrawal's extra data pays on Dusk", () => {
     // The shape of testnet withdrawal 0x6ae8c4cb…: tag 32, version 1, the contract ID, a payload.
     assert.deepEqual(duskRecipientOf(`0x2001${"21a5".repeat(16)}${"00".repeat(64)}`), { contractId: "21a5".repeat(16), kind: "contract" });
     assert.deepEqual(duskRecipientOf(`0x2001${"21a5".repeat(16)}`), { contractId: "21a5".repeat(16), kind: "contract" });
+  });
+
+  it("is the same from another realm's bytes, and no one from another type", () => {
+    for (const extraData of [bytes(`020100${RAW}`), bytes(`2001${"21a5".repeat(16)}`)]) {
+      assert.notEqual(duskRecipientOf(extraData), null);
+      assert.deepEqual(duskRecipientOf(foreign(extraData)), duskRecipientOf(extraData));
+      assert.equal(duskRecipientOf(forged(extraData)), null);
+    }
   });
 
   it("is no one for anything else", () => {

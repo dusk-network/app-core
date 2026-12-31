@@ -5,7 +5,7 @@
  * @module
  */
 
-import { archivedVec, checksumAddress, fromHex, toHex, type EvmAddress } from "@dusk-network/primitives";
+import { archivedVec, checksumAddress, fromHex, isUint8Array, toHex, type EvmAddress } from "@dusk-network/primitives";
 
 /** u64 amount, [u8; 20] to, u32 min gas, Vec<u8> extra data. */
 const DEPOSIT_ROOT = 40;
@@ -15,7 +15,7 @@ export type DepositArgs = { amountLux: bigint; recipient: EvmAddress; minGasLimi
 
 /** Bytes, or hex with or without 0x; null for anything else. */
 export function bytesOf(value: unknown): Uint8Array | null {
-  if (value instanceof Uint8Array) return value;
+  if (isUint8Array(value)) return value;
 
   const hex = typeof value === "string" ? value.trim().replace(/^0x/i, "") : null;
 

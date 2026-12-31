@@ -8,6 +8,7 @@
 import {
   Fault,
   errorText,
+  isUint8Array,
   luxOf,
   parseContractId,
   parseMoonlightKey,
@@ -260,8 +261,7 @@ function hashOf(hash: string): TxHash {
 
 /** A copy of some bytes: what's sent stays what it was, whatever the caller writes into its own. Throws a Fault for what isn't bytes. */
 function bytesOf(value: Uint8Array): Uint8Array<ArrayBuffer> {
-  // By its name, as a frame's or a test's bytes aren't an instance of this realm's Uint8Array.
-  if (!ArrayBuffer.isView(value) || value[Symbol.toStringTag] !== "Uint8Array") throw invalid("What's sent to the node is a Uint8Array");
+  if (!isUint8Array(value)) throw invalid("What's sent to the node is a Uint8Array");
 
   return new Uint8Array(value);
 }

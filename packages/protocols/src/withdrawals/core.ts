@@ -8,7 +8,7 @@
 
 import { hasZeroProofPadding } from "@dusk-network/contracts/codecs";
 import type { Network, NetworkRef } from "@dusk-network/networks";
-import { archivedVec, isAccount, isEvmAddress, toHex } from "@dusk-network/primitives";
+import { archivedVec, isAccount, isEvmAddress, isUint8Array, toHex } from "@dusk-network/primitives";
 import { decodeEventLog, encodeAbiParameters, fromRlp, keccak256, parseAbi, toRlp } from "viem";
 
 import { PROOF_NODES_AT, PROVE_ROOT, decodeBridgeCall, decodeWithdrawal, evmAddressOf, type ClaimCall, type DuskRecipient, type ProveCall, type WithdrawalFacts } from "../duskevm.ts";
@@ -92,7 +92,7 @@ export function bytesOf(value: unknown): number[] {
     return Array.from({ length: (value.length - 2) / 2 }, (_, i) => parseInt(value.slice(2 + 2 * i, 4 + 2 * i), 16));
   }
 
-  if (value instanceof Uint8Array) return Array.from(value);
+  if (isUint8Array(value)) return Array.from(value);
   if (value instanceof ArrayBuffer) return Array.from(new Uint8Array(value));
 
   if (Array.isArray(value)) {

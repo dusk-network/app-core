@@ -25,7 +25,7 @@ import {
   encodeU64 as encodeU64Le,
 } from "@dusk-network/contracts/codecs";
 import { networks, type NetworkRef } from "@dusk-network/networks";
-import { U64_MAX, amountLocale, fromHex, isContractId, luxOf, parseContractId, positiveBigInt } from "@dusk-network/primitives";
+import { U64_MAX, amountLocale, fromHex, isContractId, isUint8Array, luxOf, parseContractId, positiveBigInt } from "@dusk-network/primitives";
 
 import type { ActivityRow } from "./activity.ts";
 import type { FactCache } from "./internal/cache.ts";
@@ -291,7 +291,7 @@ async function readFigures(read: SozuRead, ids: SozuContractIds, account: Uint8A
 
 /** `balance_of`'s argument: the bytes as given, or a Moonlight account, encoded once for both balances. */
 function accountArg(account: Uint8Array | string | null): Uint8Array | null {
-  if (account === null || account instanceof Uint8Array) return account;
+  if (account === null || isUint8Array(account)) return account;
 
   return encodeSozuAccount(account);
 }

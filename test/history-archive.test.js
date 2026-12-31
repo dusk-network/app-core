@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { once } from "node:events";
 import { describe, it } from "node:test";
+import vm from "node:vm";
 
 import { NO_ARCHIVE_RETRY_MS, NoArchiveError, createArchive, parseJsonExact, readContract, historyArchiveUrl, historyRange } from "@dusk-network/app-core/history";
 import { fakeArchive, fixture } from "./fixtures/helpers.js";
@@ -326,10 +327,24 @@ it("posts raw bytes under the node path and preserves contract refusals", async 
   for (const bad of [{ fnName: "../another" }, { fnName: null }, { contractId: "ab" }, { nodeUrl: "file:///node" }]) {
     await assert.rejects(readContract({ ...input, ...bad }), TypeError);
   }
+  const wide = () => Uint16Array.of(1, 258);
+  for (const args of [wide(), Object.defineProperty(wide(), Symbol.toStringTag, { value: "Uint8Array" })]) {
+    await assert.rejects(readContract({ ...input, args }), { message: "A contract read's arguments are bytes", name: "TypeError" });
+  }
   const post = ["POST", `/rusk/on/contracts:${"ab".repeat(32)}/balance_of`, "application/octet-stream", "application/octet-stream", "00ff01"];
   assert.deepEqual(calls, [post, post, post]);
   const controller = new AbortController();
   controller.abort(new Error("cancelled"));
   await assert.rejects(readContract({ ...input, signal: controller.signal }), { message: "cancelled" });
   assert.equal(calls.length, 3);
+});
+
+it("posts the same arguments from another realm's bytes or an array of numbers", async () => {
+  for (const args of [Uint8Array.of(0, 255, 1), vm.runInNewContext("Uint8Array.of(0, 255, 1)"), [0, 255, 1]]) {
+    const sent = [];
+    const fetch = async (_url, { body }) => (sent.push(body), new Response(null));
+
+    await readContract({ args, contractId: "ab".repeat(32), fetch, fnName: "balance_of", nodeUrl: "https://node.example" });
+    assert.deepEqual(sent, [Uint8Array.of(0, 255, 1)]);
+  }
 });

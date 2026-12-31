@@ -4,7 +4,7 @@
  * @module
  */
 
-import { parseJsonExact, toHex } from "@dusk-network/primitives";
+import { isUint8Array, parseJsonExact, toHex } from "@dusk-network/primitives";
 import { addressBytes, encodeU256, view, type Bytes } from "./bytes.ts";
 import { decodeProveWithdrawalTransaction, hasZeroProofPadding, type ProveWithdrawalArgs } from "./duskevm.ts";
 
@@ -105,9 +105,15 @@ export async function loadWasmDataDriver(
 
 const pinned = new WeakMap<DuskDataDriver, string>();
 
+/** A copy would cut another view's wider elements to one byte each. */
+function refuseOtherViews(bytes: unknown): void {
+  if (ArrayBuffer.isView(bytes) && !isUint8Array(bytes)) throw new TypeError("Expected bytes");
+}
+
 async function instantiateDriver(bytes: Uint8Array | ArrayBuffer, pin?: string): Promise<DuskDataDriver> {
+  refuseOtherViews(bytes);
   // Snapshot before the first await. The compiler sees exactly the bytes that were hashed.
-  const copy = new Uint8Array(ArrayBuffer.isView(bytes) ? bytes : new Uint8Array(bytes));
+  const copy = new Uint8Array(isUint8Array(bytes) ? bytes : new Uint8Array(bytes));
   if (pin) {
     const digest = await crypto.subtle.digest("SHA-256", copy);
     if (toHex(new Uint8Array(digest)) !== pin) throw new Error("Data-driver SHA-256 mismatch");
@@ -139,11 +145,13 @@ async function instantiateDriver(bytes: Uint8Array | ArrayBuffer, pin?: string):
     }
   };
 
-  const input = <T>(data: Uint8Array, use: (ptr: number) => T): T =>
-    allocate(data.length, (ptr) => {
+  const input = <T>(data: Uint8Array, use: (ptr: number) => T): T => {
+    refuseOtherViews(data);
+    return allocate(data.length, (ptr) => {
       new Uint8Array(memory.buffer, ptr, data.length).set(data);
       return use(ptr);
     });
+  };
 
   // Allocations and calls can grow memory, detaching earlier views.
   const read = (ptr: number, size: number): Bytes => {

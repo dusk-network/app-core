@@ -4,6 +4,7 @@ import {
   encodeBase58,
   formatDuskPlain,
   fromHex,
+  isUint8Array,
   luxOf,
   parseAmount,
   parseChainId,
@@ -94,7 +95,6 @@ const sabByteLength =
   typeof SharedArrayBuffer === "function"
     ? Object.getOwnPropertyDescriptor(SharedArrayBuffer.prototype, "byteLength")?.get
     : undefined;
-const typedArrayTag = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(Uint8Array.prototype), Symbol.toStringTag)?.get;
 
 function isArrayBufferLike(value: unknown): value is ArrayBufferLike {
   for (const get of [abByteLength, sabByteLength]) {
@@ -109,14 +109,6 @@ function isArrayBufferLike(value: unknown): value is ArrayBufferLike {
   return false;
 }
 
-function isRealUint8Array(value: unknown): value is Uint8Array {
-  try {
-    return typedArrayTag?.call(value) === "Uint8Array";
-  } catch {
-    return false;
-  }
-}
-
 /** Encode bytes into a lowercase hex string without `0x`. */
 export function bytesToHex(bytes: ArrayBuffer | Uint8Array | readonly number[]): string {
   if (bytes == null || typeof bytes === "string") {
@@ -128,8 +120,11 @@ export function bytesToHex(bytes: ArrayBuffer | Uint8Array | readonly number[]):
 /** Convert a hex string, `Uint8Array`, `ArrayBuffer`, or `number[]` into a `Uint8Array`. */
 export function toBytes(value: unknown): Uint8Array {
   if (value == null) return new Uint8Array();
-  if (value instanceof Uint8Array) return value;
-  if (isRealUint8Array(value)) return new Uint8Array(value.buffer, value.byteOffset, value.byteLength);
+  if (isUint8Array(value)) {
+    const { buffer, byteLength, byteOffset } = value;
+    // Another realm's bytes come back as this realm's, over the same buffer.
+    return value instanceof Uint8Array ? value : new Uint8Array(buffer, byteOffset, byteLength);
+  }
   if (isArrayBufferLike(value)) return new Uint8Array(value);
   if (Array.isArray(value)) return arrayToUint8Array(value);
   if (typeof value === "string") {

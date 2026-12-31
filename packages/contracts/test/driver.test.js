@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { it } from "node:test";
+import vm from "node:vm";
 import { fromHex, toHex } from "@dusk-network/primitives";
 import * as c from "@dusk-network/contracts";
 
@@ -57,6 +58,19 @@ function install(t) {
   return state;
 }
 
+it("compiles bytes from any realm or an ArrayBuffer, and refuses other views", async (t) => {
+  const { instantiate } = install(t);
+  for (const given of [Uint8Array.of(1, 2), Uint8Array.of(1, 2).buffer, vm.runInNewContext("Uint8Array.of(1, 2)"), vm.runInNewContext("Uint8Array.of(1, 2).buffer")]) {
+    await c.loadWasmDataDriver(given);
+    assert.deepEqual(instantiate.mock.calls.at(-1).arguments[0], Uint8Array.of(1, 2));
+  }
+  const forged = Object.defineProperty(Uint16Array.of(1, 258), Symbol.toStringTag, { value: "Uint8Array" });
+  for (const given of [Uint16Array.of(1, 258), forged, new DataView(new ArrayBuffer(2))]) {
+    await assert.rejects(c.loadWasmDataDriver(given), { name: "TypeError", message: "Expected bytes" });
+  }
+  assert.equal(instantiate.mock.callCount(), 4);
+});
+
 it("retains bare u64 and signed integers in every JSON decoder across memory growth", async (t) => {
   const state = install(t);
   const driver = await c.loadWasmDataDriver(new Uint8Array());
@@ -67,6 +81,10 @@ it("retains bare u64 and signed integers in every JSON decoder across memory gro
   const expected = ["9007199254740993", "18446744073709551615", "-9007199254740992", 9007199254740991, 1.5, 1e-9, -0, '"42"'];
   for (const fn of ["decodeInputFn", "decodeOutputFn", "decodeEvent", "getSchema"]) {
     assert.deepEqual(driver[fn]("méthod", Uint8Array.of(49)), expected);
+  }
+  for (const fn of ["decodeInputFn", "decodeOutputFn", "decodeEvent"]) {
+    assert.deepEqual(driver[fn]("méthod", vm.runInNewContext("Uint8Array.of(49)")), expected);
+    assert.throws(() => driver[fn]("méthod", Uint16Array.of(49 + 256)), { name: "TypeError", message: "Expected bytes" });
   }
   for (const fn of ["encodeInputFn", "encodeOutputFn"]) assert.deepEqual(driver[fn]("méthod", "1"), new TextEncoder().encode(state.text));
   for (state.text of ['{"a":{"constructor":0}}', '{"a":1,"a":2}', '{9007199254740993:1}', "09007199254740993"]) {
