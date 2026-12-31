@@ -1,5 +1,5 @@
 import {
-  accountToRawKey, archivedVec, fromHex, isMoonlightKey, parseContractId, parseEvmAddress, rawKeyToAccount,
+  accountToRawKey, archivedVec, fromHex, isMoonlightKey, isUint8Array, parseContractId, parseEvmAddress, rawKeyToAccount,
   toHex, wholeOf, type ContractId, type EvmAddress, type MoonlightKey,
 } from "@dusk-network/primitives";
 
@@ -12,16 +12,6 @@ export function unsigned(value: Integer, bits: 32 | 64 | 256): bigint {
   const n = wholeOf(value, "Contract integer");
   if (n < 0n || n >= (1n << BigInt(bits))) throw new RangeError(`Outside u${bits}`);
   return n;
-}
-
-const typedArrayTag = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(Uint8Array.prototype), Symbol.toStringTag)?.get;
-
-export function isUint8Array(value: unknown): value is Uint8Array {
-  try {
-    return typedArrayTag?.call(value) === "Uint8Array";
-  } catch {
-    return false;
-  }
 }
 
 export function view(bytes: Uint8Array, size?: number): DataView {

@@ -1,7 +1,7 @@
-import { type ContractId, type EvmAddress } from "@dusk-network/primitives";
+import { isUint8Array, type ContractId, type EvmAddress } from "@dusk-network/primitives";
 import {
   addressAt, addressBytes, aligned, contractAt, contractBytes, decodeBool, decodeU32, decodeU64, decodeU256,
-  encodeU32, encodeU256, isUint8Array, positiveAmount, prefix, rootOf, unsigned, vector, view, type Bytes, type Integer,
+  encodeU32, encodeU256, positiveAmount, prefix, rootOf, unsigned, vector, view, type Bytes, type Integer,
 } from "./bytes.ts";
 
 // Portal, factory, registry and game hub methods sharing a scalar ABI.
