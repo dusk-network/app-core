@@ -5,6 +5,8 @@
  * @module
  */
 
+import { isUint8Array } from "./bytes.ts";
+
 /** The round constants, as the Keccak reference gives them. */
 const ROUND_CONSTANTS = [
   0x0000000000000001n, 0x0000000000008082n, 0x800000000000808an,
@@ -110,8 +112,10 @@ function permute(s: Uint32Array): void {
   }
 }
 
-/** The Keccak-256 hash of `bytes`, 32 bytes. */
+/** The Keccak-256 hash of `bytes`, 32 bytes. Throws a TypeError for a view that isn't a `Uint8Array`. */
 export function keccak256(bytes: Uint8Array): Uint8Array<ArrayBuffer> {
+  if (ArrayBuffer.isView(bytes) && !isUint8Array(bytes)) throw new TypeError("Expected bytes");
+
   const state = new Uint32Array(50);
   // The message, then the padding: 0x01, zeros, and 0x80 in the last byte of
   // the last block (both in one byte when there's room for only one).

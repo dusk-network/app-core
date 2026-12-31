@@ -10,6 +10,7 @@ export * from "./account.ts";
 export * from "./amounts.ts";
 export * from "./asset.ts";
 export type * from "./brands.ts";
+export * from "./bytes.ts";
 export * from "./chain.ts";
 export * from "./evm.ts";
 export * from "./fault.ts";
