@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { once } from "node:events";
 import { createServer } from "node:http";
 import { describe, it } from "node:test";
+import vm from "node:vm";
 
 import { createDuskNode } from "@dusk-network/dusk-node";
 import { Fault, U64_MAX } from "@dusk-network/primitives";
@@ -326,6 +327,50 @@ describe("preverify", () => {
     const message = `Invalid input: Tx ${HASH} not accepted: gas price lower than minimum 1`;
 
     await assert.rejects(nodeOf(refusal(message)).node.preverify(bytes), fault({ code: "refused", detail: { status: 400 }, message }));
+  });
+});
+
+describe("the bytes sent to the node", () => {
+  const sends = [
+    ["preverify", (node, bytes) => node.preverify(bytes)],
+    ["readContract", (node, bytes) => node.readContract(CONTRACT, "balance_of", bytes)],
+  ];
+
+  it("are taken from another realm, or from a subclass with its own tag", async () => {
+    class TaggedBytes extends Uint8Array {
+      get [Symbol.toStringTag]() {
+        return "TaggedBytes";
+      }
+    }
+
+    for (const [name, send] of sends) {
+      for (const bytes of [vm.runInNewContext("Uint8Array.of(9, 1, 255).subarray(1)"), TaggedBytes.of(1, 255)]) {
+        const { calls, node } = nodeOf(new Response(null));
+
+        await send(node, bytes);
+        assert.deepEqual(calls[0].body, Uint8Array.of(1, 255), name);
+      }
+    }
+  });
+
+  it("are refused as any other type, a forged tag included", async () => {
+    const forged = (value) => Object.defineProperty(value, Symbol.toStringTag, { value: "Uint8Array" });
+
+    for (const [name, send] of sends) {
+      for (const [what, value] of [
+        ["wider elements", Uint16Array.of(1, 258)],
+        ["wider elements with a forged tag", forged(Uint16Array.of(1, 258))],
+        ["clamped bytes with a forged tag", forged(Uint8ClampedArray.of(1, 2))],
+        ["a DataView with a forged tag", forged(new DataView(new ArrayBuffer(2)))],
+        ["an array", [1, 2]],
+        ["an ArrayBuffer", new ArrayBuffer(2)],
+      ]) {
+        const { calls, node } = nodeOf(new Response(null));
+
+        await assert.rejects(send(node, value), fault({ code: "invalid_input", message: "What's sent to the node is a Uint8Array" }), `${name}: ${what}`);
+        assert.equal(calls.length, 0, `${name}: ${what}`);
+      }
+    }
   });
 });
 
